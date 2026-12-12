@@ -1,0 +1,32 @@
+{
+  "canonical_project_dir": ".project",
+  "command": "verify-landed",
+  "head": "05684a0990fce241899708dac7c13710206dc3b4",
+  "project_dir": ".project",
+  "tasks": [
+    {
+      "classification": "proven-landed",
+      "command": "reconcile",
+      "history": {
+        "branch": "gsd-path/M011",
+        "candidates": [
+          {
+            "base": "8ecd437a9c9c562369dcb19885a032a7d2cda880",
+            "commit": "6886ad6895f3057ed80f4120d1874ff12a339494",
+            "valid": true
+          }
+        ],
+        "head": "05684a0990fce241899708dac7c13710206dc3b4",
+        "subject": "T001: Make the unknown-node warning test colour-safe and force Sphinx colour in CI"
+      },
+      "landed_commit": "6886ad6895f3057ed80f4120d1874ff12a339494",
+      "reasons": [],
+      "task": {
+        "base": "8ecd437a9c9c562369dcb19885a032a7d2cda880",
+        "id": "T001",
+        "status": "done",
+        "task_file": ".project/tasks/T001-colour-safe-warning-test.md"
+      }
+    }
+  ]
+}
