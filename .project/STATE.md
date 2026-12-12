@@ -1,15 +1,15 @@
 ---
 pipeline: gsd-path/v2
 project: typsphinx
-milestone: fix-remaining-194-nodes
-phase: shipped
+milestone: windows-colour-safe-warning-test
+phase: plan
                     # inspect only for brownfield; greenfield starts at define
                     # roadmap only in program flow (CHARTER.md exists)
 status: done
-branch: gsd-path/M010
+branch: gsd-path/M011
                     # the router rebinds before any next-milestone file change
                     # the bound branch is never main; ship integrates it there
-archive: .project/archive/010-fix-remaining-194-nodes
+archive: null
 integration_default: pull-request
 integration: pull-request
 integration_source: default
@@ -154,3 +154,9 @@ it on completion. If this file and the artifacts disagree, the artifacts win
 - 2026-12-12 — ship — build done; final review pending
 - 2026-12-12 — ship — final gate passed; shipping approval pending
 - 2026-12-12 — shipped — archive preflight passed; shipment recorded
+- 2026-12-12 — inspect — next milestone bound: gsd-path/M011 at base 61f81ecf572fea069b2c73fa35490aa0f07481a0; previous M010 ship 6a9c5431d8bce7fed9667f5ae1af55417a3a1968 archive .project/archive/010-fix-remaining-194-nodes integrated via PR #218 landing 61f81ecf572fea069b2c73fa35490aa0f07481a0 on branch gsd-path/M010
+- 2026-12-12 — inspect — inspection artifacts passed
+- 2026-12-12 — define — definition started
+- 2026-12-12 — define — milestone intent approved
+- 2026-12-12 — plan — planning started
+- 2026-12-12 — plan — plan approved
