@@ -152,7 +152,7 @@ def _apply_renamed_config_values(config: Config, raw: dict[str, Any]) -> None:
             continue
         logger.warning(
             f"'{old_name}' was renamed to '{new_name}' in v1.0.0. The old "
-            f"name still works in this release, but will be removed; rename "
+            f"name still works in 1.x and will be removed in v2.0.0; rename "
             f"the setting in conf.py to '{new_name}'."
         )
         setattr(config, new_name, raw[old_name])

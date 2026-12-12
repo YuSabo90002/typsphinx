@@ -6,8 +6,6 @@ using the typst Python package (Requirement 9).
 """
 
 import logging
-import os
-import tempfile
 
 logger = logging.getLogger(__name__)
 
@@ -111,12 +109,11 @@ def compile_typst_file_to_pdf(typ_path: str, root_dir: str | None = None) -> byt
     """
     Compile a Typst FILE (already on disk) to PDF bytes.
 
-    Unlike compile_typst_to_pdf(), this takes a path directly -- no temporary
-    file is created. The caller is responsible for ``typ_path`` already being
-    at its real, intended location so that relative ``#include()`` /
-    ``image()`` / ``read()`` paths inside it resolve correctly: Typst
-    resolves relative paths against the file containing the call, not
-    against ``root_dir``.
+    This takes a path directly -- no temporary file is created. The caller is
+    responsible for ``typ_path`` already being at its real, intended location
+    so that relative ``#include()`` / ``image()`` / ``read()`` paths inside it
+    resolve correctly: Typst resolves relative paths against the file
+    containing the call, not against ``root_dir``.
 
     Args:
         typ_path: Path to an existing .typ file to compile.
@@ -150,60 +147,6 @@ def compile_typst_file_to_pdf(typ_path: str, root_dir: str | None = None) -> byt
         raise TypstCompilationError(
             message=error_msg, typst_error=typst_error, source_location=typ_path
         ) from typst_error
-
-
-def compile_typst_to_pdf(typst_content: str, root_dir: str | None = None) -> bytes:
-    """
-    Compile Typst content to PDF bytes.
-
-    .. deprecated::
-        Internal/legacy entry point, scheduled for removal in v0.7 (see the
-        CHANGELOG ``[0.6.2]`` entry). New code MUST use
-        :func:`compile_typst_file_to_pdf`. Because the temporary file this
-        function creates lands at ``root_dir``, relative paths in content
-        authored for a master that does not sit at ``root_dir`` will NOT
-        resolve correctly.
-
-    Args:
-        typst_content: Typst markup content
-        root_dir: Root directory for resolving includes and images
-
-    Returns:
-        PDF content as bytes
-
-    Raises:
-        ImportError: If typst package not available
-        TypstCompilationError: If compilation fails
-
-    Requirement 9.2: Execute Typst compilation within Python environment
-    Requirement 9.4: Generate PDF from Typst markup
-    Requirement 10.3: Error detection and handling
-    """
-    check_typst_available()
-
-    # Create a temporary file for the Typst content
-    # typst.compile() requires a file path, not string content
-    temp_file = None
-    try:
-        # Create temporary file in root_dir if specified, otherwise use system temp
-        temp_dir = root_dir if root_dir else None
-
-        with tempfile.NamedTemporaryFile(
-            mode="w", suffix=".typ", dir=temp_dir, delete=False, encoding="utf-8"
-        ) as f:
-            f.write(typst_content)
-            temp_file = f.name
-
-        # Compile the temp file via the new file-path entry point.
-        return compile_typst_file_to_pdf(temp_file, root_dir=root_dir)
-
-    finally:
-        # Clean up temporary file
-        if temp_file and os.path.exists(temp_file):
-            try:
-                os.unlink(temp_file)
-            except Exception:
-                pass  # Ignore cleanup errors
 
 
 def _parse_typst_error(error: Exception) -> str:
