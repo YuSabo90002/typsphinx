@@ -1,0 +1,56 @@
+{
+  "canonical_project_dir": ".project",
+  "command": "verify-landed",
+  "head": "b98419d41dfd9b6af4979c056e4e21f08d277bb3",
+  "project_dir": ".project",
+  "tasks": [
+    {
+      "classification": "proven-landed",
+      "command": "reconcile",
+      "history": {
+        "branch": "gsd-path/M013",
+        "candidates": [
+          {
+            "base": "669c1a35ff5c2f2c59cc0b4ffd732966d8bf2045",
+            "commit": "84c39b3ac1cd101972df46a357d711eb771418a8",
+            "valid": true
+          }
+        ],
+        "head": "b98419d41dfd9b6af4979c056e4e21f08d277bb3",
+        "subject": "T001: Remove compile_typst_to_pdf and name v2.0.0 in the typst_package warning"
+      },
+      "landed_commit": "84c39b3ac1cd101972df46a357d711eb771418a8",
+      "reasons": [],
+      "task": {
+        "base": "669c1a35ff5c2f2c59cc0b4ffd732966d8bf2045",
+        "id": "T001",
+        "status": "done",
+        "task_file": ".project/tasks/T001-remove-compile-typst-to-pdf.md"
+      }
+    },
+    {
+      "classification": "proven-landed",
+      "command": "reconcile",
+      "history": {
+        "branch": "gsd-path/M013",
+        "candidates": [
+          {
+            "base": "669c1a35ff5c2f2c59cc0b4ffd732966d8bf2045",
+            "commit": "d3aa0bb8486047cbda6080b22ca9c8a8bb961b80",
+            "valid": true
+          }
+        ],
+        "head": "b98419d41dfd9b6af4979c056e4e21f08d277bb3",
+        "subject": "T002: Prepare the 1.0.0 version, CHANGELOG, policy, migration guide and release gates"
+      },
+      "landed_commit": "d3aa0bb8486047cbda6080b22ca9c8a8bb961b80",
+      "reasons": [],
+      "task": {
+        "base": "669c1a35ff5c2f2c59cc0b4ffd732966d8bf2045",
+        "id": "T002",
+        "status": "done",
+        "task_file": ".project/tasks/T002-release-1-0-0-docs.md"
+      }
+    }
+  ]
+}
