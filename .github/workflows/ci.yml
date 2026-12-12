@@ -39,6 +39,11 @@ jobs:
         run: uv sync --extra dev --locked
 
       - name: Run tests with tox
+        # Force Sphinx colour on every platform (tox passes FORCE_COLOR through)
+        # so colour-sensitive warning assertions fail on ubuntu/macOS too, not
+        # only on windows-latest where Sphinx always colours.
+        env:
+          FORCE_COLOR: "1"
         run: uv run tox -e ${{ matrix.tox-env }}
 
       - name: Upload test results

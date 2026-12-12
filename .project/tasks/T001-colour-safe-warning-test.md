@@ -3,9 +3,9 @@ id: T001
 title: Make the unknown-node warning test colour-safe and force Sphinx colour in CI
 wave: 1
 deps: []
-status: pending
-agent: null
-base: null
+status: done
+agent: build_T001
+base: 8ecd437a9c9c562369dcb19885a032a7d2cda880
 worktree: null
 task_branch: null
 files:
@@ -54,3 +54,27 @@ Heavy: yes
 ## Log
 
 - 2026-12-12 — created by plan (quick lane, orchestrator-written)
+- 2026-12-12 — build_T001: added `ANSI_SGR_RE = re.compile(r"\x1b\[[0-9;]*m")` and strip it in `_Build.unknown_warnings()` before filtering/asserting (all assertions unchanged); added `env: FORCE_COLOR: "1"` to ci.yml test job's `Run tests with tox` step. Verify exit 0: render gate 25 passed under FORCE_COLOR=1 / CI=true / NO_COLOR=1; full suite with FORCE_COLOR=1 1955 passed, 1 skipped, 0 failed; black/ruff/mypy clean; typsphinx/ diff vs 61f81ecf empty; clean docs typstpdf build succeeded.
+- 2026-12-12 — orchestrator Verify (sidecar gsd-path-verify/task-t001-verify): pass, exit 0; output tail:
+  ```
+   + sphinxcontrib-bibtex==2.7.0
+   + sphinxcontrib-devhelp==2.0.0
+   + sphinxcontrib-htmlhelp==2.1.0
+   + sphinxcontrib-jsmath==1.0.1
+   + sphinxcontrib-qthelp==2.0.0
+   + sphinxcontrib-serializinghtml==2.0.0
+   + tomli-w==1.2.0
+   + tox==4.67.19
+   + tox-uv==1.37.10
+   + tox-uv-bare==1.37.10
+   + twine==7.0.0
+   + types-docutils==0.23.0.20261122
+   + typing-extensions==4.16.0
+   + typsphinx==0.10.0 (from file:///home/yuta/.gsd-path/projects/4018706f853274cd7713143cf7ba094e230867e5ad2bfc5891d0cd69027eb98b/4b529697c911aff5766d6b9c03f122ba2ed9565d87a00e2f51ea62f3fd0642ec/verify/task-t001-verify)
+   + typst==0.15.2
+   + urllib3==2.7.0
+   + uv==0.13.6
+   + virtualenv==21.5.1
+  All done! ✨ 🍰 ✨
+  416 files would be left unchanged.
+  ```

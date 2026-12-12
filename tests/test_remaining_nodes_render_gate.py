@@ -43,6 +43,11 @@ from pypdf import PdfReader
 
 FIXTURES = Path(__file__).parent / "fixtures" / "remaining_nodes_render_gate"
 
+# Sphinx wraps warning lines in ANSI SGR colour codes (always on win32, and
+# elsewhere when colour is forced, e.g. FORCE_COLOR or CI=true); strip them
+# so every warning-line assertion runs on the plain text.
+ANSI_SGR_RE = re.compile(r"\x1b\[[0-9;]*m")
+
 pytestmark = pytest.mark.skipif(
     not TYPST_AVAILABLE,
     reason="typst-py is required for the remaining-nodes render gate",
@@ -87,8 +92,11 @@ class _Build:
         return walk(PdfReader(self.pdf_path).outline, 0)
 
     def unknown_warnings(self) -> list[str]:
+        """Unknown-node warning lines with ANSI SGR colour codes stripped."""
         return [
-            line for line in self.output.splitlines() if "unknown node type" in line
+            line
+            for line in (ANSI_SGR_RE.sub("", raw) for raw in self.output.splitlines())
+            if "unknown node type" in line
         ]
 
 
