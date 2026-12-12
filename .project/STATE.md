@@ -1,15 +1,15 @@
 ---
 pipeline: gsd-path/v2
 project: typsphinx
-milestone: config-naming-cleanup
-phase: shipped
+milestone: release-1-0-0
+phase: plan
                     # inspect only for brownfield; greenfield starts at define
                     # roadmap only in program flow (CHARTER.md exists)
 status: done
-branch: gsd-path/M012
+branch: gsd-path/M013
                     # the router rebinds before any next-milestone file change
                     # the bound branch is never main; ship integrates it there
-archive: .project/archive/012-config-naming-cleanup
+archive: null
 integration_default: pull-request
 integration: pull-request
 integration_source: default
@@ -174,3 +174,9 @@ it on completion. If this file and the artifacts disagree, the artifacts win
 - 2026-12-12 — ship — build done; final review pending
 - 2026-12-12 — ship — final gate passed; shipping approval pending; CI probe run 48975357180 on ci/M012-probe green on all 15 jobs incl. windows-latest; probe branch deleted
 - 2026-12-12 — shipped — archive preflight passed; shipment recorded
+- 2026-12-12 — inspect — next milestone bound: gsd-path/M013 at base b931093225d074b5a0a1d687435120f1561b3f73; previous M012 ship 2e496f4e4d944ae1396f57195da3fc93db651a6c archive .project/archive/012-config-naming-cleanup integrated via PR #220 landing b931093225d074b5a0a1d687435120f1561b3f73 on branch gsd-path/M012
+- 2026-12-12 — inspect — inspection artifacts passed
+- 2026-12-12 — define — definition started
+- 2026-12-12 — define — milestone intent approved
+- 2026-12-12 — plan — planning started
+- 2026-12-12 — plan — plan approved
