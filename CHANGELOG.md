@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Planned for Future Releases
+- Index generation
+- Pre-commit hooks
+- Additional Typst Universe template integration
+
+## [1.0.0] - 2026-12-12
+
+1.0.0 is the first stable release; from here on typsphinx follows Semantic Versioning.
+It contains breaking changes for `conf.py` files and Python callers: `typst_package` is
+renamed to `typst_template_package` (the old name still works, with a warning, until
+2.0.0); `typst_use_mitex` and `typst_package_imports` are removed; and the deprecated
+`typsphinx.pdf.compile_typst_to_pdf` helper is removed. See the "Migrating from 0.10.x
+to 1.0.0" guide on the documentation's Changelog page, and the migration lines in each
+entry below.
+
 ### Changed
 - `typst_package` is renamed to `typst_template_package`,
   because it selects a Typst Universe *template* package (the packages every generated
@@ -26,6 +41,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`#import "<package>": <function>`, or the whole module when no function is named) is
   always generated from `typst_template_package` and `typst_template_function`. Setting
   it prints one warning naming it. Migration: delete the setting.
+- `typsphinx.pdf.compile_typst_to_pdf`: the helper deprecated since 0.6.2 is gone.
+  Migration: build PDFs with the `typstpdf` builder (`sphinx-build -b typstpdf`).
 
 ### Fixed
 - Option lists, definition-list classifiers and productionlists now render in Typst/PDF
@@ -41,11 +58,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Documentation
 - README simplified: configuration, advanced usage and development details moved to the manual.
-
-### Planned for Future Releases
-- Index generation
-- Pre-commit hooks
-- Additional Typst Universe template integration
+- Documented the versioning and deprecation policy from 1.0.0, the stable API scope
+  (configuration values, the `typst` / `typstpdf` builders and `/_typsphinx/deps.typ`;
+  the Python modules are internal), and a "Migrating from 0.10.x to 1.0.0" guide.
 
 ## [0.10.0] - 2026-11-03
 
@@ -1680,6 +1695,7 @@ untouched.
 
 ---
 
+[1.0.0]: https://github.com/YuSabo90002/typsphinx/releases/tag/v1.0.0
 [0.10.0]: https://github.com/YuSabo90002/typsphinx/releases/tag/v0.10.0
 [0.9.8]: https://github.com/YuSabo90002/typsphinx/releases/tag/v0.9.8
 [0.9.7]: https://github.com/YuSabo90002/typsphinx/releases/tag/v0.9.7
@@ -1706,4 +1722,4 @@ untouched.
 [0.2.1]: https://github.com/YuSabo90002/typsphinx/releases/tag/v0.2.1
 [0.2.0]: https://github.com/YuSabo90002/typsphinx/releases/tag/v0.2.0
 [0.1.0b1]: https://github.com/YuSabo90002/typsphinx/releases/tag/v0.1.0b1
-[Unreleased]: https://github.com/YuSabo90002/typsphinx/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/YuSabo90002/typsphinx/compare/v1.0.0...HEAD

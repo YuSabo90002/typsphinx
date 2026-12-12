@@ -3,9 +3,9 @@ id: T002
 title: Prepare the 1.0.0 version, CHANGELOG, policy, migration guide and release gates
 wave: 1
 deps: []
-status: pending
-agent: null
-base: null
+status: done
+agent: build_T002
+base: 669c1a35ff5c2f2c59cc0b4ffd732966d8bf2045
 worktree: null
 task_branch: null
 files:
@@ -87,3 +87,28 @@ Heavy: yes
 ## Log
 
 - 2026-12-12 — created by plan (quick lane, orchestrator-written)
+- 2026-12-12 — build_T002: version 1.0.0 (pyproject, uv.lock via `uv lock`, README); CHANGELOG [Unreleased] Changed/Removed/Fixed/Documentation moved verbatim into `## [1.0.0] - 2026-12-12` with lead paragraph, added Removed entry for compile_typst_to_pdf and a Documentation entry, links updated; changelog.rst Deprecation Policy/Versioning rewritten (SemVer from 1.0.0, pre-1.0 exception, 2.0.0 removals) and "Migrating from 0.10.x to 1.0.0" guide added; api/index.rst stable-scope note; templates.rst / configuration.rst name 2.0.0; approach2 comment fixed; new tests/test_release_1_0_0_docs_gate.py (15 tests, carries the moved #194 checks); 0.10.0 gate retargeted to historical section/link (current-version/Unreleased pins dropped). Other listed gates needed no change.
+- 2026-12-12 — build_T002 Verify: pass (exit 0). uv lock --check ok; extractor 1.0.0 exit 0; focused gates 34 passed; full suite 1973 passed, 1 skipped (LC_ALL=C); black/ruff/mypy clean; grep counts 2 / 3; clean html and typstpdf docs builds succeeded, no warnings.
+- 2026-12-12 — orchestrator Verify (isolate gsd-path-task/T002): pass, exit 0; output tail:
+  ```
+  writing output... [examples/index] done
+  writing output... [index] done
+  writing output... [installation] done
+  writing output... [quickstart] done
+  writing output... [user_guide/bibliography] done
+  writing output... [user_guide/builders] done
+  writing output... [user_guide/configuration] done
+  writing output... [user_guide/diagrams] done
+  writing output... [user_guide/index] done
+  writing output... [user_guide/output_layout] done
+  writing output... [user_guide/templates] done
+  typst: wrote 1 wrapper file(s) -- compile these: typsphinx.typ
+  Compiling 1 master document(s) to PDF...
+  Generated PDF: /home/yuta/.gsd-path/projects/4018706f853274cd7713143cf7ba094e230867e5ad2bfc5891d0cd69027eb98b/4b529697c911aff5766d6b9c03f122ba2ed9565d87a00e2f51ea62f3fd0642ec/task/T002/docs/_build/pdf/typsphinx.pdf
+  build succeeded.
+  Resolved 95 packages in 1ms
+  Checked 94 packages in 0.60ms
+  Resolved 95 packages in 0.91ms
+  All done! ✨ 🍰 ✨
+  419 files would be left unchanged.
+  ```

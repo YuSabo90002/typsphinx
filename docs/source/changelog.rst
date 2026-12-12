@@ -4,6 +4,46 @@
 Migration Guides
 ----------------
 
+Migrating from 0.10.x to 1.0.0
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+1.0.0 is the first stable release. It renames one configuration value and removes two
+configuration values and one Python function. Each removed configuration value still set
+in ``conf.py`` prints one warning naming it and has no effect.
+
+- **Renamed:** ``typst_package`` is now ``typst_template_package``. The old name keeps
+  working throughout 1.x with one warning, and is removed in 2.0.0:
+
+  .. code-block:: python
+
+     # 0.10.x
+     typst_package = "@preview/charged-ieee:0.1.4"
+
+     # 1.0.0
+     typst_template_package = "@preview/charged-ieee:0.1.4"
+
+- **Removed:** ``typst_use_mitex``. Math is always rendered through mitex. Delete the
+  setting; to write native Typst math in one math node, give it the ``typst-native``
+  class.
+- **Removed:** ``typst_package_imports``. The template package import is always generated
+  from ``typst_template_package`` and ``typst_template_function``. Delete the setting.
+- **Removed:** ``typsphinx.pdf.compile_typst_to_pdf`` (deprecated since 0.6.2). Build PDFs
+  with the ``typstpdf`` builder instead:
+
+  .. code-block:: bash
+
+     sphinx-build -b typstpdf source build/pdf
+
+- **Fixed (#194):** option lists, definition-list classifiers, productionlists, horizontal
+  lists (``hlist``), sidebars, ``centered`` text, ``acks`` and PEP 695 type parameters now
+  render in Typst/PDF output instead of breaking the PDF compile, and a node type without a
+  Typst visitor no longer breaks compilation. Such a node still logs the
+  ``unknown node type`` warning and keeps its text; silence that warning with:
+
+  .. code-block:: python
+
+     suppress_warnings = ["typsphinx.unknown_node"]
+
 Migrating from 0.8.x to 0.9.0
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -422,17 +462,33 @@ None. Version 0.2.0 is backward compatible with 0.1.x.
 Deprecation Policy
 ------------------
 
-We follow semantic versioning:
+From 1.0.0, typsphinx follows Semantic Versioning for its stable API (the configuration
+values, the ``typst`` / ``typstpdf`` builders and the ``/_typsphinx/deps.typ`` contract; see
+:doc:`api/index` -- the Python modules are internal):
 
 - **Major versions** (x.0.0): May include breaking changes
-- **Minor versions** (0.x.0): New features, backward compatible
-- **Patch versions** (0.0.x): Bug fixes, backward compatible
+- **Minor versions** (1.x.0): New features, backward compatible
+- **Patch versions** (1.0.x): Bug fixes, backward compatible
 
 Deprecated features are:
 
 1. Announced in the release notes
-2. Kept for at least one minor version
-3. Removed in the next major version
+2. Warned about at build time wherever typsphinx can detect their use
+3. Kept working until the next major version, and removed only there
+
+**The pre-1.0 exception.** The 1.0.0 removals -- ``typst_use_mitex``,
+``typst_package_imports`` and ``typsphinx.pdf.compile_typst_to_pdf`` -- were made before
+this stable promise took effect, so they did not go through a deprecation period of their
+own. See `Migrating from 0.10.x to 1.0.0`_.
+
+**Scheduled for 2.0.0.** These deprecated features keep working throughout 1.x and are
+removed in 2.0.0:
+
+- the ``typst_package`` fallback -- use ``typst_template_package`` (setting the old name
+  prints a warning);
+- the function-name-only package form -- a ``typst_template_package`` used with
+  ``typst_template_function`` as a plain string, or as a dict with no ``params`` key (see
+  :doc:`user_guide/templates`).
 
 Upcoming Features
 -----------------
@@ -443,7 +499,8 @@ for planned features.
 Versioning
 ----------
 
-typsphinx uses semantic versioning (SemVer):
+From 1.0.0, typsphinx uses semantic versioning (SemVer); see `Deprecation Policy`_ for
+what counts as its API:
 
 - **MAJOR**: Incompatible API changes
 - **MINOR**: New functionality, backward compatible

@@ -54,7 +54,8 @@ A ``typst_template_package`` configuration **requires** ``typst_template_functio
 dictionary form with a ``params`` key: the ``params`` dict becomes the complete set of
 named arguments passed to the package function (the same exclusivity rule
 `Custom Parameters`_ below documents). Naming only the function -- the plain string
-form, or a dict with no ``params`` key -- is **deprecated**: typsphinx cannot
+form, or a dict with no ``params`` key -- is **deprecated** and will be removed in
+typsphinx 2.0.0: typsphinx cannot
 introspect a third-party Typst Universe function's signature, so handing it the
 default parameter set a custom template would receive is misuse, not a defect
 typsphinx works around in code. A reader who ignores this rule reaches a real Typst

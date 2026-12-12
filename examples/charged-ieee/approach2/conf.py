@@ -21,9 +21,9 @@ typst_documents = [
 # NOTE: typst_template_package is intentionally NOT set here. The file typst_template
 # names below imports "@preview/charged-ieee:0.1.4" itself, and this
 # approach's own template is the thing being copied to the output tree.
-# Setting typst_template_package as well would switch typsphinx to the package-only
-# route, under which no local bundle is copied at all -- so the template
-# this project relies on would never reach the output directory and
-# compilation would break.
+# Setting typst_template_package as well is an unsupported combination:
+# typsphinx prints one warning ("Both 'typst_template_package' and
+# 'typst_template' are configured ...") and keeps using typst_template,
+# ignoring the package -- so adding it here gains nothing.
 typst_template = "_typst/_template.typ"
 typst_template_function = "project"
