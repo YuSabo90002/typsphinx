@@ -115,7 +115,7 @@ def test_render_wrapper_builds_engine_from_resolved_entry_not_raw_config(
     temp_sphinx_app,
 ):
     """`render_wrapper()`'s own source region (Task 2 pins this with
-    `inspect.getsource`) no longer reads `typst_template` / `typst_package`
+    `inspect.getsource`) no longer reads `typst_template` / `typst_template_package`
     / `typst_template_function` off config -- confirmed structurally here
     by checking `template_entry` is now a parameter of the method."""
     signature = inspect.signature(TypstWriter.render_wrapper)
@@ -161,16 +161,14 @@ def test_template_registry_entry_is_frozen_dataclass():
 # invariant test on render_wrapper()'s OWN source region -- scoped via
 # `inspect.getsource(TypstWriter.render_wrapper)`, never the whole of
 # writer.py, which legitimately mentions the global config names in its
-# module docstring and in OTHER functions (D-11's own `typst_package_imports`
-# global read, for instance).
+# module docstring and in OTHER functions.
 
 # The three globals render_wrapper() must no longer read directly off
 # `config`, per this plan's promotion (D-10: template_function; the
-# "typst"-only scoping of `parameter_mapping` is D-11, and typst_package_imports
-# is explicitly OUT of this set -- it legitimately stays a global read).
+# "typst"-only scoping of `parameter_mapping` is D-11).
 _PROMOTED_GLOBAL_CONFIG_NAMES = (
     "typst_template",
-    "typst_package",
+    "typst_template_package",
     "typst_template_function",
 )
 
@@ -183,21 +181,20 @@ def _exact_quoted_config_read_matches(source: str, name: str) -> bool:
     """Whether ``source`` contains the EXACT quoted config-attribute name
     ``name``, matched by the name immediately followed by its closing
     quote character (``"typst_template"``) -- never a substring match.
-    This is what keeps ``typst_template_mapping`` and
-    ``typst_package_imports`` (both of which legitimately REMAIN in
-    ``render_wrapper()`` per D-11 and the global-scope decision) from
-    being mistaken for a hit on the shorter, promoted names."""
+    This is what keeps ``typst_template_mapping`` (which legitimately
+    REMAINS in ``render_wrapper()`` per D-11) from being mistaken for a
+    hit on the shorter, promoted names."""
     return f'"{name}"' in source
 
 
 def test_render_wrapper_reads_none_of_the_three_promoted_globals_by_exact_name():
     """The source region of `TypstWriter.render_wrapper` contains no
     whole-name config read of the three promoted globals
-    (`typst_template`/`typst_package`/`typst_template_function`).
+    (`typst_template`/`typst_template_package`/`typst_template_function`).
     Matching is by exact quoted name, not substring, so
-    `typst_template_mapping` and `typst_package_imports` -- both of which
-    legitimately REMAIN in this function per D-11 and the global-scope
-    decision -- cannot be mistaken for a hit on the shorter names."""
+    `typst_template_mapping` -- which legitimately REMAINS in this
+    function per D-11 -- cannot be mistaken for a hit on the shorter
+    names."""
     source = _render_wrapper_source()
     matched = [
         name

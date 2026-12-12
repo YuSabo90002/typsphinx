@@ -78,7 +78,6 @@ The `conf.py` file contains the Sphinx configuration, including:
 
 - `extensions = ['typsphinx']` - Enables the Typst builder
 - `typst_documents` - Defines which documents to build as Typst files
-- `typst_use_mitex` - Enables mitex for LaTeX math support (default: True)
 
 ## Features Demonstrated
 
@@ -116,7 +115,9 @@ If you encounter Typst compilation errors, check:
 
 1. The generated `.typ` file for syntax errors
 2. Your Typst version is up to date
-3. Required Typst packages (codly, mitex) are available
+3. Required Typst packages are available -- the generated
+   `_typsphinx/deps.typ` imports codly, codly-languages, mitex,
+   gentle-clues and diagraph from Typst Universe
 
 ## Support
 

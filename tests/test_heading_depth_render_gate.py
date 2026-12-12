@@ -293,7 +293,7 @@ class TestNoHeadingOffsetOutsideVisitToctree:
     `heading(offset` construct at all.
 
     Leg 2 (live) builds `tests/fixtures/integration_nested_toctree` (a
-    fixture with no custom `typst_template` or `typst_package` configured,
+    fixture with no custom `typst_template` or `typst_template_package` configured,
     so the built-in `"typst"` registry key resolves to the packaged
     default, copied wholesale to `_template/typst/base.typ` -- Phase 54,
     OUT-04 -- the same fixture `nested_toctree_heading_outline` above

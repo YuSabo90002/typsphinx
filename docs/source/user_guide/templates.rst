@@ -39,7 +39,7 @@ Use Typst Universe packages with configuration:
 
 .. code-block:: python
 
-   typst_package = "@preview/charged-ieee:0.1.4"
+   typst_template_package = "@preview/charged-ieee:0.1.4"
 
    typst_template_function = {
        "name": "ieee",
@@ -50,7 +50,7 @@ Use Typst Universe packages with configuration:
        }
    }
 
-A ``typst_package`` configuration **requires** ``typst_template_function`` in its
+A ``typst_template_package`` configuration **requires** ``typst_template_function`` in its
 dictionary form with a ``params`` key: the ``params`` dict becomes the complete set of
 named arguments passed to the package function (the same exclusivity rule
 `Custom Parameters`_ below documents). Naming only the function -- the plain string
@@ -117,7 +117,7 @@ Reference assets in your template using relative paths:
    Bundle copying applies to every used registry key with no exceptions --
    including the built-in ``"typst"`` key, which is copied by the same rule
    as any custom key. A definition using a Typst Universe package
-   (``typst_package``) instead has no local bundle to copy: the wrapper
+   (``typst_template_package``) instead has no local bundle to copy: the wrapper
    imports the package directly and Typst fetches its own assets, so there
    is nothing for typsphinx to copy.
 
@@ -331,7 +331,7 @@ declare only the subset it knows it will always receive.
    declares exactly today's nine stops compiling. This is what makes the next
    parameter addition a deliberate decision, not a routine one.
 
-On the ``typst_package`` route with no ``params`` declared, the picture is different
+On the ``typst_template_package`` route with no ``params`` declared, the picture is different
 again: ``title``/``authors``/``date`` are **not** back-filled -- a third-party Typst
 Universe function's own signature decides what it accepts -- and ``lang`` is withheld
 for the same reason. See `Configuration-Based Templates`_ above.

@@ -185,12 +185,12 @@ def resolve_package_for_engine(
     typst_package: str | None, raw_template_path: str | None
 ) -> str | None:
     """
-    Decide which ``typst_package`` value a TemplateEngine should be built with.
+    Decide which package value a TemplateEngine should be built with.
 
     D-01/D-03 routing rule: ``typst_template`` is the primary route. Whenever a
     custom template is configured it wins outright and the package import is
-    suppressed entirely -- even if ``typst_package`` is ALSO set. Only when no
-    custom template is configured does the package route apply.
+    suppressed entirely -- even if ``typst_template_package`` is ALSO set.
+    Only when no custom template is configured does the package route apply.
 
     This is the SINGLE place that decision is made. ``writer.py`` (per-document
     rendering) and ``builder.py`` (the once-per-build shared template file) must
@@ -199,11 +199,11 @@ def resolve_package_for_engine(
     defect phase 22.2 existed to fix (WR-04).
 
     Args:
-        typst_package: The configured ``typst_package`` value, if any
+        typst_package: The configured ``typst_template_package`` value, if any
         raw_template_path: The configured ``typst_template`` value, if any
 
     Returns:
-        ``typst_package`` when the package route applies, otherwise ``None``
+        The package when the package route applies, otherwise ``None``
     """
     return None if raw_template_path else typst_package
 
@@ -265,7 +265,6 @@ class TemplateEngine:
         parameter_mapping: dict[str, str] | None = None,
         typst_package: str | None = None,
         typst_template_function: Any | None = None,
-        typst_package_imports: list[str] | None = None,
     ):
         """
         Initialize TemplateEngine.
@@ -279,7 +278,6 @@ class TemplateEngine:
             typst_package: Typst Universe package specification (e.g., "@preview/charged-ieee:0.1.0")
                           (Requirement 8.6: external template packages)
             typst_template_function: Template function name (str) or dict with {"name": str, "params": dict}
-            typst_package_imports: Specific items to import from package
         """
         self.template_path = template_path
         self.template_name = template_name or "base.typ"
@@ -294,7 +292,6 @@ class TemplateEngine:
             self.parameter_mapping = {}
         else:
             self.parameter_mapping = self.DEFAULT_PARAMETER_MAPPING.copy()
-        self.typst_package_imports = typst_package_imports or []
 
         # Parse typst_template_function: support both string and dict formats.
         #
@@ -589,12 +586,10 @@ class TemplateEngine:
         if not self.typst_package:
             return ""
 
-        # Generate import statement
-        if self.typst_package_imports:
-            # Import specific items: #import "@package:version": item1, item2
-            items = ", ".join(self.typst_package_imports)
-            return f'#import "{self.typst_package}": {items}'
-        elif self.typst_template_function_name:
+        # Generate import statement (always derived from the package and the
+        # template function name; the removed `typst_package_imports` list
+        # can no longer replace it).
+        if self.typst_template_function_name:
             # Import template function: #import "@package:version": template_func
             return (
                 f'#import "{self.typst_package}": {self.typst_template_function_name}'

@@ -69,9 +69,6 @@ Configure Typst output in your `conf.py`:
 # Note: typsphinx is auto-discovered via entry points.
 # Adding to extensions list is optional but recommended for clarity.
 # extensions = ['typsphinx']
-
-# Optional: Configure Typst builder
-typst_use_mitex = True  # Use mitex for LaTeX math (default: True)
 ```
 
 ### Build Typst Output

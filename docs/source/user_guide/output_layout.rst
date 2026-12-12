@@ -234,7 +234,7 @@ project, both at the output directory's root. A three-master project over
 six documents therefore writes nine root-level ``.typ`` files -- three
 wrappers plus six content files. This is the ROOT-LEVEL count: the
 template bundle for each USED registry key sits one directory down, not
-at the root, so it does not add to this number. On the ``typst_package``
+at the root, so it does not add to this number. On the ``typst_template_package``
 route, no bundle is copied at all, so the root-level count is unchanged at
 nine.
 

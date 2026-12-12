@@ -3,9 +3,9 @@ id: T001
 title: Rename typst_package to typst_template_package and remove typst_use_mitex and typst_package_imports
 wave: 1
 deps: []
-status: pending
-agent: null
-base: null
+status: done
+agent: build_T001
+base: 957fcbab354d97c4b079c886eb0392c191c9dfee
 worktree: null
 task_branch: null
 files:
@@ -75,3 +75,28 @@ Heavy: yes
 ## Log
 
 - 2026-12-12 — created by plan (quick lane, orchestrator-written)
+- 2026-12-12 — build_T001 implementation: registered `typst_template_package` (dropped `typst_package`/`typst_use_mitex`/`typst_package_imports` registrations); `removed_config.py` adds both removed values to REMOVED_CONFIG_VALUES and a RENAMED_CONFIG_VALUES fallback on config-inited (old only -> copied onto new name + 1 warning naming both; both set -> new wins + 1 warning; neither -> none); registry synthesis, builder warnings, writer and TemplateEngine import generation updated (imports list removed; TemplateEngine keeps its internal `typst_package` kwarg/attribute); `_convert_latex_to_typst` and the use_mitex branches deleted from translator. New gate tests/test_config_naming_cleanup_gate.py + fixtures/config_naming_cleanup_gate/. Fixtures/tests/examples migrated to the new name. Deleted tests (subject removed): test_config.py::test_typst_use_mitex_config, ::test_custom_typst_use_mitex_config; test_config_other_options.py::test_typst_package_imports_config_registered, ::test_typst_package_imports_default_none; test_template_engine.py::TestPackageTemplates::test_generate_package_import_with_items; test_math_fallback.py::test_fallback_converts_greek_letters, ::test_fallback_converts_frac, ::test_fallback_converts_sum, ::test_fallback_unsupported_syntax_warning. Native-math assertions moved to `typst-native` inputs (test_math_fallback.py; test_inline_math_after_text_render_gate.py now builds a typst-native variant of the same fixture, native PDF-text golden unchanged and passing). Gates adjusted: test_docs_contract_claims_gate.py (route token renamed, prefix-masking so `typst_template_package` is not read as `typst_template`), test_registry_documentation_gate.py (two phrase-map entries), test_release_0_10_0_docs_gate.py (Unreleased now Changed/Removed/Fixed/Documentation/Planned), test_repr_census_guard.py (four allowlist line numbers shifted by the deleted tests above; same assertions at the new lines, verified by diff). Docs/examples/README/CLAUDE.md/CHANGELOG [Unreleased] updated; example README fixes (admonition code-mode calls, five deps.typ packages) done.
+- 2026-12-12 — build_T001 Verify: exit 0 — focused gates 33 passed; full suite 1963 passed, 1 skipped, 0 failed (LC_ALL=C); black/ruff/mypy clean; clean docs typstpdf build succeeded.
+- 2026-12-12 — orchestrator Verify (sidecar gsd-path-verify/task-t001-verify): pass, exit 0; output tail:
+  ```
+   + sphinxcontrib-bibtex==2.7.0
+   + sphinxcontrib-devhelp==2.0.0
+   + sphinxcontrib-htmlhelp==2.1.0
+   + sphinxcontrib-jsmath==1.0.1
+   + sphinxcontrib-qthelp==2.0.0
+   + sphinxcontrib-serializinghtml==2.0.0
+   + tomli-w==1.2.0
+   + tox==4.67.19
+   + tox-uv==1.37.10
+   + tox-uv-bare==1.37.10
+   + twine==7.0.0
+   + types-docutils==0.23.0.20261122
+   + typing-extensions==4.16.0
+   + typsphinx==0.10.0 (from file:///home/yuta/.gsd-path/projects/4018706f853274cd7713143cf7ba094e230867e5ad2bfc5891d0cd69027eb98b/4b529697c911aff5766d6b9c03f122ba2ed9565d87a00e2f51ea62f3fd0642ec/verify/task-t001-verify)
+   + typst==0.15.2
+   + urllib3==2.7.0
+   + uv==0.13.6
+   + virtualenv==21.5.1
+  All done! ✨ 🍰 ✨
+  418 files would be left unchanged.
+  ```

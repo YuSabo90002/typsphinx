@@ -59,7 +59,7 @@ def mock_builder():
     `tests/test_nested_toctree_paths.py`."""
 
     class MockConfig:
-        typst_use_mitex = True
+        pass
 
     class MockDomains:
         pass

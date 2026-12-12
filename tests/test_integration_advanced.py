@@ -140,7 +140,7 @@ class TestMathAndFiguresIntegration:
           target resolved to the SAME physical path as the docname's own
           content file). Every entry gets a WRAPPER file at its resolved
           target: `master.typ`.
-        - `conf.py` sets neither `typst_template` nor `typst_package`, so
+        - `conf.py` sets neither `typst_template` nor `typst_template_package`, so
           the built-in `"typst"` registry key resolves to the bundled
           default template, copied wholesale to
           `_template/typst/base.typ` (Phase 54, OUT-04) -- one directory

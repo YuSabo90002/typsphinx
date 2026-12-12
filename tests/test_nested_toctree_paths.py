@@ -34,7 +34,7 @@ def mock_builder():
     """Create a mock builder for testing."""
 
     class MockConfig:
-        typst_use_mitex = True
+        pass
 
     class MockDomains:
         pass

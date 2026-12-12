@@ -124,7 +124,7 @@ PUBLISHED_PARAM_NAMES = (
 # exclusion rather than passing a bare scan silently.
 CLAIM_ROUTE_TOKENS = (
     "``typst_template``",
-    "``typst_package``",
+    "``typst_template_package``",
     "``base.typ``",
     "``typst_elements``",
     "bundled default",
@@ -194,13 +194,15 @@ WITHHOLDING_TOKENS = (
 
 # Bare-substring route tokens (no backtick requirement -- a superset of
 # the backtick-wrapped CLAIM_ROUTE_TOKENS above) mapped onto the
-# ROUTE_CONFIGS name(s) each stands for. A "typst_package" mention maps
-# to BOTH package routes: the docs never distinguish "typst_package
-# alone" from "typst_package + typst_template" by name, and the D-I rule
-# withholds lang identically in either combination, so a doc claim about
-# "typst_package" is a claim about their union.
+# ROUTE_CONFIGS name(s) each stands for. A "typst_template_package"
+# mention maps to BOTH package routes: the docs never distinguish
+# "typst_template_package alone" from "typst_template_package +
+# typst_template" by name, and the D-I rule withholds lang identically in
+# either combination, so a doc claim about "typst_template_package" is a
+# claim about their union. (The config value was named ``typst_package``
+# before v1.0.0; the route names below keep that historical spelling.)
 ROUTE_TOKEN_TO_ROUTES = {
-    "typst_package": frozenset(
+    "typst_template_package": frozenset(
         {"typst_package_alone", "typst_package_and_typst_template"}
     ),
     "typst_template": frozenset({"explicit_template"}),
@@ -226,7 +228,14 @@ PRE_FIX_FALSE_CLAIM = (
 
 
 def _find_route_tokens(text: str) -> set:
-    return {token for token in ROUTE_TOKEN_TO_ROUTES if token in text}
+    # "typst_template" is a prefix of "typst_template_package": mask the
+    # longer name first so a package mention is never also counted as an
+    # explicit-template mention.
+    masked = text.replace("typst_template_package", "\x00")
+    found = {token for token in ROUTE_TOKEN_TO_ROUTES if token in masked}
+    if "typst_template_package" in text:
+        found.add("typst_template_package")
+    return found
 
 
 def _classify_sentence(text: str):
@@ -466,7 +475,7 @@ class TestForbiddenClaimDetectorIsFailFirst:
     def test_affirmative_detector_fires_on_a_known_good_sentence(self):
         known_good = (
             "Automatic derivation applies on every route except "
-            "``typst_package``: an explicit ``typst_template`` and the "
+            "``typst_template_package``: an explicit ``typst_template`` and the "
             "bundled default template both receive the auto-derived "
             "``lang`` argument unconditionally."
         )

@@ -27,6 +27,8 @@ because the fatal only aborts the compile inside
 ``.typ`` but never compile it, proving nothing.
 """
 
+import re
+import shutil
 import subprocess
 import sys
 import unicodedata
@@ -71,6 +73,40 @@ def inline_math_after_text_render_gate_dir():
 
 
 @pytest.fixture
+def native_variant_dir(inline_math_after_text_render_gate_dir, tmp_path):
+    """
+    Return a copy of the fixture whose every math node carries the
+    ``typst-native`` class -- the native ``$...$`` emission path.
+
+    The ``typst_use_mitex`` switch that used to select this path from the
+    SAME fixture (``-D typst_use_mitex=0``) was removed in v1.0.0; the
+    per-node ``typst-native`` class is now the only route to native math.
+    The copy is derived from the committed fixture by a mechanical rewrite
+    (``:math:`` -> a ``math``-based role carrying the class, and a
+    ``:class: typst-native`` option on every ``.. math::`` directive), so
+    the two builds can never drift apart in content.
+    """
+    variant = tmp_path / "native_variant"
+    shutil.copytree(
+        inline_math_after_text_render_gate_dir,
+        variant,
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    index = variant / "index.rst"
+    lines = index.read_text(encoding="utf-8").splitlines()
+    rewritten = [".. role:: nmath(math)", "   :class: typst-native", ""]
+    directive = re.compile(r"^(\s*)\.\. math::")
+    for line in lines:
+        line = line.replace(":math:`", ":nmath:`")
+        rewritten.append(line)
+        match = directive.match(line)
+        if match:
+            rewritten.append(f"{match.group(1)}   :class: typst-native")
+    index.write_text("\n".join(rewritten) + "\n", encoding="utf-8")
+    return variant
+
+
+@pytest.fixture
 def temp_build_dir(tmp_path):
     """Provide a temporary directory for build output."""
     return tmp_path / "_build"
@@ -89,9 +125,7 @@ def _run_sphinx_build_typstpdf(
     PATH-shadowing hazard (project memory: "NixOS sandbox test env").
 
     ``extra_args`` is an optional tuple of additional sphinx-build CLI
-    arguments (e.g. ``("-D", "typst_use_mitex=0")``) spliced into the
-    command list before the source dir -- default ``()`` keeps the mitex
-    (default) path unchanged.
+    arguments spliced into the command list before the source dir.
     """
     return subprocess.run(
         [
@@ -346,15 +380,11 @@ class TestInlineMathAfterTextRenderGate:
         )
 
     def test_typstpdf_separates_inline_math_native_path(
-        self, inline_math_after_text_render_gate_dir, temp_build_dir
+        self, native_variant_dir, temp_build_dir
     ):
-        """Build the SAME fixture with ``-D typst_use_mitex=0`` (the native
+        """Build the fixture's ``typst-native`` variant (the native
         ``$...$`` math path) and confirm the same separator correctness."""
-        result = _run_sphinx_build_typstpdf(
-            inline_math_after_text_render_gate_dir,
-            temp_build_dir,
-            extra_args=("-D", "typst_use_mitex=0"),
-        )
+        result = _run_sphinx_build_typstpdf(native_variant_dir, temp_build_dir)
 
         # 1. The build must exit cleanly, with the same fatal signatures
         # absent.
@@ -373,17 +403,17 @@ class TestInlineMathAfterTextRenderGate:
             )
 
         # 2. index.typ must exist and use the native $...$ form -- proving
-        # the -D override actually reached the translator.
+        # the typst-native class actually reached the translator.
         typ_output = temp_build_dir / "index.typ"
         assert typ_output.exists(), "index.typ was not emitted"
         typ_text = typ_output.read_text(encoding="utf-8")
         assert "$E = m c^2$" in typ_text, (
             "Expected the native $...$ math form in the emitted .typ -- "
-            f"the -D typst_use_mitex=0 override did not apply:\n{typ_text}"
+            f"the typst-native class did not apply:\n{typ_text}"
         )
         assert "mi(`" not in typ_text, (
-            "The mitex mi(`...`) form is still present -- the -D "
-            f"typst_use_mitex=0 override did not reach the translator:\n"
+            "The mitex mi(`...`) form is still present -- the "
+            f"typst-native class did not reach the translator:\n"
             f"{typ_text}"
         )
 
@@ -497,7 +527,7 @@ class TestInlineMathAfterTextRenderGate:
         )
 
     def test_block_math_pdf_text_is_invariant_across_the_math02_fix(
-        self, inline_math_after_text_render_gate_dir, temp_build_dir
+        self, inline_math_after_text_render_gate_dir, native_variant_dir, temp_build_dir
     ):
         """
         D-04: the compiled PDF's pypdf-extracted text must be byte-for-byte
@@ -517,16 +547,12 @@ class TestInlineMathAfterTextRenderGate:
 
         import pypdf
 
-        for label, extra_args, baseline_path in (
-            ("mitex", (), PDF_TEXT_BASELINE_MITEX),
-            ("native", ("-D", "typst_use_mitex=0"), PDF_TEXT_BASELINE_NATIVE),
+        for label, source_dir, baseline_path in (
+            ("mitex", inline_math_after_text_render_gate_dir, PDF_TEXT_BASELINE_MITEX),
+            ("native", native_variant_dir, PDF_TEXT_BASELINE_NATIVE),
         ):
             build_dir = temp_build_dir / label
-            result = _run_sphinx_build_typstpdf(
-                inline_math_after_text_render_gate_dir,
-                build_dir,
-                extra_args=extra_args,
-            )
+            result = _run_sphinx_build_typstpdf(source_dir, build_dir)
             assert result.returncode == 0, (
                 f"sphinx-build -b typstpdf ({label} path) failed:\n"
                 f"stdout: {result.stdout}\nstderr: {result.stderr}"

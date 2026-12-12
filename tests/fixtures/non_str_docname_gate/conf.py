@@ -29,7 +29,7 @@
 #      exactly the guard this fixture proves.
 #
 # No other typst_* config value is set here -- in particular, no
-# typst_template, no typst_package, and no typst_template_function. The
+# typst_template, no typst_template_package, and no typst_template_function. The
 # valid master must compile through the bundled default template so this
 # stays a pure BLD-01 gate and cannot go red because of an unrelated
 # template or package interaction.

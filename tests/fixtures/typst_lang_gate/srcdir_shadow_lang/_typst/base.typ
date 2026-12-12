@@ -3,11 +3,11 @@
 // `typsphinx/templates/base.typ`'s nine-parameter signature.
 // `TemplateEngine.resolve_template()`'s Priority 2 (search-path hit)
 // finds THIS file even though this fixture's conf.py sets neither
-// `typst_template` nor `typst_package`. Before D-I,
+// `typst_template` nor `typst_template_package`. Before D-I,
 // `uses_bundled_default_template()` withheld `lang` here because it
 // judged from the resolution result (`resolve_template().source ==
 // "search"`, not `"default"`); D-I narrows the judgment to the
-// `typst_package` guard alone, so this route now receives `lang` the
+// `typst_template_package` guard alone, so this route now receives `lang` the
 // same as every other non-package route. Directly contradicts the
 // pre-change ABSENT verdict recorded for this fixture (then named
 // `srcdir_shadow_no_lang`) in `45.1-GATE-EVIDENCE-03.md`.

@@ -6397,119 +6397,6 @@ class TypstTranslator(SphinxTranslator):
             self.list_item_needs_separator = was_needs_separator
             self.add_text("\n")
 
-    def _convert_latex_to_typst(self, latex_content: str) -> str:
-        """
-        Convert LaTeX math syntax to Typst native syntax.
-
-        Implements Task 6.5: Basic LaTeX to Typst conversion
-        Requirement 4.9: Fallback when typst_use_mitex=False
-
-        Args:
-            latex_content: LaTeX math content
-
-        Returns:
-            Typst native math content
-        """
-        # Basic conversion rules for common LaTeX commands
-        result = latex_content
-
-        # Greek letters: \alpha -> alpha, \beta -> beta, etc.
-        greek_letters = [
-            "alpha",
-            "beta",
-            "gamma",
-            "delta",
-            "epsilon",
-            "zeta",
-            "eta",
-            "theta",
-            "iota",
-            "kappa",
-            "lambda",
-            "mu",
-            "nu",
-            "xi",
-            "omicron",
-            "pi",
-            "rho",
-            "sigma",
-            "tau",
-            "upsilon",
-            "phi",
-            "chi",
-            "psi",
-            "omega",
-            "Alpha",
-            "Beta",
-            "Gamma",
-            "Delta",
-            "Epsilon",
-            "Zeta",
-            "Eta",
-            "Theta",
-            "Iota",
-            "Kappa",
-            "Lambda",
-            "Mu",
-            "Nu",
-            "Xi",
-            "Omicron",
-            "Pi",
-            "Rho",
-            "Sigma",
-            "Tau",
-            "Upsilon",
-            "Phi",
-            "Chi",
-            "Psi",
-            "Omega",
-        ]
-        for letter in greek_letters:
-            result = result.replace(f"\\{letter}", letter)
-
-        # Fractions: \frac{a}{b} -> frac(a, b)
-        result = re.sub(r"\\frac\{([^}]+)\}\{([^}]+)\}", r"frac(\1, \2)", result)
-
-        # Sum: \sum_{lower}^{upper} -> sum_(lower)^upper
-        result = re.sub(r"\\sum_\{([^}]+)\}\^\{([^}]+)\}", r"sum_(\1)^(\2)", result)
-        result = re.sub(r"\\sum_\{([^}]+)\}", r"sum_(\1)", result)
-        result = result.replace(r"\sum", "sum")
-
-        # Integral: \int_{lower}^{upper} -> integral_(lower)^upper
-        result = re.sub(
-            r"\\int_\{([^}]+)\}\^\{([^}]+)\}", r"integral_(\1)^(\2)", result
-        )
-        result = re.sub(r"\\int_\{([^}]+)\}", r"integral_(\1)", result)
-        result = result.replace(r"\int", "integral")
-
-        # Product: \prod -> product
-        result = result.replace(r"\prod", "product")
-
-        # Square root: \sqrt{x} -> sqrt(x)
-        result = re.sub(r"\\sqrt\{([^}]+)\}", r"sqrt(\1)", result)
-
-        # Infinity: \infty -> infinity
-        result = result.replace(r"\infty", "infinity")
-
-        # Partial derivative: \partial -> diff (Typst uses diff or ∂)
-        result = result.replace(r"\partial", "diff")
-
-        # Common functions
-        result = result.replace(r"\sin", "sin")
-        result = result.replace(r"\cos", "cos")
-        result = result.replace(r"\tan", "tan")
-        result = result.replace(r"\log", "log")
-        result = result.replace(r"\ln", "ln")
-        result = result.replace(r"\exp", "exp")
-
-        # If there are still backslashes, warn about unconverted syntax
-        if "\\" in result:
-            logger.warning(
-                f"LaTeX math contains commands that may not convert well to Typst: {latex_content}"
-            )
-
-        return result
-
     def visit_math(self, node: nodes.math) -> None:
         """
         Visit an inline math node.
@@ -6517,9 +6404,7 @@ class TypstTranslator(SphinxTranslator):
         Implements Task 6.2: LaTeX math conversion (mitex)
         Implements Task 6.3: Labeled equations
         Implements Task 6.4: Typst native math support
-        Implements Task 6.5: Math fallback functionality
         Requirement 4.3: Inline math should use #mi(`...`) format (LaTeX)
-        Requirement 4.9: Fallback when typst_use_mitex=False
         Requirement 5.2: Inline math should use $...$ format (Typst native)
         Requirement 4.7: Labeled equations should generate <eq:label> format
         Design 3.3: Support both mitex and Typst native math
@@ -6551,15 +6436,11 @@ class TypstTranslator(SphinxTranslator):
         # Task 6.4: Check if this is explicitly marked as Typst native
         is_typst_native = "typst-native" in node.get("classes", [])
 
-        # Task 6.5: Check typst_use_mitex config (default to True)
-        use_mitex = getattr(self.builder.config, "typst_use_mitex", True)
-
-        if is_typst_native or not use_mitex:
+        # M012: math always renders through mitex; only a node carrying the
+        # `typst-native` class is written as native Typst math (the removed
+        # `typst_use_mitex` option and its LaTeX converter are gone).
+        if is_typst_native:
             # Requirement 5.2: Typst native inline math syntax
-            # Task 6.5: Convert LaTeX to Typst if use_mitex=False
-            if not is_typst_native and not use_mitex:
-                # Convert LaTeX syntax to Typst native
-                math_content = self._convert_latex_to_typst(math_content)
             self.add_text(f"${math_content}$")
         else:
             # Requirement 4.3: LaTeX math via mitex (no # prefix in code mode)
@@ -6595,9 +6476,7 @@ class TypstTranslator(SphinxTranslator):
         Implements Task 6.2: LaTeX math conversion (mitex)
         Implements Task 6.3: Labeled equations
         Implements Task 6.4: Typst native math support
-        Implements Task 6.5: Math fallback functionality
         Requirement 4.2: Block math should use #mitex(`...`) format (LaTeX)
-        Requirement 4.9: Fallback when typst_use_mitex=False
         Requirement 5.2: Block math should use $ ... $ format (Typst native)
         Requirement 4.7: Labeled equations should generate <eq:label> format
         Design 3.3: Support both mitex and Typst native math
@@ -6637,15 +6516,10 @@ class TypstTranslator(SphinxTranslator):
         # Task 6.4: Check if this is explicitly marked as Typst native
         is_typst_native = "typst-native" in node.get("classes", [])
 
-        # Task 6.5: Check typst_use_mitex config (default to True)
-        use_mitex = getattr(self.builder.config, "typst_use_mitex", True)
-
-        if is_typst_native or not use_mitex:
+        # M012: math always renders through mitex; only a node carrying the
+        # `typst-native` class is written as native Typst math.
+        if is_typst_native:
             # Requirement 5.2: Typst native block math syntax
-            # Task 6.5: Convert LaTeX to Typst if use_mitex=False
-            if not is_typst_native and not use_mitex:
-                # Convert LaTeX syntax to Typst native
-                math_content = self._convert_latex_to_typst(math_content)
             self.add_text(f"$ {math_content} $")
         else:
             # Requirement 4.2: LaTeX math via mitex (no # prefix in code mode)

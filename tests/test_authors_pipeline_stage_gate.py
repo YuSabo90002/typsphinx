@@ -154,7 +154,9 @@ REACHABLE_STAGE_KNOBS = {
     # is unset -- typst_package is the guard that decides whether this
     # back-fill runs at all (`if not self.typst_package:`), so it is the
     # knob that controls this specific site.
-    "typsphinx/template_engine.py::map_parameters::assign::authors": "typst_package",
+    "typsphinx/template_engine.py::map_parameters::assign::authors": (
+        "typst_template_package"
+    ),
     # W7 -- THE WRITER ROUND 3'S FRAME EXCLUDED ENTIRELY -- REMOVED per
     # D-B. Pre-45.1, this was reachable whenever typst_template_function
     # was a dict carrying params["authors"], winning per render()'s merge

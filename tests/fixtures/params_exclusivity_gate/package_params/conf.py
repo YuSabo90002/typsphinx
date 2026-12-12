@@ -1,5 +1,5 @@
 # Sphinx configuration for the CONF-11 params-exclusivity regression gate,
-# `typst_package` route (Phase 45.1, plan 02).
+# `typst_template_package` route (Phase 45.1, plan 02).
 #
 # Proves D-B/D-C on the package route: `typst_template_mapping` supplies a
 # "title" key that `typst_template_function["params"]` does NOT name. This
@@ -9,7 +9,7 @@
 # it carries only the two declared `params` keys and no `title`.
 #
 # CRITICAL: do NOT set `typst_template` here -- setting a custom template
-# alongside `typst_package` routes this fixture onto the "both configured"
+# alongside `typst_template_package` routes this fixture onto the "both configured"
 # path (D-03) instead of the package-ALONE path this gate exists to prove
 # (see the identical warning in
 # tests/fixtures/package_only_config_gate/conf.py).
@@ -36,7 +36,7 @@ typst_documents = [
 ]
 
 # The package this fixture pins ALONE -- no typst_template is ever set.
-typst_package = "@preview/charged-ieee:0.1.4"
+typst_template_package = "@preview/charged-ieee:0.1.4"
 
 # "project" -> "title" mapping is honoured by map_parameters(), producing
 # an auto-derived "title" key that params below does NOT declare -- the

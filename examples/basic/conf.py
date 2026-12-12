@@ -36,9 +36,6 @@ typst_documents = [
     ),
 ]
 
-# Use mitex for LaTeX math (default: True)
-typst_use_mitex = True
-
 # Custom elements (optional)
 typst_elements = {
     # You can customize Typst template parameters here

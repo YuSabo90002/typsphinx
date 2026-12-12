@@ -87,6 +87,8 @@ REMOVED_NAME_TO_PHRASE = {
     "typst_authors": "params",
     "typst_toctree_defaults": "No replacement",
     "typst_debug": "v0.9.8",
+    "typst_use_mitex": "always rendered through mitex",
+    "typst_package_imports": "always generated",
 }
 
 # Phase 56 plan 01 (D-02/DOC-15): the retracted element [4] definition

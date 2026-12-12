@@ -45,10 +45,10 @@ PASS_CRITERION_REPR_ALLOWLIST: frozenset[tuple[str, int]] = frozenset(
             "test_registry_prewrite_validation_gate.py",
             279,
         ),  # identifier (negative case)
-        ("test_template_engine.py", 1317),  # identifier (language code)
-        ("test_template_registry.py", 832),  # list
-        ("test_template_registry.py", 847),  # bytes
-        ("test_template_registry.py", 1001),  # other
+        ("test_template_engine.py", 1303),  # identifier (language code)
+        ("test_template_registry.py", 829),  # list
+        ("test_template_registry.py", 844),  # bytes
+        ("test_template_registry.py", 998),  # other
     }
 )
 

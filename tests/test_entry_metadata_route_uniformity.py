@@ -191,7 +191,7 @@ typst_template = '_typst/custom_template.typ'
 
 
 def test_route_a4_package_alone_carries_entry_values(make_app, tmp_path):
-    """A4: typst_package alone, no typst_template. typst_template_mapping
+    """A4: typst_template_package alone, no typst_template. typst_template_mapping
     is set EXPLICITLY to make "author" an active mapping key (see this
     module's own docstring for the measured reason an unset mapping does
     NOT achieve this on the package route). Mirrors the package-alone
@@ -213,7 +213,7 @@ typst_documents = [
     ('index', 'master', 'Entry Title A4', 'Entry Author A4'),
 ]
 
-typst_package = "@preview/charged-ieee:0.1.4"
+typst_template_package = "@preview/charged-ieee:0.1.4"
 
 typst_template_mapping = {
     'project': 'title',
@@ -238,7 +238,7 @@ typst_template_mapping = {
 def test_route_both_configured_collapses_onto_template_and_carries_entry_values(
     make_app, tmp_path
 ):
-    """D-03: typst_package AND typst_template together is NOT a fifth
+    """D-03: typst_template_package AND typst_template together is NOT a fifth
     route -- the builder warns once and the package is suppressed,
     collapsing onto the template half (A3's shape, including A-01's
     own-subdirectory placement requirement). Entry values must still
@@ -259,7 +259,7 @@ typst_documents = [
     ('index', 'master', 'Entry Title Collapse', 'Entry Author Collapse'),
 ]
 
-typst_package = "@preview/charged-ieee:0.1.4"
+typst_template_package = "@preview/charged-ieee:0.1.4"
 typst_template = '_typst/custom_template.typ'
 """
     (srcdir / "conf.py").write_text(conf_content)

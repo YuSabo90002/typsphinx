@@ -77,9 +77,6 @@ typst_documents = [
     ("index", "typsphinx", project, author, "typst"),
 ]
 
-# Use typsphinx for PDF generation (dogfooding!)
-typst_use_mitex = True
-
 # Gap-closure round (Phase 30.1, Plan 11, owner-selected option-b): a custom
 # Typst template with explicit font selection, applying to BOTH the English
 # and Japanese builds because this file is shared byte-for-byte between the
@@ -103,8 +100,9 @@ typst_template = "_typst/custom_template.typ"
 # `lang` template parameter from Sphinx's `language` config on every
 # non-package template route, including the explicit `typst_template` set
 # above -- `TemplateEngine.uses_bundled_default_template()` was narrowed to
-# its `typst_package` guard alone. This file no longer needs to reconstruct
-# `typst_elements["lang"]` by hand; do not re-add that workaround.
+# its package guard (`typst_template_package`) alone. This file no longer
+# needs to reconstruct `typst_elements["lang"]` by hand; do not re-add that
+# workaround.
 
 # -- Intersphinx configuration -----------------------------------------------
 

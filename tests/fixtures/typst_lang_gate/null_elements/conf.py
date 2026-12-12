@@ -16,7 +16,7 @@
 # aborting the entire build. This fixture pins the normalization so that
 # regression cannot come back.
 #
-# Uses the DEFAULT (unset `typst_template`/`typst_package`) template path
+# Uses the DEFAULT (unset `typst_template`/`typst_template_package`) template path
 # with a derivable `language`, so `auto_lang` is non-None and the union's
 # left operand is non-empty -- i.e. the exact path that crashed.
 

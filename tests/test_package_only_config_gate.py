@@ -152,7 +152,7 @@ def _load_fixture_conf_values() -> dict:
         "copyright": module.copyright,
         "extensions": module.extensions,
         "typst_documents": module.typst_documents,
-        "typst_package": module.typst_package,
+        "typst_template_package": module.typst_template_package,
         "typst_template_mapping": module.typst_template_mapping,
         "typst_template_function": module.typst_template_function,
     }
@@ -504,12 +504,12 @@ class TestConfigOutputDifferenceMatrix:
 
     def test_removing_package_config_changes_output(self, baseline_text, tmp_path):
         """
-        Removing ``typst_package`` changes the emitted output: the package
+        Removing ``typst_template_package`` changes the emitted output: the package
         import line disappears, and a bundled-template import reappears
         (the routing this phase's plan 04 repaired).
         """
         variant_dir = _write_variant_project(
-            tmp_path / "no_package_variant", removals=["typst_package"]
+            tmp_path / "no_package_variant", removals=["typst_template_package"]
         )
         build_dir = tmp_path / "no_package_build"
         result = _run_sphinx_build(variant_dir, build_dir, "typst")

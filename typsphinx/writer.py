@@ -339,7 +339,7 @@ class TypstWriter(writers.Writer):
 
         # Phase 53 (TPL-01/TPL-03): build the TemplateEngine from a
         # resolved TemplateRegistryEntry -- never by re-reading
-        # `typst_template` / `typst_package` / `typst_template_function`
+        # `typst_template` / `typst_template_package` / `typst_template_function`
         # off `config` directly. When no entry was threaded in (every
         # EXISTING direct caller), derive the built-in "typst" entry
         # through the SAME `resolve_template_registry()` function the
@@ -395,7 +395,6 @@ class TypstWriter(writers.Writer):
             parameter_mapping=parameter_mapping,
             typst_package=package_for_engine,
             typst_template_function=resolved_entry.template_function,
-            typst_package_imports=getattr(config, "typst_package_imports", None),
         )
 
         # Gather Sphinx metadata. "copyright" is deliberately NOT included --

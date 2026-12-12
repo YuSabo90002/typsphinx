@@ -25,7 +25,7 @@ typst_documents = [
     ("index", "master.typ", "Preview Smoke", "Test Author"),
 ]
 
-# CRITICAL (D-04): do NOT set typst_use_mitex = False here. It defaults to
-# True (see typsphinx/__init__.py), which routes `.. math::` blocks through
-# a real `mitex(` call -- the exact code path the historical `kai` break
+# CRITICAL (D-04): math always renders through mitex (the former
+# `typst_use_mitex` switch was removed in v1.0.0), which routes `.. math::`
+# blocks through a real `mitex(` call -- the exact code path the historical `kai` break
 # lived in and the one this fixture exists to exercise.
