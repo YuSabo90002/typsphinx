@@ -9,6 +9,7 @@ import re
 from typing import Any, NamedTuple
 
 from docutils import nodes
+from docutils.utils import get_source_line
 from sphinx import addnodes
 from sphinx.errors import ExtensionError
 from sphinx.locale import admonitionlabels
@@ -775,6 +776,13 @@ class TypstTranslator(SphinxTranslator):
         # list_item_needs_separator), popped by unknown_departure.
         self._unknown_statement_stack: list[tuple[nodes.Node, bool]] = []
 
+        # hlist: per-hlist "next hlistcol is the first grid cell" flags.
+        self._hlist_first_col_stack: list[bool] = []
+        # centered: saved (in_paragraph, in_list_item, needs_separator) frames.
+        self._centered_saved_state: list[tuple[bool, bool, bool]] = []
+        # sidebar title/subtitle: saved (in_list_item, needs_separator) frames.
+        self._sidebar_heading_saved_state: list[tuple[bool, bool]] = []
+
         # Definition list state
         self.in_definition_list = False
         self._in_term = False  # Track if buffering a def-list term for + concatenation
@@ -1147,6 +1155,15 @@ class TypstTranslator(SphinxTranslator):
         Args:
             node: The title node
         """
+        # M010 (issue #194): a sidebar's title is not a section heading --
+        # render it as a bold line inside the sidebar block. Checked first and
+        # self-contained (its own save/restore, paired with depart_title's
+        # sidebar branch) so no table/admonition/topic/section title path is
+        # touched.
+        if isinstance(node.parent, nodes.sidebar):
+            self._visit_sidebar_heading("strong")
+            return
+
         # TBL-01/Pattern 1 (Phase 25): a table caption is visited WHILE
         # self.in_table is still True (visit_table sets it before any
         # child, including this title, is visited). add_text()'s dispatch
@@ -1258,6 +1275,10 @@ class TypstTranslator(SphinxTranslator):
         Args:
             node: The title node
         """
+        if isinstance(node.parent, nodes.sidebar):
+            self._depart_sidebar_heading()
+            return
+
         if self._in_table_caption:
             self.table_caption = "".join(self.table_cell_content).strip()
             self.table_cell_content = []
@@ -1317,6 +1338,12 @@ class TypstTranslator(SphinxTranslator):
         Args:
             node: The subtitle node
         """
+        # M010: a sidebar's subtitle is an italic line inside the sidebar
+        # block (paired with depart_subtitle's sidebar branch).
+        if isinstance(node.parent, nodes.sidebar):
+            self._visit_sidebar_heading("emph")
+            return
+
         # Temporarily disable paragraph state for children
         was_in_paragraph = self.in_paragraph
         self.in_paragraph = False
@@ -1336,6 +1363,10 @@ class TypstTranslator(SphinxTranslator):
         Args:
             node: The subtitle node
         """
+        if isinstance(node.parent, nodes.sidebar):
+            self._depart_sidebar_heading()
+            return
+
         # Close emph() function
         self.add_text(")\n\n")
 
@@ -1343,6 +1374,31 @@ class TypstTranslator(SphinxTranslator):
         if hasattr(self, "_subtitle_was_in_paragraph"):
             self.in_paragraph = self._subtitle_was_in_paragraph
             delattr(self, "_subtitle_was_in_paragraph")
+
+    def _visit_sidebar_heading(self, wrapper: str) -> None:
+        """
+        Open a sidebar title (``wrapper="strong"``) or subtitle
+        (``wrapper="emph"``) as its own line inside the sidebar block:
+        ``block(strong({...}))`` -- never ``heading(...)``, so it adds no
+        outline entry and does not shift section numbering. The children
+        are newline-separated inside the ``{...}`` block (the list-item
+        idiom visit_title uses for its own children).
+        """
+        if self.in_list_item and self.list_item_needs_separator:
+            self.add_text("\n")
+        self._sidebar_heading_saved_state.append(
+            (self.in_list_item, self.list_item_needs_separator)
+        )
+        self.in_list_item = True
+        self.list_item_needs_separator = False
+        self.add_text(f"block({wrapper}({{")
+
+    def _depart_sidebar_heading(self) -> None:
+        """Close a sidebar title/subtitle opened by _visit_sidebar_heading."""
+        self.add_text("}))\n")
+        self.in_list_item, _ = self._sidebar_heading_saved_state.pop()
+        if self.in_list_item:
+            self.list_item_needs_separator = True
 
     def visit_compound(self, node: nodes.compound) -> None:
         """
@@ -6122,6 +6178,153 @@ class TypstTranslator(SphinxTranslator):
                 self.list_item_needs_separator = True
             delattr(self, "_reference_was_list_item_needs_separator")
 
+    # ------------------------------------------------------------------
+    # Issue #194 "Additional Context" constructs (M010): hlist, sidebar,
+    # centered and acks. Each previously fell to unknown_visit.
+    # ------------------------------------------------------------------
+
+    def _current_output(self) -> list[str]:
+        """Return the list add_text() currently appends to."""
+        if (
+            hasattr(self, "in_table")
+            and self.in_table
+            and hasattr(self, "table_cell_content")
+        ):
+            return self.table_cell_content
+        return self.body
+
+    def visit_hlist(self, node: addnodes.hlist) -> None:
+        """
+        Visit an hlist node (``.. hlist::``, a horizontally laid out list).
+
+        Sphinx's directive has already distributed the items into
+        ``node["ncolumns"]`` ``hlistcol`` children (an empty column holds an
+        empty bullet list), so the hlist renders as an N-column Typst
+        ``grid(...)`` whose each cell is one column's ``list(...)``, emitted by
+        the unchanged bullet-list visitors. The grid is a block-level
+        statement: inside a list item it follows the list-item separator
+        protocol like every other block visitor.
+        """
+        self._emit_id_anchors(node)
+        if self.in_list_item and self.list_item_needs_separator:
+            self.add_text("\n")
+        try:
+            ncolumns = int(node.get("ncolumns", 0))
+        except (TypeError, ValueError):
+            ncolumns = 0
+        if ncolumns < 1:
+            ncolumns = max(1, len(node.children))
+        self.add_text(f"grid(columns: (1fr,) * {ncolumns}, column-gutter: 12pt, ")
+        self._hlist_first_col_stack.append(True)
+        if self.in_list_item:
+            self.list_item_needs_separator = False
+
+    def depart_hlist(self, node: addnodes.hlist) -> None:
+        """Depart an hlist node: close the grid(...) call."""
+        self._hlist_first_col_stack.pop()
+        self.add_text(")")
+        if self.in_list_item:
+            self.list_item_needs_separator = True
+        else:
+            self.add_text("\n\n")
+
+    def visit_hlistcol(self, node: addnodes.hlistcol) -> None:
+        """Visit an hlistcol node: one grid cell, comma-separated."""
+        if self._hlist_first_col_stack and not self._hlist_first_col_stack[-1]:
+            self.add_text(", ")
+        if self._hlist_first_col_stack:
+            self._hlist_first_col_stack[-1] = False
+
+    def depart_hlistcol(self, node: addnodes.hlistcol) -> None:
+        """Depart an hlistcol node: drop a top-level list's trailing blank line."""
+        output = self._current_output()
+        if output and output[-1] == "\n\n":
+            output.pop()
+
+    def visit_sidebar(self, node: nodes.sidebar) -> None:
+        """
+        Visit a sidebar node (``.. sidebar::``).
+
+        Renders as a full-width bordered ``block(...)`` whose code-mode body
+        holds the sidebar's children. The sidebar's ``title`` and
+        ``subtitle`` are NOT section headings: visit_title/visit_subtitle
+        route them (by their sidebar parent) to a bold / italic line inside
+        the block, so the PDF outline and section numbering are untouched.
+        """
+        self._emit_id_anchors(node)
+        if self.in_list_item and self.list_item_needs_separator:
+            self.add_text("\n")
+        self.add_text("block(width: 100%, stroke: 0.5pt, inset: 8pt, radius: 2pt, {\n")
+        if self.in_list_item:
+            self.list_item_needs_separator = False
+
+    def depart_sidebar(self, node: nodes.sidebar) -> None:
+        """Depart a sidebar node: close the block(...) call."""
+        self.add_text("})\n\n")
+        if self.in_list_item:
+            self.list_item_needs_separator = True
+
+    def visit_centered(self, node: addnodes.centered) -> None:
+        """
+        Visit a centered node (``.. centered::``): centered bold text.
+
+        Emits ``align(center, strong({...}))``; the inline children stream
+        through the normal inline visitors, newline-separated inside the
+        ``{...}`` block (the same list-item idiom visit_strong uses), so
+        emphasis/literal markup is kept and text is string-escaped.
+        """
+        self._add_paragraph_separator()
+        if not self._enter_inline_concat_element():
+            if self.in_list_item and self.list_item_needs_separator:
+                self.add_text("\n")
+        self._centered_saved_state.append(
+            (self.in_paragraph, self.in_list_item, self.list_item_needs_separator)
+        )
+        self.in_paragraph = False
+        self.in_list_item = True
+        self.list_item_needs_separator = False
+        self.add_text("align(center, strong({")
+
+    def depart_centered(self, node: addnodes.centered) -> None:
+        """Depart a centered node: close align(center, strong({...}))."""
+        self.add_text("}))")
+        self.in_paragraph, self.in_list_item, _ = self._centered_saved_state.pop()
+        concat = self._inline_concat_stack[-1] is not None
+        self._exit_inline_concat_element()
+        if self.in_list_item:
+            self.list_item_needs_separator = True
+        elif not concat and not self.in_paragraph:
+            self.add_text("\n\n")
+
+    def visit_acks(self, node: addnodes.acks) -> None:
+        """
+        Visit an acks node (``.. acks::``): one comma-separated sentence.
+
+        Mirrors Sphinx's LaTeX writer: every list item's plain text
+        (``astext()``, so inline markup is dropped and its text kept),
+        joined by ``, `` in source order, with a trailing ``.``; the
+        children are skipped.
+        """
+        self._emit_id_anchors(node)
+        bullet_list = next(
+            (child for child in node.children if isinstance(child, nodes.bullet_list)),
+            None,
+        )
+        if bullet_list is not None:
+            names = [item.astext() for item in bullet_list.children]
+            sentence = ", ".join(names) + "."
+        else:
+            sentence = node.astext()
+        sentence = escape_typst_string(" ".join(sentence.split()))
+        if self.in_list_item and self.list_item_needs_separator:
+            self.add_text("\n")
+        self.add_text(f'par({{text("{sentence}")}})')
+        if self.in_list_item:
+            self.list_item_needs_separator = True
+        else:
+            self.add_text("\n\n")
+        raise nodes.SkipNode
+
     def unknown_visit(self, node: nodes.Node) -> None:
         """
         Handle unknown nodes during visit.
@@ -6142,11 +6345,24 @@ class TypstTranslator(SphinxTranslator):
         Args:
             node: The unknown node
         """
-        # Log a warning for unknown nodes but don't raise an exception
-        from sphinx.util import logging
-
-        logger = logging.getLogger(__name__)
-        logger.warning(f"unknown node type: {node}")
+        # Log a warning for unknown nodes but don't raise an exception. The
+        # message text and default visibility are unchanged; the Sphinx
+        # warning type/subtype ``typsphinx.unknown_node`` lets users opt out
+        # through ``suppress_warnings``. The location is the node's source
+        # file and line. A node with no source on itself or any ancestor (one
+        # inserted by a transform; the document root carries its path only
+        # as an attribute) is located by the docname being written instead,
+        # with the line when known -- the file alone when not.
+        location: nodes.Node | tuple[str | None, int | None] = node
+        source, line = get_source_line(node)
+        if not source:
+            location = (self._current_docname(), line)
+        logger.warning(
+            f"unknown node type: {node}",
+            type="typsphinx",
+            subtype="unknown_node",
+            location=location,
+        )
 
         if (
             self.in_paragraph
@@ -7757,6 +7973,59 @@ class TypstTranslator(SphinxTranslator):
             self.add_text(' + raw(", ")')
         self.add_text(' + raw("]")')
         self._desc_parameter_has_content = True
+
+    def visit_desc_type_parameter_list(
+        self, node: addnodes.desc_type_parameter_list
+    ) -> None:
+        """
+        Visit a desc_type_parameter_list node (PEP 695 type parameters,
+        e.g. the ``[T, U: int = str]`` of ``func[T, U: int = str](x: T)``).
+
+        Mirrors visit_desc_parameterlist exactly, with ``[`` / ``]`` in
+        place of ``(`` / ``)``: the type parameters are ``+``-concatenated
+        inside the same ``in_desc_parameter`` code-mode concat context, so
+        their ``desc_sig_*`` children (``*``/``**`` operators, bounds,
+        defaults) reach monospace via ``in_signature_text`` and the
+        delimiters are monospace ``raw(...)`` calls. The type parameter
+        list always sits between the name and the (optional) ordinary
+        parameter list, so the leading newline separator below keeps it a
+        separate statement from the name and depart leaves
+        ``list_item_needs_separator`` set for the parameter list that
+        follows.
+        """
+        if self.in_list_item and self.list_item_needs_separator:
+            self.add_text("\n")
+        self.add_text('raw("[") + ')
+        self.in_desc_parameter = True
+        self._desc_parameter_has_content = False
+
+    def depart_desc_type_parameter_list(
+        self, node: addnodes.desc_type_parameter_list
+    ) -> None:
+        """Depart a desc_type_parameter_list node (closes the ``]``)."""
+        if self._desc_parameter_has_content:
+            self.add_text(" + ")
+        self.add_text('raw("]")')
+        self.in_desc_parameter = False
+        if self.in_list_item:
+            self.list_item_needs_separator = True
+
+    def visit_desc_type_parameter(self, node: addnodes.desc_type_parameter) -> None:
+        """
+        Visit a desc_type_parameter node (one PEP 695 type parameter).
+
+        Resets ``_param_name_seen`` like visit_desc_parameter; the name of
+        a type parameter is a ``desc_sig_name`` whose parent is the
+        ``desc_type_parameter`` (not a ``desc_parameter``), so it stays
+        plain monospace rather than italic.
+        """
+        self._param_name_seen = False
+
+    def depart_desc_type_parameter(self, node: addnodes.desc_type_parameter) -> None:
+        """Depart a desc_type_parameter node: a comma separator before the next."""
+        if node.next_node(descend=False, siblings=True):
+            self.add_text(' + raw(", ")')
+            self._desc_parameter_has_content = True
 
     def visit_field_list(self, node: nodes.field_list) -> None:
         """

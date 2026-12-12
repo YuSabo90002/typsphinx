@@ -3,9 +3,9 @@ id: T001
 title: Render hlist, sidebar, centered, acks and PEP 695 type parameters, and make the unknown-node warning suppressible
 wave: 1
 deps: []
-status: pending
-agent: null
-base: null
+status: done
+agent: build_T001
+base: e89e62d3f85ac15fde2c1d792f9e5e52495a9eba
 worktree: null
 task_branch: null
 files:
@@ -74,3 +74,27 @@ Heavy: yes
 ## Log
 
 - 2026-12-12 — created by plan (quick lane, orchestrator-written)
+- 2026-12-12 — coder build_T001: added visit/depart for hlist/hlistcol (grid(columns: (1fr,) * N, column-gutter: 12pt, list(...), ...)), sidebar (stroked full-width block; title/subtitle routed by sidebar parent at the top of visit_title/visit_subtitle to block(strong/emph({...})), no heading), centered (align(center, strong({...}))), acks (one par of ", "-joined astext() + ".", SkipNode), desc_type_parameter_list/desc_type_parameter (raw("[") ... raw(", ") ... raw("]") in the in_desc_parameter concat context); unknown_visit warning now type="typsphinx", subtype="unknown_node", location=node (falls back to (docname, line) when no source on node/ancestors), text unchanged. Existing title/subtitle paths untouched (sidebar branch is self-contained), so 21A not triggered. New gate tests/test_remaining_nodes_render_gate.py + fixtures (hlist, sidebar, sidebar_control, centered, acks, pep695, warning). First Verify run failed 2 existing gates on my own code (a numeric `em` literal tripped the IND-04 single-em-literal grep; an rST-broken docstring warned in the docs build) — fixed (12pt gutter, docstring reworded). Verify: exit 0 — gate 25 passed; full suite 1953 passed / 1 skipped; black/ruff/mypy clean; clean docs typstpdf build succeeded. No pre-existing test file changed.
+- 2026-12-12 — orchestrator Verify (isolate gsd-path-task/T001): pass, exit 0; output tail:
+  ```
+  writing output... [examples/basic] done
+  writing output... [examples/index] done
+  writing output... [index] done
+  writing output... [installation] done
+  writing output... [quickstart] done
+  writing output... [user_guide/bibliography] done
+  writing output... [user_guide/builders] done
+  writing output... [user_guide/configuration] done
+  writing output... [user_guide/diagrams] done
+  writing output... [user_guide/index] done
+  writing output... [user_guide/output_layout] done
+  writing output... [user_guide/templates] done
+  typst: wrote 1 wrapper file(s) -- compile these: typsphinx.typ
+  Compiling 1 master document(s) to PDF...
+  Generated PDF: /home/yuta/.gsd-path/projects/4018706f853274cd7713143cf7ba094e230867e5ad2bfc5891d0cd69027eb98b/4b529697c911aff5766d6b9c03f122ba2ed9565d87a00e2f51ea62f3fd0642ec/task/T001/docs/_build/pdf/typsphinx.pdf
+  build succeeded.
+  Resolved 95 packages in 0.69ms
+  Checked 94 packages in 0.46ms
+  All done! ✨ 🍰 ✨
+  416 files would be left unchanged.
+  ```
