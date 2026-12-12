@@ -8,7 +8,7 @@
 # divergence that Phase 22.1 fixes:
 #
 # Root cause: TypstPDFBuilder.finish() used to read a master's `.typ` into a
-# string and hand it to compile_typst_to_pdf(content, root_dir=self.outdir),
+# string and hand it to a since-removed string-based compile helper,
 # which wrote that string to a NamedTemporaryFile(dir=root_dir) -- i.e. at
 # the OUTDIR ROOT -- and compiled *that* file. Typst resolves every relative
 # path (#include(), image()) against the file being compiled, while the

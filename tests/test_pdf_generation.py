@@ -7,6 +7,16 @@ import pytest
 from sphinx.errors import ExtensionError
 
 
+def _compile_content(tmp_path, typst_content, root_dir=None):
+    """Write ``typst_content`` to a ``.typ`` under ``tmp_path`` and compile it
+    through ``compile_typst_file_to_pdf`` (the typstpdf builder's path)."""
+    from typsphinx.pdf import compile_typst_file_to_pdf
+
+    typ_file = tmp_path / "content.typ"
+    typ_file.write_text(typst_content, encoding="utf-8")
+    return compile_typst_file_to_pdf(str(typ_file), root_dir=root_dir)
+
+
 class TestTypstPackageIntegration:
     """Test typst package integration (Task 10.1)"""
 
@@ -166,13 +176,11 @@ class TestTypstPDFBuilder:
 class TestPDFCompilationIntegration:
     """Test PDF compilation integration (Task 10.3)"""
 
-    def test_compile_simple_typst_content(self):
+    def test_compile_simple_typst_content(self, tmp_path):
         """Test compiling simple Typst content to PDF"""
-        from typsphinx.pdf import compile_typst_to_pdf
-
         typst_content = "= Test Document\n\nThis is a test.\n"
 
-        pdf_bytes = compile_typst_to_pdf(typst_content)
+        pdf_bytes = _compile_content(tmp_path, typst_content)
 
         assert pdf_bytes is not None
         assert isinstance(pdf_bytes, bytes)
@@ -182,8 +190,6 @@ class TestPDFCompilationIntegration:
 
     def test_compile_with_root_dir(self, tmp_path):
         """Test compiling with root directory for includes"""
-        from typsphinx.pdf import compile_typst_to_pdf
-
         # Create a simple image file in tmp_path
         image_file = tmp_path / "test.png"
         # Create minimal PNG file
@@ -194,16 +200,14 @@ class TestPDFCompilationIntegration:
 
         typst_content = "= Test\n\nSome content.\n"
 
-        pdf_bytes = compile_typst_to_pdf(typst_content, root_dir=str(tmp_path))
+        pdf_bytes = _compile_content(tmp_path, typst_content, root_dir=str(tmp_path))
 
         assert pdf_bytes is not None
         assert isinstance(pdf_bytes, bytes)
         assert pdf_bytes.startswith(b"%PDF")
 
-    def test_compile_with_template(self):
+    def test_compile_with_template(self, tmp_path):
         """Test compiling Typst content with template function"""
-        from typsphinx.pdf import compile_typst_to_pdf
-
         typst_content = """
 #let project(title: "", body) = {
   set document(title: title)
@@ -225,50 +229,48 @@ class TestPDFCompilationIntegration:
 This is the content.
 """
 
-        pdf_bytes = compile_typst_to_pdf(typst_content)
+        pdf_bytes = _compile_content(tmp_path, typst_content)
 
         assert pdf_bytes is not None
         assert isinstance(pdf_bytes, bytes)
         assert pdf_bytes.startswith(b"%PDF")
 
-    def test_compile_error_handling(self):
+    def test_compile_error_handling(self, tmp_path):
         """Test that compilation errors are handled properly"""
-        from typsphinx.pdf import compile_typst_to_pdf
-
         # Invalid Typst syntax
         invalid_typst = "#let x = \n"
 
         with pytest.raises(Exception):
-            compile_typst_to_pdf(invalid_typst)
+            _compile_content(tmp_path, invalid_typst)
 
 
 class TestPDFErrorHandling:
     """Test PDF generation error handling (Task 10.4)"""
 
-    def test_typst_compilation_error_detection(self):
+    def test_typst_compilation_error_detection(self, tmp_path):
         """Test that Typst compilation errors are properly detected"""
-        from typsphinx.pdf import TypstCompilationError, compile_typst_to_pdf
+        from typsphinx.pdf import TypstCompilationError
 
         # Invalid Typst syntax - unmatched bracket
         invalid_typst = "= Test\n\n#let func(x) = { x + \n"
 
         with pytest.raises(TypstCompilationError) as exc_info:
-            compile_typst_to_pdf(invalid_typst)
+            _compile_content(tmp_path, invalid_typst)
 
         # Error should contain useful information
         error = exc_info.value
         assert hasattr(error, "message")
         assert hasattr(error, "typst_error")
 
-    def test_error_message_includes_context(self):
+    def test_error_message_includes_context(self, tmp_path):
         """Test that error messages include helpful context"""
-        from typsphinx.pdf import TypstCompilationError, compile_typst_to_pdf
+        from typsphinx.pdf import TypstCompilationError
 
         # Invalid function call
         invalid_typst = "= Test\n\n#unknownfunction()"
 
         with pytest.raises(TypstCompilationError) as exc_info:
-            compile_typst_to_pdf(invalid_typst)
+            _compile_content(tmp_path, invalid_typst)
 
         error_msg = str(exc_info.value)
         # Error message should be informative
@@ -491,9 +493,9 @@ class TestPDFErrorHandling:
             "some other order"
         )
 
-    def test_error_includes_source_location(self):
+    def test_error_includes_source_location(self, tmp_path):
         """Test that errors include source file location information"""
-        from typsphinx.pdf import TypstCompilationError, compile_typst_to_pdf
+        from typsphinx.pdf import TypstCompilationError
 
         # Invalid Typst with specific line error
         invalid_typst = """= Test Document
@@ -507,7 +509,7 @@ More content here.
 """
 
         with pytest.raises(TypstCompilationError) as exc_info:
-            compile_typst_to_pdf(invalid_typst)
+            _compile_content(tmp_path, invalid_typst)
 
         # Error should exist
         assert exc_info.value is not None
@@ -533,15 +535,13 @@ More content here.
 class TestCICDEnvironment:
     """Test CI/CD environment compatibility (Task 10.5)"""
 
-    def test_pdf_generation_without_external_cli(self):
+    def test_pdf_generation_without_external_cli(self, tmp_path):
         """Test that PDF generation works without external Typst CLI"""
-        from typsphinx.pdf import compile_typst_to_pdf
-
         # This test verifies that we're using typst-py, not external CLI
         # If this passes, it means PDF generation works with pip install only
         typst_content = "= CI/CD Test\n\nThis tests pip-only installation.\n"
 
-        pdf_bytes = compile_typst_to_pdf(typst_content)
+        pdf_bytes = _compile_content(tmp_path, typst_content)
 
         assert pdf_bytes is not None
         assert isinstance(pdf_bytes, bytes)

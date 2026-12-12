@@ -168,6 +168,7 @@ class TestTemplatePackageRename:
         ).read_bytes()
         warnings = _rename_warnings(result)
         assert len(warnings) == 1, _warning_lines(result)
+        assert "v2.0.0" in warnings[0], warnings
 
     def test_both_set_uses_new_name_and_warns_once(self, tmp_path):
         result, out = _build(

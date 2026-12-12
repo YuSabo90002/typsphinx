@@ -1,15 +1,16 @@
 """
 Release-prep gate for 0.10.0 (M006 T001).
 
-Reads files only -- no Sphinx build. It pins:
+Reads files only -- no Sphinx build. It pins the historical 0.10.0
+release (retargeted in M013: the "current version" and "current
+``[Unreleased]``" pins moved to ``tests/test_release_1_0_0_docs_gate.py``,
+which owns the release that followed):
 
-* the version: ``pyproject.toml`` and README.md's status line name 0.10.0;
-* the CHANGELOG fold: ``## [Unreleased]`` holds only ``### Planned for
-  Future Releases``, the one M008 README-simplification bullet, and the M009
-  and M010 ``### Fixed`` entries for issue #194;
-  ``## [0.10.0]`` sits directly above ``## [0.9.8]``, is dated with the release-prep commit's date, and opens with a lead
-  paragraph naming the codly 2.0.0 breaking change and ``deps.typ``;
-* the link block for ``[Unreleased]``, ``[0.10.0]`` and ``[0.9.8]``;
+* the CHANGELOG section: ``## [0.10.0]`` sits directly above
+  ``## [0.9.8]``, is dated with the release-prep commit's date, opens with a
+  lead paragraph naming the codly 2.0.0 breaking change and ``deps.typ``, and
+  holds the entries folded into it from the former ``[Unreleased]``;
+* the link block for ``[0.10.0]`` and ``[0.9.8]``;
 * every ``## [x.y.z]`` release heading in strictly descending PEP 440 order;
 * ``scripts/extract_changelog_section.py 0.10.0`` (the release-notes
   source ``release.yml`` uses) prints the breaking change.
@@ -82,88 +83,7 @@ def _lead_paragraph(section: list[str]) -> str:
     return " ".join(" ".join(body).split())
 
 
-# --- SC1: version -------------------------------------------------------
-
-
-def test_pyproject_version_is_0_10_0() -> None:
-    assert re.search(r'^version = "0\.10\.0"$', _read(PYPROJECT), re.M)
-
-
-def test_readme_status_names_v0_10_0() -> None:
-    text = _read(README)
-    assert "**Status**: Stable (v0.10.0)" in text
-    assert "Stable (v0.9.8)" not in text
-
-
 # --- SC2: the 0.10.0 section --------------------------------------------
-
-
-def test_unreleased_holds_only_planned_for_future_releases() -> None:
-    """Since 0.10.0, ``[Unreleased]`` gained the M008 README bullet and M009's fix.
-
-    ``### Planned for Future Releases`` stays; above it sit M012's
-    ``### Changed`` (the ``typst_template_package`` rename) and
-    ``### Removed`` (``typst_use_mitex`` / ``typst_package_imports``)
-    entries, the M009 ``### Fixed`` entry (issue #194) and the one
-    ``### Documentation`` bullet recording the README simplification.
-    """
-    section = _section(lambda line: line == "## [Unreleased]")
-    subsections = [line for line in section if line.startswith("### ")]
-    assert subsections == [
-        "### Changed",
-        "### Removed",
-        "### Fixed",
-        "### Documentation",
-        "### Planned for Future Releases",
-    ], subsections
-    documentation = section[
-        section.index("### Documentation")
-        + 1 : section.index("### Planned for Future Releases")
-    ]
-    content = [line for line in documentation if line.strip()]
-    assert len(content) == 1, content
-    assert content[0].startswith("- README simplified"), content[0]
-    assert "manual" in content[0], content[0]
-
-
-def test_unreleased_fixed_records_issue_194() -> None:
-    """M009 SC7: the first ``### Fixed`` entry names the three constructs and #194."""
-    section = _section(lambda line: line == "## [Unreleased]")
-    fixed = section[section.index("### Fixed") + 1 : section.index("### Documentation")]
-    entries = [line for line in fixed if line.startswith("- ")]
-    assert len(entries) == 2, entries
-    text = " ".join(" ".join(fixed).split())
-    for fragment in (
-        "Option lists",
-        "definition-list classifiers",
-        "productionlists",
-        "#194",
-        "PDF compile",
-        "without a Typst visitor",
-        "unknown node type",
-    ):
-        assert fragment in text, fragment
-
-
-def test_unreleased_fixed_records_m010_constructs() -> None:
-    """M010 SC9: a second ``### Fixed`` entry names the five families,
-    #194, the sidebar-heading fix and the ``typsphinx.unknown_node`` type."""
-    section = _section(lambda line: line == "## [Unreleased]")
-    fixed = section[section.index("### Fixed") + 1 : section.index("### Documentation")]
-    starts = [i for i, line in enumerate(fixed) if line.startswith("- ")]
-    assert len(starts) == 2, starts
-    text = " ".join(" ".join(fixed[starts[1] :]).split())
-    for fragment in (
-        "hlist",
-        "sidebar",
-        "centered",
-        "acks",
-        "PEP 695",
-        "#194",
-        "numbered heading",
-        'suppress_warnings = ["typsphinx.unknown_node"]',
-    ):
-        assert fragment in text, fragment
 
 
 def test_0_10_0_sits_directly_above_0_9_8() -> None:
@@ -228,7 +148,6 @@ def test_0_10_0_holds_the_former_unreleased_entries() -> None:
 
 def test_link_block_targets_v0_10_0() -> None:
     lines = _changelog_lines()
-    assert f"[Unreleased]: {REPO_URL}/compare/v0.10.0...HEAD" in lines
     assert f"[0.10.0]: {REPO_URL}/releases/tag/v0.10.0" in lines
     assert f"[0.9.8]: {REPO_URL}/releases/tag/v0.9.8" in lines
     assert not [

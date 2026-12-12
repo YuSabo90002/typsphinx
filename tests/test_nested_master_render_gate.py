@@ -3,9 +3,8 @@ Fast, offline real-compile regression gate for the typstpdf compile-root
 alignment fix (Phase 22.1, GATE-01 -- PDF-02).
 
 Root cause: ``TypstPDFBuilder.finish()`` used to read a master's ``.typ``
-file into a **string** and hand it to
-``compile_typst_to_pdf(content, root_dir=self.outdir)``
-(``typsphinx/pdf.py``), which wrote that string to a
+file into a **string** and hand it to a since-removed string-based compile
+helper in ``typsphinx/pdf.py``, which wrote that string to a
 ``tempfile.NamedTemporaryFile(dir=root_dir, ...)`` -- i.e. at the **outdir
 root** -- and compiled *that* temp file. Typst resolves every relative path
 used inside ``#include()`` / ``image()`` against the file being compiled,

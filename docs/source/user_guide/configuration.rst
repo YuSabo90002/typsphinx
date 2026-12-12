@@ -799,8 +799,8 @@ per name, in the order listed above, never a single combined warning.
 the old name still works in v1.0.0: a ``conf.py`` setting only
 ``typst_package`` builds exactly as before and prints one warning naming
 both names; one setting both uses ``typst_template_package`` and prints
-one warning naming both. Rename the setting to migrate (see
-`Template Package`_ above).
+one warning naming both. The old name is removed in v2.0.0. Rename the
+setting to migrate (see `Template Package`_ above).
 
 See Also
 --------

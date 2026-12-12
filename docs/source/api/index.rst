@@ -3,6 +3,20 @@ API Reference
 
 This section provides detailed API documentation for typsphinx.
 
+.. note::
+
+   **Stable API scope.** From 1.0.0, typsphinx follows Semantic Versioning for its
+   public interface, which is:
+
+   - the ``typst_*`` configuration values (see :doc:`/user_guide/configuration`);
+   - the ``typst`` and ``typstpdf`` builders;
+   - the ``/_typsphinx/deps.typ`` contract -- its path, its exported names and
+     ``typsphinx-init`` (see :doc:`/user_guide/templates`).
+
+   The Python modules documented below are internal: their classes, functions and
+   signatures may change in a minor release. Configure typsphinx through ``conf.py``
+   and run it through ``sphinx-build``, not by importing these modules.
+
 Builders
 --------
 
