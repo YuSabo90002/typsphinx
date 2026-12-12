@@ -267,10 +267,11 @@ See [Configuration Reference](../../docs/source/user_guide/configuration.rst) fo
 
 ## Troubleshooting
 
-### toctree Not Generating #include()
+### toctree Not Generating include()
 
 Make sure you're using the Typst builder (`-b typst`), not another builder.
-The Typst builder preserves toctree nodes for conversion to `#include()`.
+The Typst builder converts each toctree into guarded code-mode `include(...)`
+calls, as shown under [Multi-Document Organization](#1-multi-document-organization).
 
 ### Math Not Rendering
 

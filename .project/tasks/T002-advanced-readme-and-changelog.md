@@ -3,9 +3,9 @@ id: T002
 title: Fix the advanced example README toctree note and extend the CHANGELOG Fixed entry
 wave: 1
 deps: []
-status: pending
-agent: null
-base: null
+status: done
+agent: build_T002
+base: e89e62d3f85ac15fde2c1d792f9e5e52495a9eba
 worktree: null
 task_branch: null
 files:
@@ -53,3 +53,27 @@ Heavy: no
 ## Log
 
 - 2026-12-12 — created by plan (quick lane, orchestrator-written)
+- 2026-12-12 — build_T002: rewrote examples/advanced/README.md toctree Troubleshooting entry (heading + sentence) to describe guarded code-mode `include(...)` linking the Multi-Document Organization section; appended a second `[Unreleased]` `### Fixed` entry to CHANGELOG.md (hlist, sidebar, centered, acks, PEP 695, #194, sidebar-heading fix, `typsphinx.unknown_node`); added `test_audit_m010_advanced_readme_toctree_entry_describes_guarded_include` (0.9.8 gate) and `test_unreleased_fixed_records_m010_constructs` (0.10.0 gate); relaxed the M009 Fixed-entry count from 1 to 2 (subsection-set assertion unchanged). Verify: exit 0, pytest 57 passed, black/ruff clean.
+- 2026-12-12 — orchestrator Verify (isolate gsd-path-task/T002): pass, exit 0; output tail:
+  ```
+  tests/test_deps_contract_docs_gate.py::test_templates_codly_row_exports_the_module_not_codly_init PASSED [ 80%]
+  tests/test_deps_contract_docs_gate.py::test_templates_carries_the_codly_1_3_migration_note PASSED [ 82%]
+  tests/test_deps_contract_docs_gate.py::test_templates_tells_authors_to_import_rather_than_pin PASSED [ 84%]
+  tests/test_deps_contract_docs_gate.py::test_templates_documents_the_drift_warning_as_best_effort PASSED [ 85%]
+  tests/test_deps_contract_docs_gate.py::test_templates_states_a_replaced_file_is_not_guaranteed PASSED [ 87%]
+  tests/test_deps_contract_docs_gate.py::test_deps_sections_make_no_compatibility_promise PASSED [ 89%]
+  tests/test_deps_contract_docs_gate.py::test_output_layout_names_the_reserved_directory_and_compile_root PASSED [ 91%]
+  tests/test_deps_contract_docs_gate.py::test_changelog_unreleased_keeps_planned_for_future_releases PASSED [ 92%]
+  tests/test_deps_contract_docs_gate.py::test_changelog_0_10_0_records_the_change PASSED [ 94%]
+  tests/test_deps_contract_docs_gate.py::test_changelog_0_10_0_records_the_codly_2_breaking_change PASSED [ 96%]
+  tests/test_deps_contract_docs_gate.py::test_claude_md_preview_section_describes_the_single_source PASSED [ 98%]
+  tests/test_deps_contract_docs_gate.py::test_claude_md_architecture_bullets_match_the_preamble PASSED [100%]
+  
+  ============================== 57 passed in 2.61s ==============================
+    silenced with `suppress_warnings = ["typsphinx.unknown_node"]`.
+  All checks passed!
+  Resolved 95 packages in 0.82ms
+  Checked 85 packages in 0.75ms
+  All done! ✨ 🍰 ✨
+  390 files would be left unchanged.
+  ```
