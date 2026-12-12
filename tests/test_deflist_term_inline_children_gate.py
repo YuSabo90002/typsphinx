@@ -78,7 +78,7 @@ def _make_translator() -> TypstTranslator:
     doc.settings.strict_visitor = False
 
     class _Config:
-        typst_use_mitex = False
+        pass
 
     class _Domains:
         pass

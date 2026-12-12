@@ -1,0 +1,32 @@
+{
+  "canonical_project_dir": ".project",
+  "command": "verify-landed",
+  "head": "280247a05e514d8d8b090f8c5eb8bbd57d90f1b0",
+  "project_dir": ".project",
+  "tasks": [
+    {
+      "classification": "proven-landed",
+      "command": "reconcile",
+      "history": {
+        "branch": "gsd-path/M012",
+        "candidates": [
+          {
+            "base": "957fcbab354d97c4b079c886eb0392c191c9dfee",
+            "commit": "03d0e94768e17b727e6b66f6d66654e16a1ee15c",
+            "valid": true
+          }
+        ],
+        "head": "280247a05e514d8d8b090f8c5eb8bbd57d90f1b0",
+        "subject": "T001: Rename typst_package to typst_template_package and remove typst_use_mitex and typst_package_imports"
+      },
+      "landed_commit": "03d0e94768e17b727e6b66f6d66654e16a1ee15c",
+      "reasons": [],
+      "task": {
+        "base": "957fcbab354d97c4b079c886eb0392c191c9dfee",
+        "id": "T001",
+        "status": "done",
+        "task_file": ".project/tasks/T001-config-naming-cleanup.md"
+      }
+    }
+  ]
+}

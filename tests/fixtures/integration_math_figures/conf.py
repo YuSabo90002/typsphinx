@@ -17,6 +17,3 @@ extensions = [
 typst_documents = [
     ("index", "master.typ", "Math and Figures Test", "Test Author"),
 ]
-
-# Enable both mitex and native math
-typst_use_mitex = True

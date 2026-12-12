@@ -93,9 +93,6 @@ You can customize the output by adding options to ``conf.py``:
        ("index", "myproject", project, author, "typst"),
    ]
 
-   # Use mitex for LaTeX math
-   typst_use_mitex = True
-
    # Custom template (optional)
    typst_template = "_typst/custom.typ"
 

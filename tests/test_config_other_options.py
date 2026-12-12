@@ -8,13 +8,13 @@ Requirements tested:
 """
 
 
-def test_typst_package_config_registered(make_app, tmp_path):
-    """Test that typst_package is registered as a config value"""
-    # Arrange: Create conf.py with typst_package setting
+def test_typst_template_package_config_registered(make_app, tmp_path):
+    """Test that typst_template_package is registered as a config value"""
+    # Arrange: Create conf.py with typst_template_package setting
     conf_py = tmp_path / "conf.py"
     conf_py.write_text("""
 extensions = ['typsphinx']
-typst_package = "@preview/diagraph:0.2.5"
+typst_template_package = "@preview/diagraph:0.2.5"
 """)
 
     # Create minimal index.rst
@@ -25,36 +25,8 @@ typst_package = "@preview/diagraph:0.2.5"
     app = make_app(srcdir=tmp_path, builddir=tmp_path / "_build")
 
     # Assert: Config value should be accessible and correct
-    assert hasattr(app.config, "typst_package")
-    assert app.config.typst_package == "@preview/diagraph:0.2.5"
-
-
-def test_typst_package_imports_config_registered(make_app, tmp_path):
-    """Test that typst_package_imports is registered as a config value"""
-    # Arrange: Create conf.py with typst_package_imports setting
-    conf_py = tmp_path / "conf.py"
-    conf_py.write_text("""
-extensions = ['typsphinx']
-typst_package_imports = [
-    '#import "@preview/diagraph:0.2.5": *',
-    '#import "@preview/tablex:0.1.0": *',
-]
-""")
-
-    # Create minimal index.rst
-    index_rst = tmp_path / "index.rst"
-    index_rst.write_text("Test\n====\n\nContent.")
-
-    # Act: Create Sphinx app
-    app = make_app(srcdir=tmp_path, builddir=tmp_path / "_build")
-
-    # Assert: Config value should be accessible and correct
-    assert hasattr(app.config, "typst_package_imports")
-    expected = [
-        '#import "@preview/diagraph:0.2.5": *',
-        '#import "@preview/tablex:0.1.0": *',
-    ]
-    assert app.config.typst_package_imports == expected
+    assert hasattr(app.config, "typst_template_package")
+    assert app.config.typst_template_package == "@preview/diagraph:0.2.5"
 
 
 def test_typst_template_function_config_registered(make_app, tmp_path):
@@ -78,9 +50,9 @@ typst_template_function = "custom_template"
     assert app.config.typst_template_function == "custom_template"
 
 
-def test_typst_package_default_none(make_app, tmp_path):
-    """Test that typst_package defaults to None when not set"""
-    # Arrange: Create conf.py without typst_package
+def test_typst_template_package_default_none(make_app, tmp_path):
+    """Test that typst_template_package defaults to None when not set"""
+    # Arrange: Create conf.py without typst_template_package
     conf_py = tmp_path / "conf.py"
     conf_py.write_text("""
 extensions = ['typsphinx']
@@ -94,28 +66,8 @@ extensions = ['typsphinx']
     app = make_app(srcdir=tmp_path, builddir=tmp_path / "_build")
 
     # Assert: Default should be None
-    assert hasattr(app.config, "typst_package")
-    assert app.config.typst_package is None
-
-
-def test_typst_package_imports_default_none(make_app, tmp_path):
-    """Test that typst_package_imports defaults to None when not set"""
-    # Arrange: Create conf.py without typst_package_imports
-    conf_py = tmp_path / "conf.py"
-    conf_py.write_text("""
-extensions = ['typsphinx']
-""")
-
-    # Create minimal index.rst
-    index_rst = tmp_path / "index.rst"
-    index_rst.write_text("Test\n====\n\nContent.")
-
-    # Act: Create Sphinx app
-    app = make_app(srcdir=tmp_path, builddir=tmp_path / "_build")
-
-    # Assert: Default should be None
-    assert hasattr(app.config, "typst_package_imports")
-    assert app.config.typst_package_imports is None
+    assert hasattr(app.config, "typst_template_package")
+    assert app.config.typst_template_package is None
 
 
 def test_typst_template_function_default_none(make_app, tmp_path):

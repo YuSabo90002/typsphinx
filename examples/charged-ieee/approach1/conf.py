@@ -19,7 +19,7 @@ typst_documents = [
 
 # -- Typst Universe package configuration ------------------------------------
 # Use charged-ieee template from Typst Universe
-typst_package = "@preview/charged-ieee:0.1.4"
+typst_template_package = "@preview/charged-ieee:0.1.4"
 
 # -- Author details configuration (params route) -----------------------------
 # IEEE専用の設定変数
@@ -61,7 +61,7 @@ ieee_authors = [
 # 通常のPython変数参照で他の設定値を再利用
 #
 # NOTE: no citation-source ("refs.bib"-style) parameter here. The package-only
-# path (typst_package, no typst_template) has no asset-copying mechanism to
+# path (typst_template_package, no typst_template) has no asset-copying mechanism to
 # place a supporting file next to the emitted .typ -- the bundle copy that
 # ships every used registry key's template directory wholesale to the output
 # tree skips any key whose entry carries a package and no template, so a

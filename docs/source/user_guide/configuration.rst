@@ -82,7 +82,7 @@ Each tuple contains:
    template, package, and template function through. An absent
    element [4] resolves to the reserved ``"typst"`` registry key, which
    typsphinx synthesizes on every build from the global
-   ``typst_template`` / ``typst_package`` / ``typst_template_function``
+   ``typst_template`` / ``typst_template_package`` / ``typst_template_function``
    settings -- so a four-element entry and a five-element entry naming
    ``"typst"`` behave identically. The lookup is exact string equality
    and is never case-folded: a registry declaring ``"Paper"`` does not
@@ -198,14 +198,34 @@ list of names it exports.
    replaced file must still export every name listed in
    :doc:`templates`, or the generated ``.typ`` files will not compile.
 
-Typst Package
-~~~~~~~~~~~~~
+Template Package
+~~~~~~~~~~~~~~~~
 
-Use external Typst packages from Typst Universe:
+Use a template package from Typst Universe as the document template:
 
 .. code-block:: python
 
-   typst_package = "@preview/charged-ieee:0.1.4"
+   typst_template_package = "@preview/charged-ieee:0.1.4"
+   typst_template_function = "ieee"
+
+The wrapper imports the template function from the package
+(``#import "@preview/charged-ieee:0.1.4": ieee``) and applies it; with no
+``typst_template_function`` the whole package module is imported instead.
+The import line is always generated -- there is no setting that replaces
+it. ``typst_template_package`` applies only when ``typst_template`` is not
+set: an explicit ``typst_template`` wins and the package is ignored, with a
+warning. This setting selects a *template*; the packages every generated
+file imports (codly, mitex and so on) come from ``deps.typ`` instead -- see
+`Typst Dependencies`_ above.
+
+.. note::
+
+   Before v1.0.0 this setting was named ``typst_package``. The old name
+   still works in v1.0.0, but every build that sets it prints a warning
+   naming both names; when both are set, ``typst_template_package`` is
+   used. Rename the setting in ``conf.py`` to migrate. The
+   ``typst_package_imports`` setting was removed in v1.0.0: delete it, the
+   template function import is generated automatically.
 
 Template Assets
 ~~~~~~~~~~~~~~~
@@ -259,7 +279,7 @@ one resolving to the reserved key, one naming the declared key:
 
 The first entry has no element [4], so its wrapper resolves through the
 synthesized reserved ``typst`` key -- using whatever ``typst_template`` /
-``typst_package`` / ``typst_template_function`` are globally configured.
+``typst_template_package`` / ``typst_template_function`` are globally configured.
 The second entry's element [4] names ``report``, so its wrapper instead
 uses ``report``'s own ``_typst/report.typ`` template, independent of the
 global settings. This is the only place the published documentation shows
@@ -277,7 +297,7 @@ a non-default registry key.
    }
 
 The wrapper for a key using ``package`` imports the Typst Universe
-package directly, matching the shape shown in `Typst Package`_ above --
+package directly, matching the shape shown in `Template Package`_ above --
 and no bundle is copied for that key.
 
 **Which bundles reach the output.** Every key some ``typst_documents``
@@ -445,14 +465,16 @@ Math Rendering
 mitex Support
 ~~~~~~~~~~~~~
 
-Enable LaTeX math rendering with mitex:
+Math is always rendered from its LaTeX source through the mitex package:
+inline math becomes ``mi(`...`)`` and display math becomes
+``mitex(`...`)``. No configuration is needed -- mitex is imported by the
+generated ``deps.typ``.
 
-.. code-block:: python
+.. note::
 
-   typst_use_mitex = True  # Default
-
-When enabled, LaTeX math expressions are converted to Typst using the mitex package.
-When disabled, math is passed directly as Typst math syntax.
+   The ``typst_use_mitex`` setting was removed in v1.0.0. Setting it no
+   longer changes the output (math still goes through mitex) and prints a
+   warning naming it; delete it from ``conf.py``.
 
 Author Information
 ------------------
@@ -493,7 +515,7 @@ function receives: **is a** ``params`` **key present in**
 ``typst_template_function``'s dictionary form?
 
 If it is, ``params`` is the **complete, exclusive** parameter set, on
-every route (``typst_template``, ``typst_package``, and the bundled
+every route (``typst_template``, ``typst_template_package``, and the bundled
 default alike): the auto-derived ``title``/``authors``/``date``, the
 ``typst_elements`` allowlist merge, and the three ``toctree_*`` keys are
 all discarded wholesale, not merged key-by-key. An explicitly empty
@@ -528,7 +550,7 @@ appears in the mapping at all:
   ``authors`` from that key instead, in the same array shape an author
   value would take.
 
-A ``typst_package`` build with ``typst_template_mapping`` not set at all
+A ``typst_template_package`` build with ``typst_template_mapping`` not set at all
 reaches this same case by a side door rather than by a rule of its own:
 typsphinx passes only what was explicitly mapped, and nothing was, so the
 mapping is empty and can target nothing -- and the ``title``/``authors``/
@@ -593,11 +615,11 @@ succeeds.
 Scope: every non-package route
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Automatic derivation applies on every route **except** ``typst_package``:
+Automatic derivation applies on every route **except** ``typst_template_package``:
 the bundled default template, an explicit ``typst_template``, and a
 ``<srcdir>/_typst/base.typ`` shadow of the bundled template all receive the
 auto-derived ``lang`` argument unconditionally. It is withheld only when
-``typst_package`` is configured, because typsphinx never introspects a
+``typst_template_package`` is configured, because typsphinx never introspects a
 third-party Typst Universe function's signature and would otherwise hand
 it an argument it never declared.
 
@@ -607,7 +629,7 @@ custom template that omits it fails to compile with a Typst
 ``unexpected argument: lang`` abort the next time it is built. See
 :doc:`templates`'s nine-parameter contract for the full parameter list.
 
-If you use ``typst_package`` and want the same behavior, opt in
+If you use ``typst_template_package`` and want the same behavior, opt in
 explicitly: declare a ``lang`` parameter in your own wrapping template
 and then set it through ``typst_elements``, as shown below.
 
@@ -652,12 +674,12 @@ Here's a complete ``conf.py`` example:
        ("index", "mydoc", project, author, "typst"),
    ]
 
-   # Template configuration -- typst_package requires typst_template_function
+   # Template configuration -- typst_template_package requires typst_template_function
    # with a params key (see "Configuration-Based Templates" in :doc:`templates`).
    # Declaring params makes it the COMPLETE parameter set (see "Author
    # Information" above), so title/authors are named here explicitly rather
    # than relying on the typst_documents entry's own values.
-   typst_package = "@preview/charged-ieee:0.1.4"
+   typst_template_package = "@preview/charged-ieee:0.1.4"
    typst_template_function = {
        "name": "ieee",
        "params": {
@@ -675,9 +697,6 @@ Here's a complete ``conf.py`` example:
            "paper-size": "us-letter",
        }
    }
-
-   # Math
-   typst_use_mitex = True
 
    # Paper size and base font size
    typst_elements = {"papersize": "us-letter", "fontsize": "20pt"}
@@ -762,9 +781,26 @@ warning carries no warning type -- so the only lever is
      - v0.9.8
      - Delete the setting. There is no replacement -- it was registered
        but never read, so deleting it changes no build output.
+   * - ``typst_use_mitex``
+     - v1.0.0
+     - Delete the setting. Math is always rendered through mitex (see
+       `Math Rendering`_ above), whatever value it held.
+   * - ``typst_package_imports``
+     - v1.0.0
+     - Delete the setting. The template package import
+       (``#import "<package>": <function>``) is always generated from
+       ``typst_template_package`` and ``typst_template_function``.
 
 A ``conf.py`` setting more than one of these emits one separate warning
 per name, in the order listed above, never a single combined warning.
+
+**Renamed value.** ``typst_package`` was renamed to
+``typst_template_package`` in v1.0.0. Unlike the removed values above,
+the old name still works in v1.0.0: a ``conf.py`` setting only
+``typst_package`` builds exactly as before and prints one warning naming
+both names; one setting both uses ``typst_template_package`` and prints
+one warning naming both. Rename the setting to migrate (see
+`Template Package`_ above).
 
 See Also
 --------

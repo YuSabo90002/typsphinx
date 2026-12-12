@@ -441,7 +441,7 @@ def test_language_seam_precedence(monkeypatch):
     `typst_elements["lang"]` reconstruction: the extension itself now
     auto-derives `lang` on this file's explicit `typst_template` route
     (`TemplateEngine.uses_bundled_default_template()` was narrowed to its
-    `typst_package` guard alone), so `conf.py` no longer carries a `lang`
+    `typst_template_package` guard alone), so `conf.py` no longer carries a `lang`
     attribute to assert against directly. This wiring assertion is
     re-derived to call `derive_typst_lang()` itself against the resolved
     `module.language` -- proving the seam still holds end-to-end even

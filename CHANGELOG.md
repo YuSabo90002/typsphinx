@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- `typst_package` is renamed to `typst_template_package`,
+  because it selects a Typst Universe *template* package (the packages every generated
+  file imports come from `deps.typ`). The old name still works in this release: a
+  `conf.py` setting only `typst_package` builds exactly as before and prints one warning
+  naming both names; one setting both uses `typst_template_package` and prints one
+  warning. The `package` key inside `typst_document_templates` entries keeps its name.
+  Migration: rename `typst_package` to `typst_template_package` in `conf.py`.
+
+### Removed
+- `typst_use_mitex`: math is now always rendered through mitex (`mi(...)` inline,
+  `mitex(...)` display); the `False` route and its limited LaTeX-to-Typst converter are
+  gone. Setting it prints one warning naming it and no longer changes the output.
+  Migration: delete the setting; give a math node the `typst-native` class to write
+  native Typst math.
+- `typst_package_imports`: the template package import
+  (`#import "<package>": <function>`, or the whole module when no function is named) is
+  always generated from `typst_template_package` and `typst_template_function`. Setting
+  it prints one warning naming it. Migration: delete the setting.
+
 ### Fixed
 - Option lists, definition-list classifiers and productionlists now render in Typst/PDF
   output instead of failing the PDF compile with `expected semicolon or line break`

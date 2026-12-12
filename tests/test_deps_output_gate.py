@@ -10,7 +10,7 @@ itself. This module proves, with real ``sphinx-build`` subprocess builds of
 
 (a) the default output tree on the content-file route (``typst_documents =
     []``), the default-template route, an explicit-template wrapper route,
-    and a ``typst_package``-only wrapper route;
+    and a ``typst_template_package``-only wrapper route;
 (b) E3: a document with no code block, math, admonition, or graphviz still
     imports ``deps.typ`` and applies ``typsphinx-init``;
 (c) the ``_typsphinx`` output-directory reservation;
@@ -255,7 +255,7 @@ class TestTypsphinxDirectoryReservation:
 @pytest.mark.skipif(not TYPST_AVAILABLE, reason="typst-py is required")
 class TestInlineDefaultTemplateRouteCompiles:
     """(d) The inline-default-template route (no template_file, no
-    typst_package) inlines ``base.typ`` -- which imports ``deps.typ`` too --
+    typst_template_package) inlines ``base.typ`` -- which imports ``deps.typ`` too --
     after the wrapper preamble. The duplicate import must compile."""
 
     def test_inline_route_compiles_with_deps_at_root(self, tmp_path):

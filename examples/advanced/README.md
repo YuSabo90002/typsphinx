@@ -192,19 +192,19 @@ Special boxes for notes, warnings, tips using gentle-clues package:
 
 ```rst
 .. note::
-   This is a note (rendered as #info[]).
+   This is a note (rendered as info({...}, title: "Note")).
 
 .. warning::
-   This is a warning (rendered as #warning[]).
+   This is a warning (rendered as warning({...}, title: "Warning")).
 
 .. tip::
-   This is a tip (rendered as #tip[]).
+   This is a tip (rendered as tip({...}, title: "Tip")).
 
 .. important::
-   This is important (rendered as #warning(title: "Important")[]).
+   This is important (rendered as warning({...}, title: "Important")).
 
 .. seealso::
-   See also section (rendered through #tip[] with a "See also" title).
+   See also section (rendered as tip({...}, title: "See also")).
 ```
 
 All admonitions are automatically converted to beautiful colored boxes using the
@@ -224,9 +224,6 @@ extensions = ['typsphinx']
 typst_documents = [
     ('index', 'advanced-example.typ', 'Title', 'Author'),
 ]
-
-# Math rendering with mitex
-typst_use_mitex = True
 
 # Custom elements for templates.
 # Allowlisted keys only (papersize / fontsize / lang); any other key aborts
@@ -257,10 +254,11 @@ typst_template = '_typst/custom.typ'
 
 # Typst Universe template package (optional)
 # Use a template published on Typst Universe instead of typst_template;
-# typst_package_imports lists the names to import from it.
+# the template function named by typst_template_function is imported from
+# it automatically.
 # (codly, mitex, gentle-clues, ... come from /_typsphinx/deps.typ.)
-# typst_package = '@preview/charged-ieee:0.1.4'
-# typst_package_imports = ['ieee']
+# typst_template_package = '@preview/charged-ieee:0.1.4'
+# typst_template_function = 'ieee'
 ```
 
 See [Configuration Reference](../../docs/source/user_guide/configuration.rst) for complete documentation of all options.
@@ -275,8 +273,10 @@ calls, as shown under [Multi-Document Organization](#1-multi-document-organizati
 
 ### Math Not Rendering
 
-Ensure `typst_use_mitex = True` in `conf.py`. The mitex package must be
-available in your Typst installation.
+Math is always rendered through the mitex package, which the generated
+`_typsphinx/deps.typ` imports; it must be downloadable from Typst Universe
+(or already cached) when the document is compiled. (The `typst_use_mitex`
+setting was removed in v1.0.0 -- delete it if your `conf.py` still sets it.)
 
 ### Custom Template Not Applied
 

@@ -18,10 +18,10 @@
 # build path where the missing-separator fatal is observable (a `-b typst`
 # build would emit the invalid `.typ` but never compile it).
 #
-# `typst_use_mitex` is deliberately left at its `True` default: the native
-# emission path is reached from this SAME fixture via a `-D
-# typst_use_mitex=0` CLI override in the test module, rather than a second
-# fixture project.
+# Math always renders through mitex (the former `typst_use_mitex` switch was
+# removed in v1.0.0); the native emission path is reached from
+# a copy of this SAME fixture whose math carries the `typst-native` class
+# (derived by the test module), rather than from a second fixture project.
 
 project = "Inline Math After Text Render Gate"
 author = "Test Author"

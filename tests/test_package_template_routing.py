@@ -4,15 +4,15 @@ Phase 22.2 plan 04: package-vs-template routing tests (D-01, D-03, D-04).
 Before this plan, `TypstWriter.translate()` unconditionally computed and
 emitted an ``#import`` of the shared ``_template.typ`` file for every master
 document, while the builder's single-file template writer of that era
-unconditionally refused to WRITE that file whenever ``typst_package`` was
+unconditionally refused to WRITE that file whenever ``typst_template_package`` was
 configured (BUG-A). A package-alone project therefore emitted a master
 referencing a file that was never created -- unbuildable.
 
 This module pins the routing decision the plan introduces:
 
-- ``typst_package`` configured ALONE: no shared-template reference is
+- ``typst_template_package`` configured ALONE: no shared-template reference is
   emitted, and no ``_template.typ`` file is written (D-01).
-- ``typst_package`` AND ``typst_template`` configured together: the
+- ``typst_template_package`` AND ``typst_template`` configured together: the
   combination is unsupported. Exactly one build warning names both config
   values, the custom template wins (it is written and imported), and the
   package import is suppressed entirely (D-03).
@@ -73,7 +73,7 @@ class TestPackageAloneRouting:
             "author = 'Author'\n"
             "extensions = ['typsphinx']\n"
             "typst_documents = [('index', 'master', 'Test', 'Author')]\n"
-            "typst_package = '@preview/charged-ieee:0.1.4'\n"
+            "typst_template_package = '@preview/charged-ieee:0.1.4'\n"
             "typst_template_function = 'ieee'\n"
         )
 
@@ -121,7 +121,7 @@ class TestBothConfiguredRouting:
             "author = 'Author'\n"
             "extensions = ['typsphinx']\n"
             "typst_documents = [('index', 'master', 'Test', 'Author')]\n"
-            "typst_package = '@preview/charged-ieee:0.1.4'\n"
+            "typst_template_package = '@preview/charged-ieee:0.1.4'\n"
             "typst_template = '_templates/template.typ'\n"
         )
 
@@ -136,7 +136,7 @@ class TestBothConfiguredRouting:
         warning_lines = [
             line
             for line in combined_output.splitlines()
-            if "typst_package" in line
+            if "typst_template_package" in line
             and "typst_template" in line
             and "WARNING" in line
         ]
@@ -197,7 +197,7 @@ class TestTemplateAloneNonRegression:
         warning_lines = [
             line
             for line in combined_output.splitlines()
-            if "typst_package" in line
+            if "typst_template_package" in line
             and "typst_template" in line
             and "WARNING" in line
         ]

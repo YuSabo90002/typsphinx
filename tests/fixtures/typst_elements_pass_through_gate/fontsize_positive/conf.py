@@ -8,7 +8,7 @@
 # via the `RawTypst` marker recognized by `_format_typst_value()` --
 # NEVER as a quoted string (the "double-formatting trap", Pitfall 1).
 #
-# Uses the DEFAULT (unset `typst_package`/`typst_template`) template path,
+# Uses the DEFAULT (unset `typst_template_package`/`typst_template`) template path,
 # since `fontsize` is a parameter of `templates/base.typ`'s own
 # `project()` function (the byte-frozen receiving contract, SC#5).
 

@@ -3,7 +3,7 @@
 Resolves the ``typst_document_templates`` config dict into a mapping of
 registry key -> ``TemplateRegistryEntry``, plus the synthesized built-in
 ``"typst"`` key that carries the existing global ``typst_template`` /
-``typst_package`` / ``typst_template_function`` values verbatim -- this is
+``typst_template_package`` / ``typst_template_function`` values verbatim -- this is
 what makes an untouched ``conf.py`` produce byte-identical output (TPL-03).
 
 Why registry-key shape validation does NOT reuse ``_escapes_outdir()`` /
@@ -197,7 +197,7 @@ class TemplateRegistryEntry:
 
     package: str | None
     """Typst Universe package spec, exactly as declared (or synthesized
-    from global ``typst_package`` for the ``"typst"`` key). ``None`` when
+    from global ``typst_template_package`` for the ``"typst"`` key). ``None`` when
     the entry carries ``template`` instead, or when the definition
     declares neither."""
 
@@ -484,7 +484,7 @@ def resolve_template_registry(
     registry[RESERVED_REGISTRY_KEY] = TemplateRegistryEntry(
         key=RESERVED_REGISTRY_KEY,
         template=getattr(config, "typst_template", None),
-        package=getattr(config, "typst_package", None),
+        package=getattr(config, "typst_template_package", None),
         template_function=getattr(config, "typst_template_function", None),
     )
 

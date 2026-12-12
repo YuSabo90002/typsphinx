@@ -1,9 +1,9 @@
 # Sphinx configuration for the GATE-01 typst `lang` gate's package-path
 # non-regression proof (Phase 27.1, CONF-07, SC#3 -- the package half).
 #
-# Configures `typst_package` ALONE (no `typst_template`), combined with
+# Configures `typst_template_package` ALONE (no `typst_template`), combined with
 # Sphinx `language = "ja"`. This is the regression proof for the
-# `typst_package` guard inside `TemplateEngine.uses_bundled_default_
+# `typst_template_package` guard inside `TemplateEngine.uses_bundled_default_
 # template()`: without that guard, this engine has no explicit template
 # path, so its OWN `resolve_template()` priority walk legitimately
 # resolves to `"default"` (Priority 3) even though `render()` never
@@ -52,7 +52,7 @@ language = "ja"
 
 # The Typst Universe package this fixture pins ALONE -- no typst_template
 # is ever set.
-typst_package = "@preview/charged-ieee:0.1.4"
+typst_template_package = "@preview/charged-ieee:0.1.4"
 
 typst_template_mapping = {
     "project": "title",

@@ -19,7 +19,7 @@
 # `templates/base.typ`'s own `lang: "en"` parameter default applies. The
 # build must NOT abort (D-03).
 #
-# Uses the DEFAULT (unset `typst_template`/`typst_package`) template
+# Uses the DEFAULT (unset `typst_template`/`typst_template_package`) template
 # path -- `lang` is only auto-derived (and therefore only eligible to be
 # rejected) on that path (D-06/CONF-07).
 

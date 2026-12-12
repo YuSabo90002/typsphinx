@@ -5,7 +5,7 @@
 # covers the search-path shadow route too.
 #
 # CRITICAL: this conf.py deliberately sets NEITHER `typst_template` NOR
-# `typst_package`. That is exactly the shape that silently shadows the
+# `typst_template_package`. That is exactly the shape that silently shadows the
 # bundled `templates/base.typ` with the sibling `base.typ` file placed
 # under THIS directory's `_typst/` subdirectory (`TemplateEngine`'s
 # Priority 2 search: `search_paths=[srcdir/_typst]`,
@@ -43,6 +43,6 @@ typst_documents = [
 # D-I widens uses_bundled_default_template() to every non-package path.
 language = "ja"
 
-# NOTE: `typst_template` and `typst_package` are BOTH deliberately left
+# NOTE: `typst_template` and `typst_template_package` are BOTH deliberately left
 # unset -- the shadow at `<srcdir>/_typst/base.typ` (this directory's
 # `_typst/` subdirectory) is what actually gets loaded.

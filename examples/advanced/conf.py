@@ -42,11 +42,6 @@ typst_documents = [
     ),
 ]
 
-# Use mitex for LaTeX math support (default: True)
-# When True, LaTeX math is converted using mitex package
-# When False, LaTeX math is converted to Typst native math syntax
-typst_use_mitex = True
-
 # Custom elements for Typst templates
 #
 # Only keys that typsphinx allowlists are accepted -- currently
@@ -91,7 +86,8 @@ typst_template = "_typst/custom.typ"
 
 # Typst Universe template package (optional)
 # Use a template published on Typst Universe instead of typst_template;
-# typst_package_imports lists the names to import from it.
+# the template function named by typst_template_function is imported from
+# it automatically.
 # (codly, mitex, gentle-clues, ... come from /_typsphinx/deps.typ.)
-# typst_package = '@preview/charged-ieee:0.1.4'
-# typst_package_imports = ['ieee']
+# typst_template_package = '@preview/charged-ieee:0.1.4'
+# typst_template_function = 'ieee'

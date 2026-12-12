@@ -6,7 +6,7 @@
 # 44-PATTERNS.md). Do not add a typst_documents line here; doing so would
 # silently stop this fixture from exercising CONF-08 at all.
 #
-# No other typst_* value is set either (no typst_template, no typst_package,
+# No other typst_* value is set either (no typst_template, no typst_template_package,
 # no typst_template_function), so the gate cannot go red through an
 # unrelated template interaction.
 #

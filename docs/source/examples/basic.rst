@@ -224,8 +224,6 @@ Here's a complete minimal project:
        ("index", "myproject", project, author, "typst"),
    ]
 
-   typst_use_mitex = True
-
 **index.rst**:
 
 .. code-block:: rst

@@ -537,20 +537,6 @@ class TestTypstUniversePackages:
         assert "#import" in import_statement
         assert "@preview/charged-ieee:0.1.0" in import_statement
 
-    def test_generate_package_import_with_items(self):
-        """Test generating import with specific items"""
-        engine = TemplateEngine(
-            typst_package="@preview/charged-ieee:0.1.0",
-            typst_template_function="ieee",
-            typst_package_imports=["ieee", "conference"],
-        )
-
-        import_statement = engine.generate_package_import()
-
-        assert "#import" in import_statement
-        assert "ieee" in import_statement
-        assert "conference" in import_statement
-
     def test_no_package_import_when_not_specified(self):
         """Test that no import is generated when package not specified"""
         engine = TemplateEngine()

@@ -13,7 +13,7 @@
 # region (D-01), and `copyright` -- set below to a distinctive canary
 # string -- must NEVER appear anywhere in that same region (D-08).
 #
-# Uses the DEFAULT (unset `typst_package`/`typst_template`) template path,
+# Uses the DEFAULT (unset `typst_template_package`/`typst_template`) template path,
 # since `papersize`/`fontsize` are parameters of `templates/base.typ`'s own
 # `project()` function (the byte-frozen receiving contract, SC#5) -- no
 # Typst-Universe package or custom template is needed to exercise this.

@@ -66,49 +66,6 @@ def test_typst_template_config(temp_sphinx_app):
     assert hasattr(app.config, "typst_template")
 
 
-def test_typst_use_mitex_config(temp_sphinx_app):
-    """Test that typst_use_mitex configuration exists."""
-    app = temp_sphinx_app
-
-    # Check that typst_use_mitex config exists
-    assert hasattr(app.config, "typst_use_mitex")
-    # Default should be True
-    assert app.config.typst_use_mitex is True
-
-
-def test_custom_typst_use_mitex_config(tmp_path):
-    """Test that custom typst_use_mitex configuration is loaded."""
-    from sphinx.testing.util import SphinxTestApp
-
-    srcdir = tmp_path / "source"
-    srcdir.mkdir()
-
-    # Create conf.py with custom typst_use_mitex
-    conf_py = srcdir / "conf.py"
-    conf_py.write_text(
-        "extensions = ['typsphinx']\n"
-        "project = 'Test Project'\n"
-        "author = 'Test Author'\n"
-        "typst_use_mitex = False\n"
-    )
-
-    # Create minimal index.rst
-    index_rst = srcdir / "index.rst"
-    index_rst.write_text(
-        "Test Document\n" "=============\n" "\n" "This is a test document.\n"
-    )
-
-    builddir = tmp_path / "build"
-
-    app = SphinxTestApp(
-        srcdir=srcdir,
-        builddir=builddir,
-    )
-
-    # Check that custom typst_use_mitex is loaded
-    assert app.config.typst_use_mitex is False
-
-
 def test_typst_elements_config(temp_sphinx_app):
     """Test that typst_elements configuration exists."""
     app = temp_sphinx_app

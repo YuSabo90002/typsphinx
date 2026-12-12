@@ -38,7 +38,7 @@ The pre-fix RED run this gate was built against is recorded verbatim in
 45.1-GATE-EVIDENCE-01.md`` (D-K, SC#3).
 
 **Phase 45.1 plan 02 extends this module** with the two remaining routes
-SC#7 names -- ``typst_package`` and the bundled default -- plus the
+SC#7 names -- ``typst_template_package`` and the bundled default -- plus the
 partial-``params`` case on the ``typst_template`` route, so the exclusivity
 rule is proven on every route the requirement names, not only the
 thinnest zero-parameter slice. ``-b typstpdf`` drives the primary,
@@ -497,7 +497,7 @@ class TestPartialParamsTemplateGate:
 class TestZeroParamsDefaultGate:
     """
     Real-compile regression gate proving D-B/D-D on the BUNDLED-DEFAULT
-    route: no ``typst_template`` and no ``typst_package`` are set, so
+    route: no ``typst_template`` and no ``typst_template_package`` are set, so
     ``typsphinx/templates/base.typ``'s inlined ``project()`` function
     (which declares defaults for all nine documented parameters) absorbs
     an empty argument list without complaint. This route's RED is
@@ -599,11 +599,11 @@ class TestZeroParamsDefaultGate:
 
 @pytest.mark.skipif(
     not TYPST_AVAILABLE,
-    reason="typst-py is required for the CONF-11 typst_package gate",
+    reason="typst-py is required for the CONF-11 typst_template_package gate",
 )
 class TestPackageParamsGate:
     """
-    Real-compile regression gate proving D-B/D-C on the ``typst_package``
+    Real-compile regression gate proving D-B/D-C on the ``typst_template_package``
     route: ``typst_template_mapping = {"project": "title"}`` supplies an
     auto-derived ``title`` value that ``typst_template_function["params"]``
     does NOT name. This is the fixture that discharges D-C -- the
@@ -711,7 +711,7 @@ class TestParamsSubsetOfAutoDerivedKeysInvariant:
     such a merge would restore the other seven auto-derived keys around
     this two-key subset instead of discarding them wholesale.
 
-    Uses the bundled-default route (no ``typst_template``/``typst_package``
+    Uses the bundled-default route (no ``typst_template``/``typst_template_package``
     set) so the two declared keys, ``papersize`` and ``fontsize``, are
     genuinely a SUBSET of an auto-derivable superset the template itself
     would accept -- unlike ``partial_params_template``'s ``subtitle``,

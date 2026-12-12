@@ -19,7 +19,7 @@ Use the charged-ieee package for IEEE-style papers:
    author = "John Doe"
 
    # Use IEEE package
-   typst_package = "@preview/charged-ieee:0.1.4"
+   typst_template_package = "@preview/charged-ieee:0.1.4"
 
    # Configure template with parameters
    ieee_abstract = (
@@ -131,14 +131,14 @@ Wrap external packages with custom logic:
 
 .. important::
 
-   Do **not** also set ``typst_package`` here. The wrapping template already
+   Do **not** also set ``typst_template_package`` here. The wrapping template already
    declares ``#import "@preview/charged-ieee:0.1.4": ieee`` itself, and setting
-   both ``typst_package`` and ``typst_template`` together is unsupported:
+   both ``typst_template_package`` and ``typst_template`` together is unsupported:
    typsphinx emits a build warning naming both config values, ignores the
-   ``typst_package`` setting, and honours ``typst_template`` — so the wrapper
+   ``typst_template_package`` setting, and honours ``typst_template`` — so the wrapper
    is written and imported as before.
 
-   Use ``typst_package`` **or** ``typst_template`` — not both.
+   Use ``typst_template_package`` **or** ``typst_template`` — not both.
 
 Multi-Document Projects
 ------------------------

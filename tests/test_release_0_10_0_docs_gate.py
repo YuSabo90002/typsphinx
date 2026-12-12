@@ -101,13 +101,17 @@ def test_readme_status_names_v0_10_0() -> None:
 def test_unreleased_holds_only_planned_for_future_releases() -> None:
     """Since 0.10.0, ``[Unreleased]`` gained the M008 README bullet and M009's fix.
 
-    ``### Planned for Future Releases`` stays; above it sit the M009
-    ``### Fixed`` entry (issue #194) and the one ``### Documentation`` bullet
-    recording the README simplification.
+    ``### Planned for Future Releases`` stays; above it sit M012's
+    ``### Changed`` (the ``typst_template_package`` rename) and
+    ``### Removed`` (``typst_use_mitex`` / ``typst_package_imports``)
+    entries, the M009 ``### Fixed`` entry (issue #194) and the one
+    ``### Documentation`` bullet recording the README simplification.
     """
     section = _section(lambda line: line == "## [Unreleased]")
     subsections = [line for line in section if line.startswith("### ")]
     assert subsections == [
+        "### Changed",
+        "### Removed",
         "### Fixed",
         "### Documentation",
         "### Planned for Future Releases",

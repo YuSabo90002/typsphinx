@@ -1,7 +1,7 @@
 # Sphinx configuration for the CONF-11 params-exclusivity regression gate,
 # BUNDLED-DEFAULT route (Phase 45.1, plan 02).
 #
-# Proves D-B/D-D on the route no custom `typst_template`/`typst_package` is
+# Proves D-B/D-D on the route no custom `typst_template`/`typst_template_package` is
 # set: `typsphinx/templates/base.typ`'s inlined `project()` function
 # declares defaults for all nine documented parameters, so this fixture
 # compiles both pre- and post-fix -- its RED is STRUCTURAL, not a compile
@@ -31,7 +31,7 @@ typst_documents = [
     ("index", "master", project, author),
 ]
 
-# Deliberately no typst_template and no typst_package -- this is the
+# Deliberately no typst_template and no typst_template_package -- this is the
 # bundled-default route.
 
 # Both keys are ELEMENTS_ALLOWLIST members and would be emitted as named

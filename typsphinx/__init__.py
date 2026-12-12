@@ -48,11 +48,12 @@ def setup(app: Sphinx) -> dict[str, Any]:
     # to <outdir>/_typsphinx/deps.typ in place of the generated default.
     app.add_config_value("typst_dependencies", None, "html", [str, type(None)])
     app.add_config_value("typst_template_mapping", None, "html", [dict, type(None)])
-    app.add_config_value("typst_use_mitex", True, "html", [bool])
     app.add_config_value("typst_elements", {}, "html", [dict])
     # Task 13.4: Other configuration options (Requirement 8.6)
-    app.add_config_value("typst_package", None, "html", [str, type(None)])
-    app.add_config_value("typst_package_imports", None, "html", [list, type(None)])
+    # M012: renamed from `typst_package`; the old name is read from the raw
+    # conf.py namespace by `check_config_at_init()` and still honoured, with
+    # a warning naming both names.
+    app.add_config_value("typst_template_package", None, "html", [str, type(None)])
     app.add_config_value(
         "typst_template_function", None, "html", [str, dict, type(None)]
     )

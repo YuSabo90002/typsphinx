@@ -1549,7 +1549,7 @@ class TypstBuilder(Builder):
                         "fold to the reserved key, or drop it and "
                         "configure the built-in key through the "
                         "global Typst template settings "
-                        "(typst_template / typst_package)",
+                        "(typst_template / typst_template_package)",
                     )
                 )
 
@@ -2443,10 +2443,10 @@ class TypstBuilder(Builder):
             if entry.package and entry.template:
                 assert key == RESERVED_REGISTRY_KEY
                 logger.warning(
-                    "Both 'typst_package' and 'typst_template' are "
+                    "Both 'typst_template_package' and 'typst_template' are "
                     "configured; this combination is unsupported. "
                     "'typst_template' will be honoured and "
-                    "'typst_package' will be ignored."
+                    "'typst_template_package' will be ignored."
                 )
 
             if entry.package and not entry.template:

@@ -13,7 +13,7 @@
 # compile is needed to prove which value reaches the emitted show-rule
 # region.
 #
-# Uses the DEFAULT (unset `typst_template`/`typst_package`) template
+# Uses the DEFAULT (unset `typst_template`/`typst_template_package`) template
 # path -- `lang` is only auto-derived (and therefore only eligible to be
 # overridden) on that path (D-06/CONF-07).
 

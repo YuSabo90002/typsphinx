@@ -31,6 +31,8 @@ REMOVED_NAMES = [
     "typst_authors",
     "typst_toctree_defaults",
     "typst_debug",
+    "typst_use_mitex",
+    "typst_package_imports",
 ]
 
 # D-09's required content, one bespoke phrase per value -- deliberately NOT
@@ -48,6 +50,16 @@ REQUIRED_PHRASES = {
         "no replacement",
         "never read",
         "changes no build output",
+    ],
+    "typst_use_mitex": [
+        "'typst_use_mitex' was removed in v1.0.0",
+        "always rendered through mitex",
+        "typst-native",
+    ],
+    "typst_package_imports": [
+        "'typst_package_imports' was removed in v1.0.0",
+        "generated automatically",
+        "typst_template_package",
     ],
 }
 

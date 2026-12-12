@@ -4,11 +4,11 @@ Detection for removed ``typst_*`` configuration values.
 Sphinx has no built-in mechanism for announcing that a `conf.py` sets a
 configuration name the extension no longer registers: ``add_config_value()``
 only ever adds names, and there is no reverse "this name used to be
-registered" lookup. A `conf.py` that still sets one of these four values
+registered" lookup. A `conf.py` that still sets one of these values
 therefore builds successfully today, with zero diagnostic, while doing
 something materially different than it did before -- silently.
 
-Two of the four names below (``typst_authors``, removed at v0.7.1;
+Two of the names below (``typst_authors``, removed at v0.7.1;
 ``typst_toctree_defaults``, removed at v0.6.3) had already been
 unregistered for two milestones when this module was written, so a
 sentinel-default re-registration
@@ -20,7 +20,15 @@ project's own rule against leaving inert configuration registered (see
 PROJECT.md). The only mechanism that reaches all of these names through one
 path is reading the raw, pre-lookup `conf.py` namespace directly.
 ``typst_debug`` (removed at v0.9.8) joined the list later through the
-same path.
+same path, as did ``typst_use_mitex`` and ``typst_package_imports``
+(removed at v1.0.0).
+
+The same raw-namespace read also carries the one RENAMED value:
+``typst_package`` became ``typst_template_package`` at v1.0.0. The old name
+is no longer registered, so Sphinx would otherwise drop it silently and an
+existing project would lose its template; ``check_config_at_init()`` copies
+it onto the new name (unless the new name is set too) and warns once, naming
+both names.
 
 This module exists to be that one path.
 """
@@ -61,6 +69,24 @@ REMOVED_CONFIG_VALUES: dict[str, str] = {
         "was registered but never read, so deleting it changes no build "
         "output."
     ),
+    "typst_use_mitex": (
+        "'typst_use_mitex' was removed in v1.0.0 and is now ignored. Math "
+        "is always rendered through mitex (mi(...) inline, mitex(...) "
+        "block); give a math node the 'typst-native' class to write native "
+        "Typst math instead. Delete the setting from conf.py."
+    ),
+    "typst_package_imports": (
+        "'typst_package_imports' was removed in v1.0.0 and is now ignored. "
+        "The template package import is generated automatically from "
+        "'typst_template_package' and 'typst_template_function' "
+        '(#import "<package>": <function>). Delete the setting from conf.py.'
+    ),
+}
+
+# M012 (owner ruling 2A): the one renamed value, old name -> new name. The
+# old name keeps working in v1.0.0, with a warning naming both names.
+RENAMED_CONFIG_VALUES: dict[str, str] = {
+    "typst_package": "typst_template_package",
 }
 
 
@@ -98,3 +124,35 @@ def check_config_at_init(app: Sphinx, config: Config) -> None:
     for name, message in REMOVED_CONFIG_VALUES.items():
         if name in raw:
             logger.warning(message)
+    _apply_renamed_config_values(config, raw)
+
+
+def _apply_renamed_config_values(config: Config, raw: dict[str, Any]) -> None:
+    """
+    Honour a renamed configuration value still set under its old name.
+
+    Old name only: its value is copied onto the new (registered) name, so
+    the build behaves exactly as it did before the rename. Both names set:
+    the new name wins and the old value is ignored. Either way exactly one
+    warning names both names; neither set means no warning. "Set" for the
+    new name means present in the raw ``conf.py`` namespace or given as a
+    ``-D`` command-line override.
+    """
+    overrides: dict[str, Any] = getattr(config, "_overrides", {})
+    for old_name, new_name in RENAMED_CONFIG_VALUES.items():
+        if old_name not in raw:
+            continue
+        if new_name in raw or new_name in overrides:
+            logger.warning(
+                f"Both '{old_name}' and '{new_name}' are set; "
+                f"'{new_name}' is used and '{old_name}' is ignored. "
+                f"'{old_name}' was renamed to '{new_name}' in v1.0.0 -- "
+                f"delete '{old_name}' from conf.py."
+            )
+            continue
+        logger.warning(
+            f"'{old_name}' was renamed to '{new_name}' in v1.0.0. The old "
+            f"name still works in this release, but will be removed; rename "
+            f"the setting in conf.py to '{new_name}'."
+        )
+        setattr(config, new_name, raw[old_name])

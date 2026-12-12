@@ -26,7 +26,7 @@
 #          package-only path.
 #
 # CRITICAL: do NOT set `typst_template` here. Setting a custom template
-# alongside `typst_package` routes this fixture onto the "both configured"
+# alongside `typst_template_package` routes this fixture onto the "both configured"
 # path (D-03) instead of the package-ALONE path this gate exists to prove --
 # that would invalidate every assertion below.
 #
@@ -52,14 +52,14 @@ extensions = ["typsphinx"]
 # target would collide with the content file, index.typ) -- "master.typ"
 # carries no special meaning here. NOTE (task 1 <action>): the package-alone
 # route emits no template import at all (Phase 54: no `/_template/<key>/...`
-# reference), so this wrapper's R2 assertions are about the `typst_package`
+# reference), so this wrapper's R2 assertions are about the `typst_template_package`
 # import, not a template file.
 typst_documents = [
     ("index", "master.typ", project, author),
 ]
 
 # The package this fixture pins ALONE -- no typst_template is ever set.
-typst_package = "@preview/charged-ieee:0.1.4"
+typst_template_package = "@preview/charged-ieee:0.1.4"
 
 # Single-key mapping: ONLY "project" -> "title" is honoured. "author" and
 # "release" are deliberately left UNMAPPED, so if the package path ever

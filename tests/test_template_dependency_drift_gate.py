@@ -347,7 +347,7 @@ class TestScanScope:
             tmp_path,
             {},
             conf_extra=(
-                'typst_package = "@preview/charged-ieee:0.1.4"\n'
+                'typst_template_package = "@preview/charged-ieee:0.1.4"\n'
                 'typst_template_function = "ieee"\n'
             ),
         )

@@ -16,7 +16,7 @@
 # Typst SOURCE, not on rendered glyphs, so keeping the body ASCII keeps
 # the compile independent of whatever fonts the runner has installed.
 #
-# Uses the DEFAULT (unset `typst_template`/`typst_package`) template
+# Uses the DEFAULT (unset `typst_template`/`typst_template_package`) template
 # path -- `lang` is only auto-derived on that path (D-06/CONF-07).
 
 project = "Typst Lang Gate Japanese Source Proof"

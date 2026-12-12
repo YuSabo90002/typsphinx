@@ -585,7 +585,7 @@ class TestSrcdirShadowLang:
     """
     SC#9 / CONF-12 / D-I case (2): a ``<srcdir>/base.typ`` that silently
     SHADOWS the bundled default template (both ``typst_template`` and
-    ``typst_package`` left unset), now declaring a ``lang`` parameter,
+    ``typst_template_package`` left unset), now declaring a ``lang`` parameter,
     combined with Sphinx ``language = "ja"``, real-compiles successfully
     via ``-b typstpdf`` and its emitted show-rule region carries the
     auto-derived ``lang: "ja"`` entry -- the DIRECT proof that D-I's
@@ -648,11 +648,11 @@ class TestSrcdirShadowLang:
 
 class TestPackageNoLang:
     """
-    SC#3 (package half): a project configuring ``typst_package`` ALONE
+    SC#3 (package half): a project configuring ``typst_template_package`` ALONE
     (no ``typst_template``), combined with Sphinx ``language = "ja"``,
     emits a show rule calling the package's own entry function with NO
     auto-injected ``lang`` entry -- the regression proof for the
-    ``typst_package`` guard inside
+    ``typst_template_package`` guard inside
     ``TemplateEngine.uses_bundled_default_template()``. Without that
     guard, this engine's OWN priority walk would legitimately resolve to
     ``"default"`` (it has no explicit template path), and a ``lang``
