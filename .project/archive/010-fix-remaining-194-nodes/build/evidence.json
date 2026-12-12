@@ -1,0 +1,56 @@
+{
+  "canonical_project_dir": ".project",
+  "command": "verify-landed",
+  "head": "651dd22a37050aa77690f343df47a7d178b450d7",
+  "project_dir": ".project",
+  "tasks": [
+    {
+      "classification": "proven-landed",
+      "command": "reconcile",
+      "history": {
+        "branch": "gsd-path/M010",
+        "candidates": [
+          {
+            "base": "e89e62d3f85ac15fde2c1d792f9e5e52495a9eba",
+            "commit": "1d204686f2905dbb7913bc496849292132b12dc4",
+            "valid": true
+          }
+        ],
+        "head": "651dd22a37050aa77690f343df47a7d178b450d7",
+        "subject": "T001: Render hlist, sidebar, centered, acks and PEP 695 type parameters, and make the unknown-node warning suppressible"
+      },
+      "landed_commit": "1d204686f2905dbb7913bc496849292132b12dc4",
+      "reasons": [],
+      "task": {
+        "base": "e89e62d3f85ac15fde2c1d792f9e5e52495a9eba",
+        "id": "T001",
+        "status": "done",
+        "task_file": ".project/tasks/T001-render-remaining-194-nodes.md"
+      }
+    },
+    {
+      "classification": "proven-landed",
+      "command": "reconcile",
+      "history": {
+        "branch": "gsd-path/M010",
+        "candidates": [
+          {
+            "base": "e89e62d3f85ac15fde2c1d792f9e5e52495a9eba",
+            "commit": "a2c0357eaa0d094a1dbc4198a9d4a6b3da06506a",
+            "valid": true
+          }
+        ],
+        "head": "651dd22a37050aa77690f343df47a7d178b450d7",
+        "subject": "T002: Fix the advanced example README toctree note and extend the CHANGELOG Fixed entry"
+      },
+      "landed_commit": "a2c0357eaa0d094a1dbc4198a9d4a6b3da06506a",
+      "reasons": [],
+      "task": {
+        "base": "e89e62d3f85ac15fde2c1d792f9e5e52495a9eba",
+        "id": "T002",
+        "status": "done",
+        "task_file": ".project/tasks/T002-advanced-readme-and-changelog.md"
+      }
+    }
+  ]
+}

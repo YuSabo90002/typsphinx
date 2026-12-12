@@ -170,3 +170,23 @@ def test_audit_12_advanced_readme_has_no_uncomment_instruction() -> None:
 
 def test_audit_13_charged_ieee_readme_limits_author_details() -> None:
     assert "on both approaches" not in _read(CHARGED_IEEE_README)
+
+
+def test_audit_m010_advanced_readme_toctree_entry_describes_guarded_include() -> None:
+    """M010 SC8 (DOCS-AUDIT #1): the toctree Troubleshooting entry names the
+    guarded code-mode ``include(...)``, not ``#include()`` conversion."""
+    text = _read(ADVANCED_README)
+    assert "conversion to `#include()`" not in text
+    lines = text.splitlines()
+    start = next(
+        i
+        for i, line in enumerate(lines)
+        if line.startswith("### toctree Not Generating")
+    )
+    end = next(
+        (i for i in range(start + 1, len(lines)) if lines[i].startswith("#")),
+        len(lines),
+    )
+    entry = "\n".join(lines[start:end])
+    assert "include(" in entry, entry
+    assert "#include()" not in entry, entry

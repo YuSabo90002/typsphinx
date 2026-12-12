@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ([#194](https://github.com/YuSabo90002/typsphinx/issues/194)). A node type without a
   Typst visitor no longer breaks compilation either: it still logs the
   `unknown node type` warning and keeps its text.
+- Horizontal lists (`hlist`), sidebars, `centered` text, `acks` and PEP 695 type
+  parameters now render in Typst/PDF output
+  ([#194](https://github.com/YuSabo90002/typsphinx/issues/194)). A sidebar title no
+  longer becomes a numbered heading, and the `unknown node type` warning can be
+  silenced with `suppress_warnings = ["typsphinx.unknown_node"]`.
 
 ### Documentation
 - README simplified: configuration, advanced usage and development details moved to the manual.

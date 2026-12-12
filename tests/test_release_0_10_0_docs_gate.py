@@ -6,7 +6,7 @@ Reads files only -- no Sphinx build. It pins:
 * the version: ``pyproject.toml`` and README.md's status line name 0.10.0;
 * the CHANGELOG fold: ``## [Unreleased]`` holds only ``### Planned for
   Future Releases``, the one M008 README-simplification bullet, and the M009
-  ``### Fixed`` entry for issue #194;
+  and M010 ``### Fixed`` entries for issue #194;
   ``## [0.10.0]`` sits directly above ``## [0.9.8]``, is dated with the release-prep commit's date, and opens with a lead
   paragraph naming the codly 2.0.0 breaking change and ``deps.typ``;
 * the link block for ``[Unreleased]``, ``[0.10.0]`` and ``[0.9.8]``;
@@ -123,11 +123,11 @@ def test_unreleased_holds_only_planned_for_future_releases() -> None:
 
 
 def test_unreleased_fixed_records_issue_194() -> None:
-    """M009 SC7: the ``### Fixed`` entry names the three constructs and #194."""
+    """M009 SC7: the first ``### Fixed`` entry names the three constructs and #194."""
     section = _section(lambda line: line == "## [Unreleased]")
     fixed = section[section.index("### Fixed") + 1 : section.index("### Documentation")]
     entries = [line for line in fixed if line.startswith("- ")]
-    assert len(entries) == 1, entries
+    assert len(entries) == 2, entries
     text = " ".join(" ".join(fixed).split())
     for fragment in (
         "Option lists",
@@ -137,6 +137,27 @@ def test_unreleased_fixed_records_issue_194() -> None:
         "PDF compile",
         "without a Typst visitor",
         "unknown node type",
+    ):
+        assert fragment in text, fragment
+
+
+def test_unreleased_fixed_records_m010_constructs() -> None:
+    """M010 SC9: a second ``### Fixed`` entry names the five families,
+    #194, the sidebar-heading fix and the ``typsphinx.unknown_node`` type."""
+    section = _section(lambda line: line == "## [Unreleased]")
+    fixed = section[section.index("### Fixed") + 1 : section.index("### Documentation")]
+    starts = [i for i, line in enumerate(fixed) if line.startswith("- ")]
+    assert len(starts) == 2, starts
+    text = " ".join(" ".join(fixed[starts[1] :]).split())
+    for fragment in (
+        "hlist",
+        "sidebar",
+        "centered",
+        "acks",
+        "PEP 695",
+        "#194",
+        "numbered heading",
+        'suppress_warnings = ["typsphinx.unknown_node"]',
     ):
         assert fragment in text, fragment
 
