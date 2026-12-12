@@ -1,15 +1,15 @@
 ---
 pipeline: gsd-path/v2
 project: typsphinx
-milestone: windows-colour-safe-warning-test
-phase: shipped
+milestone: config-naming-cleanup
+phase: plan
                     # inspect only for brownfield; greenfield starts at define
                     # roadmap only in program flow (CHARTER.md exists)
 status: done
-branch: gsd-path/M011
+branch: gsd-path/M012
                     # the router rebinds before any next-milestone file change
                     # the bound branch is never main; ship integrates it there
-archive: .project/archive/011-windows-colour-safe-warning-test
+archive: null
 integration_default: pull-request
 integration: pull-request
 integration_source: default
@@ -164,3 +164,9 @@ it on completion. If this file and the artifacts disagree, the artifacts win
 - 2026-12-12 — ship — build done; final review pending
 - 2026-12-12 — ship — final gate passed; shipping approval pending; branch CI run 48967765684 green on all 15 jobs incl. windows-latest
 - 2026-12-12 — shipped — archive preflight passed; shipment recorded
+- 2026-12-12 — inspect — next milestone bound: gsd-path/M012 at base db1109fe9e70d4354c57b46e277ec7ecd95d695e; previous M011 ship 81e464133db17db66d0263fa97a767796bdc6e95 archive .project/archive/011-windows-colour-safe-warning-test integrated via PR #219 landing db1109fe9e70d4354c57b46e277ec7ecd95d695e on branch gsd-path/M011
+- 2026-12-12 — inspect — inspection artifacts passed
+- 2026-12-12 — define — definition started
+- 2026-12-12 — define — milestone intent approved
+- 2026-12-12 — plan — planning started
+- 2026-12-12 — plan — plan approved
