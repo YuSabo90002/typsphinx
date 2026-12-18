@@ -3,9 +3,9 @@ id: T001
 title: Reduce CI macOS to one non-blocking py3.14 lane and pin the matrix with a gate test
 wave: 1
 deps: []
-status: pending
-agent: null
-base: null
+status: done
+agent: build_T001
+base: b5a9a70991ddb510e04af9de47e2e0e6ca65ea61
 worktree: null
 task_branch: null
 files:
@@ -62,3 +62,27 @@ Heavy: yes
 ## Log
 
 - 2026-12-19 — created by planner (quick lane, orchestrator-written)
+- 2026-12-19 — build_T001 (coder): ci.yml `test` job gains job-level `continue-on-error: ${{ matrix.os == 'macos-latest' }}` and matrix `exclude` for macos-latest × 3.12/3.13 (name template, include tox-env mapping, other jobs untouched); FORCE_COLOR comment and CLAUDE.md CI bullet now describe ubuntu/windows × py312–py314 plus one non-blocking macOS py3.14 lane; new tests/test_ci_matrix_gate.py (PyYAML matrix expansion; SC1 7 names + tox-env, SC2 job-level macOS-only continue-on-error / no step-level suppression / no `|| true` / no job `if:`, SC3 six required names). Gate: 3 pass on HEAD; 2 fail against d3d7b308 ci.yml. Verify (dispatch_driver.py verify): status pass, exit 0 — 1949 passed, 28 skipped; black/ruff/mypy clean. Result: ready.
+- 2026-12-18 — orchestrator Verify (sidecar gsd-path-verify/task-t001-verify): pass, exit 0; output tail:
+  ```
+   + sphinxcontrib-bibtex==2.7.0
+   + sphinxcontrib-devhelp==2.0.0
+   + sphinxcontrib-htmlhelp==2.1.0
+   + sphinxcontrib-jsmath==1.0.1
+   + sphinxcontrib-qthelp==2.0.0
+   + sphinxcontrib-serializinghtml==2.0.0
+   + tomli-w==1.2.0
+   + tox==4.67.19
+   + tox-uv==1.37.10
+   + tox-uv-bare==1.37.10
+   + twine==7.0.0
+   + types-docutils==0.23.0.20261122
+   + typing-extensions==4.16.0
+   + typsphinx==1.0.0 (from file:///home/yuta/.gsd-path/projects/4018706f853274cd7713143cf7ba094e230867e5ad2bfc5891d0cd69027eb98b/4b529697c911aff5766d6b9c03f122ba2ed9565d87a00e2f51ea62f3fd0642ec/verify/task-t001-verify)
+   + typst==0.15.2
+   + urllib3==2.7.0
+   + uv==0.13.6
+   + virtualenv==21.5.1
+  All done! ✨ 🍰 ✨
+  420 files would be left unchanged.
+  ```
