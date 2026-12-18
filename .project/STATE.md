@@ -1,15 +1,15 @@
 ---
 pipeline: gsd-path/v2
 project: typsphinx
-milestone: release-1-0-0
+milestone: macos-ci-single-lane
 phase: shipped
                     # inspect only for brownfield; greenfield starts at define
                     # roadmap only in program flow (CHARTER.md exists)
 status: done
-branch: gsd-path/M013
+branch: gsd-path/M014
                     # the router rebinds before any next-milestone file change
                     # the bound branch is never main; ship integrates it there
-archive: .project/archive/013-release-1-0-0
+archive: .project/archive/014-macos-ci-single-lane
 integration_default: pull-request
 integration: pull-request
 integration_source: default
@@ -184,3 +184,13 @@ it on completion. If this file and the artifacts disagree, the artifacts win
 - 2026-12-12 — ship — build done; final review pending
 - 2026-12-12 — ship — final gate passed; shipping approval pending; CI probe run 48980578023 on ci/M013-probe green on all 15 jobs incl. windows-latest; probe branch deleted
 - 2026-12-12 — shipped — archive preflight passed; shipment recorded
+- 2026-12-12 — inspect — next milestone bound: gsd-path/M014 at base d3d7b3088db5b8ca8fe99b1869459c3cf5324eb9; previous M013 ship 9a02351338d711b9cb74af107d04520de9080d30 archive .project/archive/013-release-1-0-0 integrated via PR #221 landing d3d7b3088db5b8ca8fe99b1869459c3cf5324eb9 on branch gsd-path/M013
+- 2026-12-19 — inspect — inspection artifacts passed
+- 2026-12-19 — define — definition started
+- 2026-12-19 — define — milestone intent approved
+- 2026-12-19 — plan — planning started
+- 2026-12-19 — plan — plan approved
+- 2026-12-19 — build — build started
+- 2026-12-19 — ship — build done; final review pending
+- 2026-12-19 — ship — final gate passed; shipping approval pending
+- 2026-12-19 — shipped — archive preflight passed; shipment recorded
