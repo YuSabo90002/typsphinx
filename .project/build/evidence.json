@@ -1,0 +1,32 @@
+{
+  "canonical_project_dir": ".project",
+  "command": "verify-landed",
+  "head": "6175794314a43c09cac7f6304bfcf40b5d2167da",
+  "project_dir": ".project",
+  "tasks": [
+    {
+      "classification": "proven-landed",
+      "command": "reconcile",
+      "history": {
+        "branch": "gsd-path/M014",
+        "candidates": [
+          {
+            "base": "b5a9a70991ddb510e04af9de47e2e0e6ca65ea61",
+            "commit": "78df308e0cadcedd540392b1ab17bc7a9ee82fa0",
+            "valid": true
+          }
+        ],
+        "head": "6175794314a43c09cac7f6304bfcf40b5d2167da",
+        "subject": "T001: Reduce CI macOS to one non-blocking py3.14 lane and pin the matrix with a gate test"
+      },
+      "landed_commit": "78df308e0cadcedd540392b1ab17bc7a9ee82fa0",
+      "reasons": [],
+      "task": {
+        "base": "b5a9a70991ddb510e04af9de47e2e0e6ca65ea61",
+        "id": "T001",
+        "status": "done",
+        "task_file": ".project/tasks/T001-single-macos-ci-lane.md"
+      }
+    }
+  ]
+}
