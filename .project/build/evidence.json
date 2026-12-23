@@ -1,0 +1,80 @@
+{
+  "canonical_project_dir": ".project",
+  "command": "verify-landed",
+  "head": "2cad1f2c62cb6dcbcb8ed7e4c26553aad1c8a427",
+  "project_dir": ".project",
+  "tasks": [
+    {
+      "classification": "proven-landed",
+      "command": "reconcile",
+      "history": {
+        "branch": "gsd-path/M002",
+        "candidates": [
+          {
+            "base": "19e35fab73a9fe32f0f795515acbe6e3200fa8a9",
+            "commit": "1ffd8749ee08f0dc30c1bf62a6bfae264d2c2d96",
+            "valid": true
+          }
+        ],
+        "head": "2cad1f2c62cb6dcbcb8ed7e4c26553aad1c8a427",
+        "subject": "T001: Scale Graphviz diagrams that do not fit down to the space they are in"
+      },
+      "landed_commit": "1ffd8749ee08f0dc30c1bf62a6bfae264d2c2d96",
+      "reasons": [],
+      "task": {
+        "base": "19e35fab73a9fe32f0f795515acbe6e3200fa8a9",
+        "id": "T001",
+        "status": "done",
+        "task_file": ".project/tasks/T001-fit-graphviz-diagrams.md"
+      }
+    },
+    {
+      "classification": "proven-landed",
+      "command": "reconcile",
+      "history": {
+        "branch": "gsd-path/M002",
+        "candidates": [
+          {
+            "base": "de9e8b0c8028dceeb3872f4491680aef297db5ec",
+            "commit": "15c1a8c079f3171bfb712091c24acba17f4917e4",
+            "valid": true
+          }
+        ],
+        "head": "2cad1f2c62cb6dcbcb8ed7e4c26553aad1c8a427",
+        "subject": "T002: Fix wave 1 cycle 1 review findings in T001"
+      },
+      "landed_commit": "15c1a8c079f3171bfb712091c24acba17f4917e4",
+      "reasons": [],
+      "task": {
+        "base": "de9e8b0c8028dceeb3872f4491680aef297db5ec",
+        "id": "T002",
+        "status": "done",
+        "task_file": ".project/tasks/T002-fix-wave-1-cycle-1.md"
+      }
+    },
+    {
+      "classification": "proven-landed",
+      "command": "reconcile",
+      "history": {
+        "branch": "gsd-path/M002",
+        "candidates": [
+          {
+            "base": "06608d4b6abe0c656a523326528c623c5b2a3d4c",
+            "commit": "16b5df8c716e833b81edfac2c88f80ec8d66c53a",
+            "valid": true
+          }
+        ],
+        "head": "2cad1f2c62cb6dcbcb8ed7e4c26553aad1c8a427",
+        "subject": "T003: Fix wave 1 cycle 2 review findings in T001"
+      },
+      "landed_commit": "16b5df8c716e833b81edfac2c88f80ec8d66c53a",
+      "reasons": [],
+      "task": {
+        "base": "06608d4b6abe0c656a523326528c623c5b2a3d4c",
+        "id": "T003",
+        "status": "done",
+        "task_file": ".project/tasks/T003-fix-wave-1-cycle-2.md"
+      }
+    }
+  ]
+}
