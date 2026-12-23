@@ -2,10 +2,13 @@
 Tests for TypstTranslator class.
 """
 
+import re
+
 import pytest
 from docutils import nodes
 from docutils.parsers.rst import states
 from docutils.utils import Reporter
+from sphinx.addnodes import versionmodified
 
 
 @pytest.fixture
@@ -1673,6 +1676,107 @@ def test_image_relative_path(simple_document, mock_builder):
     # Should preserve relative path
     assert "image(" in output
     assert "../images/logo.png" in output
+
+
+def _translate(node, document, builder):
+    """Return the Typst markup for a single detached node."""
+    from typsphinx.translator import TypstTranslator
+
+    translator = TypstTranslator(document, builder)
+    node.walkabout(translator)
+    return translator.astext()
+
+
+@pytest.mark.parametrize("wrapper", [nodes.paragraph, nodes.strong, nodes.line])
+@pytest.mark.parametrize("linked", [False, True])
+def test_image_in_text_is_boxed(simple_document, mock_builder, wrapper, linked):
+    """An image in a line of text is wrapped in box(), linked or not."""
+    image = nodes.image(uri='a"b.png', width="50%")
+    child = nodes.reference("", "", image, refuri="https://e.org") if linked else image
+    output = _translate(wrapper("", "", child), simple_document, mock_builder)
+
+    assert 'box(image("a\\"b.png", width: 50%))' in output
+
+
+@pytest.mark.parametrize("container", [nodes.note, nodes.figure, versionmodified])
+@pytest.mark.parametrize("linked", [False, True])
+def test_image_in_body_container_is_not_boxed(
+    simple_document, mock_builder, container, linked
+):
+    """versionmodified is a TextElement, but its children are body elements."""
+    image = nodes.image(uri="a.png")
+    child = nodes.reference("", "", image, refuri="https://e.org") if linked else image
+    node = container()
+    if container is versionmodified:
+        node["type"], node["version"] = "versionadded", "1.0"
+    node += child
+    output = _translate(node, simple_document, mock_builder)
+
+    assert 'image("a.png")' in output
+    assert "box(" not in output
+
+
+def test_consecutive_linked_standalone_images_are_separated(
+    simple_document, mock_builder
+):
+    """Linked standalone images must not be juxtaposed as `)link(`."""
+    note = nodes.note()
+    for uri in ("a.png", "b.png"):
+        image = nodes.image(uri=uri)
+        note += nodes.reference("", "", image, refuri="https://e.org")
+    output = _translate(note, simple_document, mock_builder)
+
+    assert (
+        'link("https://e.org", image("a.png"))\n\n'
+        'link("https://e.org", image("b.png"))\n\n'
+    ) in output
+
+
+def test_linked_image_with_id_is_a_single_link_body(simple_document, mock_builder):
+    """The id anchor and the image share the one body argument of link()."""
+    image = nodes.image(uri="a.png", ids=["nm"])
+    link = nodes.reference("", "", image, refuri="https://e.org")
+    output = _translate(nodes.note("", link), simple_document, mock_builder)
+
+    label = re.search(r"<([^>]*nm)>", output).group(1)
+    assert (
+        f'link("https://e.org", {{\n[#metadata(none) <{label}>]\nimage("a.png")\n}})'
+    ) in output
+
+
+@pytest.mark.parametrize("container", ["field_body", "term"])
+def test_inline_image_with_id_is_a_single_concat_operand(
+    simple_document, mock_builder, container
+):
+    """The anchor follows the " + ", so no line starts with a unary plus."""
+    image = nodes.image(uri="a.png", ids=["nm"])
+    content = [nodes.Text("before "), image, nodes.Text(" after")]
+    if container == "field_body":
+        body = nodes.field_body("", nodes.paragraph("", "", *content))
+        node = nodes.field_list("", nodes.field("", nodes.field_name("", "f"), body))
+    else:
+        definition = nodes.definition("", nodes.paragraph("", "d"))
+        item = nodes.definition_list_item("", nodes.term("", "", *content), definition)
+        node = nodes.definition_list("", item)
+    output = _translate(node, simple_document, mock_builder)
+
+    label = re.search(r"<([^>]*nm)>", output).group(1)
+    assert (
+        f'text("before ") + {{\n[#metadata(none) <{label}>]\nbox(image("a.png"))\n}}'
+        ' + text(" after")'
+    ) in output
+
+
+def test_unlinked_image_with_id_keeps_its_anchor_before_it(
+    simple_document, mock_builder
+):
+    """Without a link the anchor stays a statement of its own, with no block."""
+    image = nodes.image(uri="a.png", ids=["nm"])
+    output = _translate(image, simple_document, mock_builder)
+
+    assert re.fullmatch(
+        r'\n\[#metadata\(none\) <[^>]*nm>\]\nimage\("a\.png"\)\n\n', output
+    )
 
 
 def test_convert_length_px_to_pt(simple_document, mock_builder):

@@ -5,8 +5,9 @@ Reads files only -- no Sphinx build. It pins:
 
 * the version: ``pyproject.toml``, ``uv.lock`` and README.md's status line
   name 1.0.0 (SC1);
-* the CHANGELOG fold (SC2): ``## [Unreleased]`` holds only ``### Planned for
-  Future Releases``; ``## [1.0.0] - YYYY-MM-DD`` sits directly below it and
+* the CHANGELOG fold (SC2): ``## [Unreleased]`` still carries ``### Planned for
+  Future Releases`` with its three entries, next to any entries added since the
+  release; ``## [1.0.0] - YYYY-MM-DD`` sits directly below it and
   directly above ``## [0.10.0]``, opens with a lead paragraph naming the four
   breaking changes and the migration guide, and holds every entry that was
   under ``[Unreleased]`` at b9310932 (the ``typst_template_package`` rename,
@@ -128,10 +129,10 @@ def test_readme_status_names_v1_0_0() -> None:
 # --- SC2: the [Unreleased] and 1.0.0 sections ---------------------------
 
 
-def test_unreleased_holds_only_planned_for_future_releases() -> None:
+def test_unreleased_keeps_planned_for_future_releases() -> None:
     section = _section(lambda line: line == "## [Unreleased]")
     subsections = [line for line in section if line.startswith("### ")]
-    assert subsections == ["### Planned for Future Releases"], subsections
+    assert subsections.count("### Planned for Future Releases") == 1, subsections
     planned = _entries(_subsection(section, "### Planned for Future Releases"))
     assert planned == [
         "- Index generation",

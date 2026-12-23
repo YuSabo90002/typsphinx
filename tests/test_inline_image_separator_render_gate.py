@@ -30,8 +30,9 @@ RED-evidence choreography (``62-RED-EVIDENCE.md``). Eight of the nine
 goldens are unfixed-tree captures the fixed translator reproduces
 byte-for-byte; the ninth (``pass_c_image_first_in_paragraph``) is a
 post-fix capture whose delta against its own committed pre-fix capture is
-pinned to an exact one-empty-line diff by a separate assertion, so a
-future reader does not mistake the asymmetry for an oversight. Every
+pinned by a separate assertion to exactly one added empty line plus the
+``box()`` around the inline image, so a future reader does not mistake the
+asymmetry for an oversight. Every
 comparison in this class is a text-mode read with an explicit utf-8
 encoding on both sides -- never a binary read -- for the same Windows
 CR-newline write-mode reason as the rest of this module.
@@ -307,9 +308,10 @@ class TestInlineImageSeparatorGoldens:
     Eight of the nine goldens are unfixed-tree captures the fixed
     translator reproduces byte-for-byte; the ninth
     (``pass_c_image_first_in_paragraph``) is a post-fix capture whose
-    delta against its own committed pre-fix capture is pinned to an exact
-    one-empty-line diff by a separate assertion below, so a future reader
-    does not mistake the asymmetry for an oversight.
+    delta against its own committed pre-fix capture is pinned by a separate
+    assertion below to exactly one added empty line plus the ``box()`` around
+    the inline image, so a future reader does not mistake the asymmetry for
+    an oversight.
     """
 
     @pytest.mark.parametrize("docname", PASS_DOCNAMES)
@@ -349,16 +351,17 @@ class TestInlineImageSeparatorGoldens:
             )
         )
 
-    def test_pass_c_delta_against_unfixed_capture_is_exactly_one_blank_line(
+    def test_pass_c_delta_against_unfixed_capture_is_exactly_blank_line_and_box(
         self, inline_image_separator_render_gate_dir
     ):
         """
         The amended D-06 binding (62-01-PLAN.md <amendments> Amendment 2):
         pass_c is the one measured non-byte-identical PASS shape, and its
         delta against its own unfixed-tree capture is pinned to an exact
-        shape -- one added empty line, zero removed lines -- rather than
-        waived. A second changed line anywhere, or a change of any other
-        kind, turns this red.
+        shape rather than waived: one added empty line, and the image line
+        rewritten from ``image(...)`` to ``box(image(...))`` because Typst
+        ignores a bare ``image()`` inside ``par()``. Another changed line
+        anywhere, or a change of any other kind, turns this red.
         """
         goldens_dir = inline_image_separator_render_gate_dir / "goldens"
         pre_fix_typ = goldens_dir / "pass_c_image_first_in_paragraph.pre_fix.typ"
@@ -389,15 +392,12 @@ class TestInlineImageSeparatorGoldens:
             if line.startswith("-") and not line.startswith("---")
         ]
 
-        assert len(added_lines) == 1, (
-            "Expected exactly one added line between pass_c's pre-fix and "
-            f"post-fix goldens, found {len(added_lines)}:\n" + "\n".join(diff_lines)
+        assert removed_lines == ['par({image("_static/pic.png")'], (
+            "Expected the image line to be the only removed line between "
+            "pass_c's pre-fix and post-fix goldens:\n" + "\n".join(diff_lines)
         )
-        assert len(removed_lines) == 0, (
-            "Expected zero removed lines between pass_c's pre-fix and "
-            f"post-fix goldens, found {len(removed_lines)}:\n" + "\n".join(diff_lines)
-        )
-        assert added_lines[0].strip() == "", (
-            "Expected the single added line to be empty once stripped, "
-            f"got {added_lines[0]!r}:\n" + "\n".join(diff_lines)
+        assert sorted(added_lines) == ["", 'par({box(image("_static/pic.png"))'], (
+            "Expected one empty line and the boxed image line to be the only "
+            "added lines between pass_c's pre-fix and post-fix goldens:\n"
+            + "\n".join(diff_lines)
         )

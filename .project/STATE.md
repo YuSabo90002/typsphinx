@@ -1,0 +1,39 @@
+---
+pipeline: gsd-path/v2
+project: typsphinx
+milestone: inline-image-rendering
+phase: shipped
+                    # inspect only for brownfield; greenfield starts at define
+                    # roadmap only in program flow (CHARTER.md exists)
+status: done
+branch: gsd-path/M001
+                    # the router rebinds before any next-milestone file change
+                    # the bound branch is never main; ship integrates it there
+archive: .project/archive/001-inline-image-rendering
+integration_default: pull-request
+integration: pull-request
+integration_source: default
+default_branch: main # origin default branch; initialization records it once, nothing changes it
+---
+
+# Project State
+
+One file, always current. The router reads this first; every phase updates
+it on completion. If this file and the artifacts disagree, the artifacts win
+— fix this file.
+
+## Log
+
+<!-- append one line per transition: date, phase, event -->
+- 2026-12-19 — inspect — project initialized
+- 2026-12-19 — inspect — router bound initial milestone
+- 2026-12-19 — inspect — inspection artifacts passed
+- 2026-12-23 — inspect — integration default set to pull-request
+- 2026-12-23 — define — definition started
+- 2026-12-23 — define — milestone intent approved
+- 2026-12-23 — plan — planning started
+- 2026-12-23 — plan — plan approved
+- 2026-12-23 — build — build started
+- 2026-12-23 — ship — build done; final review pending
+- 2026-12-23 — ship — final gate passed; shipping approval pending
+- 2026-12-23 — shipped — archive preflight passed; shipment recorded

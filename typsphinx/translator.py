@@ -5074,12 +5074,60 @@ class TypstTranslator(SphinxTranslator):
         self._in_attribution = False
         self.add_text("}")
 
+    @staticmethod
+    def _is_inline_image(node: nodes.image) -> bool:
+        """
+        Return whether ``node`` sits in a line of text.
+
+        Decided from the document tree: an image is inline when its nearest
+        non-``reference`` ancestor holds inline content (paragraph, title,
+        caption, strong, line, ...). ``reference`` ancestors are skipped because
+        a linked standalone image has one too, and ``reference`` is itself a
+        ``TextElement``. ``versionmodified`` is both a ``TextElement`` and an
+        ``Admonition``; its children are body elements, so admonitions are
+        excluded.
+        """
+        parent = node.parent
+        while isinstance(parent, nodes.reference):
+            parent = parent.parent
+        return isinstance(parent, nodes.TextElement) and not isinstance(
+            parent, nodes.Admonition
+        )
+
+    def _end_linked_standalone_image(self, node: nodes.reference) -> None:
+        """
+        Emit the block-level break after a linked standalone image.
+
+        ``depart_image`` cannot do this: its image is the body of the ``link()``
+        call, where a break would land inside the argument list. Does nothing
+        for any other reference, including the link around a figure's own image,
+        which ``visit_figure``/``depart_figure`` lay out.
+
+        Args:
+            node: The reference whose output is complete
+        """
+        if isinstance(node.parent, nodes.figure) or not any(
+            isinstance(child, nodes.image) and not self._is_inline_image(child)
+            for child in node.children
+        ):
+            return
+        self.add_text("\n\n")
+        # The break separates the next sibling, so a concat context (a field
+        # body) must not also emit " + ", which would start a statement.
+        ctx = self._inline_concat_context()
+        if ctx is not None:
+            setattr(self, ctx[1], False)
+
     def visit_image(self, node: nodes.image) -> None:
         """
         Visit an image node.
 
         Generates image() function call (no # prefix in code mode).
         Adjusts image paths for nested documents (Issue #69).
+
+        An inline image is wrapped in ``box()``: a bare ``image()`` is a block
+        in Typst, which ``par()`` drops with only a warning and which breaks
+        out of the text line everywhere else.
 
         Args:
             node: The image node
@@ -5088,8 +5136,14 @@ class TypstTranslator(SphinxTranslator):
         # image; anchor it so a same-document link(<id>, ...) resolves (no ids
         # -> no-op). Skipped inside a figure: the figure node owns the caption
         # id and emits its own `[#figure(...) <label>]` anchor, and an image
-        # nested in a figure never carries a propagated block target.
-        if not self.in_figure:
+        # nested in a figure never carries a propagated block target. An image
+        # that is an operand of an inline concat context (a link() body, field
+        # body, definition term, ...) is anchored next to itself below.
+        is_inline = self._is_inline_image(node)
+        anchor_with_image = bool(node.get("ids")) and (
+            self._in_link or (is_inline and self._inline_concat_context() is not None)
+        )
+        if not anchor_with_image and not self.in_figure:
             self._emit_id_anchors(node)
 
         uri = node.get("uri", "")
@@ -5111,8 +5165,17 @@ class TypstTranslator(SphinxTranslator):
         if not self._emit_inline_concat_separator():
             if self.in_list_item and self.list_item_needs_separator:
                 self.add_text("\n")
+        # A concat operand is a single expression. An anchor written next to the
+        # image would be a second one: "expected comma" in link(), and in a field
+        # body or term a line starting with "+ ", which Typst reads as a unary
+        # plus. A code block, closed below, joins both into one.
+        if anchor_with_image:
+            self.add_text("{")
+            self._emit_id_anchors(node)
+        if is_inline:
+            self.add_text(f'box(image("{escaped_uri}"')
         # Add proper indentation if inside a figure
-        if self.in_figure:
+        elif self.in_figure:
             self.add_text(f'  image("{escaped_uri}"')
         else:
             # No # prefix in code mode
@@ -5133,7 +5196,9 @@ class TypstTranslator(SphinxTranslator):
             if converted_height is not None:
                 self.add_text(f", height: {converted_height}")
 
-        self.add_text(")")
+        self.add_text("))" if is_inline else ")")
+        if anchor_with_image:
+            self.add_text("\n}")
 
     def depart_image(self, node: nodes.image) -> None:
         """
@@ -5142,8 +5207,9 @@ class TypstTranslator(SphinxTranslator):
         Args:
             node: The image node
         """
-        # If inside a figure, don't add extra newlines (figure will handle spacing)
-        if not self.in_figure:
+        # A figure lays out its own image, so no extra newlines there. An inline
+        # image in its caption or legend still needs separating from the text.
+        if not self.in_figure or self._is_inline_image(node):
             # IMG-09: the concat half of visit_image's AMENDED D-08 triad. In an
             # inline concat context the image IS the sibling expression, so record
             # it and return -- the trailing "\n\n" below is a block-level break and
@@ -5200,6 +5266,10 @@ class TypstTranslator(SphinxTranslator):
             # Mark separator needed for next element
             if self.in_list_item:
                 self.list_item_needs_separator = True
+            # The reference that opened the block is the preceding sibling. Its
+            # own break had to wait until the block was closed.
+            reference = node.parent[node.parent.index(node) - 1]
+            self._end_linked_standalone_image(reference)
             # Skip processing children as target is typically empty
             raise nodes.SkipNode
 
@@ -6177,6 +6247,11 @@ class TypstTranslator(SphinxTranslator):
             if self.in_list_item:
                 self.list_item_needs_separator = True
             delattr(self, "_reference_was_list_item_needs_separator")
+
+        # A following target still has to close the markup block, so
+        # visit_target emits the break in that case.
+        if not getattr(self, "_in_reference_with_target", False):
+            self._end_linked_standalone_image(node)
 
     # ------------------------------------------------------------------
     # Issue #194 "Additional Context" constructs (M010): hlist, sidebar,
