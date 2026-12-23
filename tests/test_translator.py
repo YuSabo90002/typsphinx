@@ -6,6 +6,7 @@ import pytest
 from docutils import nodes
 from docutils.parsers.rst import states
 from docutils.utils import Reporter
+from sphinx.addnodes import versionmodified
 
 
 @pytest.fixture
@@ -1673,6 +1674,60 @@ def test_image_relative_path(simple_document, mock_builder):
     # Should preserve relative path
     assert "image(" in output
     assert "../images/logo.png" in output
+
+
+def _translate(node, document, builder):
+    """Return the Typst markup for a single detached node."""
+    from typsphinx.translator import TypstTranslator
+
+    translator = TypstTranslator(document, builder)
+    node.walkabout(translator)
+    return translator.astext()
+
+
+@pytest.mark.parametrize("wrapper", [nodes.paragraph, nodes.strong, nodes.line])
+@pytest.mark.parametrize("linked", [False, True])
+def test_image_in_text_is_boxed(simple_document, mock_builder, wrapper, linked):
+    """An image in a line of text is wrapped in box(), linked or not."""
+    image = nodes.image(uri='a"b.png', width="50%")
+    child = nodes.reference("", "", image, refuri="https://e.org") if linked else image
+    output = _translate(wrapper("", "", child), simple_document, mock_builder)
+
+    assert 'box(image("a\\"b.png", width: 50%))' in output
+
+
+@pytest.mark.parametrize("container", [nodes.note, nodes.figure, versionmodified])
+@pytest.mark.parametrize("linked", [False, True])
+def test_image_in_body_container_is_not_boxed(
+    simple_document, mock_builder, container, linked
+):
+    """versionmodified is a TextElement, but its children are body elements."""
+    image = nodes.image(uri="a.png")
+    child = nodes.reference("", "", image, refuri="https://e.org") if linked else image
+    node = container()
+    if container is versionmodified:
+        node["type"], node["version"] = "versionadded", "1.0"
+    node += child
+    output = _translate(node, simple_document, mock_builder)
+
+    assert 'image("a.png")' in output
+    assert "box(" not in output
+
+
+def test_consecutive_linked_standalone_images_are_separated(
+    simple_document, mock_builder
+):
+    """Linked standalone images must not be juxtaposed as `)link(`."""
+    note = nodes.note()
+    for uri in ("a.png", "b.png"):
+        image = nodes.image(uri=uri)
+        note += nodes.reference("", "", image, refuri="https://e.org")
+    output = _translate(note, simple_document, mock_builder)
+
+    assert (
+        'link("https://e.org", image("a.png"))\n\n'
+        'link("https://e.org", image("b.png"))\n\n'
+    ) in output
 
 
 def test_convert_length_px_to_pt(simple_document, mock_builder):

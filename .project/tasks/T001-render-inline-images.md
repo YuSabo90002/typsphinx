@@ -3,9 +3,9 @@ id: T001
 title: Render inline images in the PDF and separate linked standalone images
 wave: 1
 deps: []
-status: pending
-agent: null
-base: null
+status: done
+agent: build_T001
+base: 06d8caf79ac0eccfe47bdcf7cb3819e41f3ea4f4
 worktree: null
 task_branch: null
 files:
@@ -87,3 +87,27 @@ Heavy: no
 - 2026-12-23 — build_T001: implementation complete in the declared files. Inline images are emitted as `box(image(...))`, decided from the doctree (nearest non-reference ancestor is a TextElement and not an Admonition, because `versionmodified` is both); a linked standalone image is now followed by a block break. Verify: rc 0 (new gate against base translator: 52 failed, 9 passed). Emitted `.typ` for `docs/source` is identical to the base; in the two image fixtures only inline images and linked standalone images differ.
 - 2026-12-23 — build_T001: BLOCKED — whole suite has one failure, outside `files`: `tests/test_release_1_0_0_docs_gate.py::test_unreleased_holds_only_planned_for_future_releases` asserts that `## [Unreleased]` contains only `### Planned for Future Releases`, which contradicts SC4/AC4 (`### Fixed` under `## [Unreleased]`). It needs that file added to `files` and the subsection pin relaxed (the module docstring states the same rule); no product change can satisfy both.
 - 2026-12-23 — Orchestrator answer: plan defect repaired. `tests/test_release_1_0_0_docs_gate.py` is added to `files` and to Verify, with its pin relaxed as stated in Approach — INTENT.md SC4 requires entries under `## [Unreleased]`, which pins exactly one answer. No acceptance criterion changed. The implementation from the first dispatch is kept as the starting point for the next one (tracked patch sha256 2f8df52ab87e66726d718335fb71572f268ea91d77e71b9bc989ceb208cd0bb0).
+- 2026-12-23 — build_T001: relaxed the `[Unreleased]` pin in `tests/test_release_1_0_0_docs_gate.py`: the planned section (exactly once) and its three entries are still required, other subsections are allowed; test renamed to `test_unreleased_keeps_planned_for_future_releases`, docstring rule updated, 1.0.0 assertions untouched. Product code unchanged since the first dispatch. Verify rc 0; whole suite 2044 passed, 7 skipped, 0 failed; black, ruff, mypy clean. Ready.
+- 2026-12-23 — orchestrator Verify (sidecar gsd-path-verify/task-t001-verify): pass, exit 0; output tail:
+  ```
+   + sphinxcontrib-bibtex==2.7.0
+   + sphinxcontrib-devhelp==2.0.0
+   + sphinxcontrib-htmlhelp==2.1.0
+   + sphinxcontrib-jsmath==1.0.1
+   + sphinxcontrib-qthelp==2.0.0
+   + sphinxcontrib-serializinghtml==2.0.0
+   + tomli-w==1.2.0
+   + tox==4.68.3
+   + tox-uv==1.38.0
+   + tox-uv-bare==1.38.0
+   + twine==7.0.0
+   + types-docutils==0.23.0.20261122
+   + typing-extensions==4.16.0
+   + typsphinx==1.0.0 (from file:///home/yuta/.gsd-path/projects/4018706f853274cd7713143cf7ba094e230867e5ad2bfc5891d0cd69027eb98b/4b529697c911aff5766d6b9c03f122ba2ed9565d87a00e2f51ea62f3fd0642ec/verify/task-t001-verify)
+   + typst==0.15.2
+   + urllib3==2.7.0
+   + uv==0.13.6
+   + virtualenv==21.5.1
+  All done! ✨ 🍰 ✨
+  13 files would be left unchanged.
+  ```
