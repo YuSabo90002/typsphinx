@@ -23,5 +23,17 @@ def strong_image_role(name, rawtext, text, lineno, inliner, options=None, conten
     return [strong], []
 
 
+def linked_named_image_role(
+    name, rawtext, text, lineno, inliner, options=None, content=None
+):
+    """Put a named image and text in one link, as MyST attributes can."""
+    image = nodes.image(uri=text, names=["inline-named"])
+    inliner.document.note_explicit_target(image)
+    link = nodes.reference(refuri="https://example.com/inline")
+    link += [nodes.Text("link "), image, nodes.Text(" link")]
+    return [link], []
+
+
 def setup(app):
     app.add_role("strongimage", strong_image_role)
+    app.add_role("linkednamedimage", linked_named_image_role)

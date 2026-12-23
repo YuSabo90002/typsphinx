@@ -3,9 +3,9 @@ id: T002
 title: Fix wave 1 cycle 1 review findings in T001
 wave: 2
 deps: [T001]
-status: pending
-agent: null
-base: null
+status: done
+agent: build_T002
+base: c1b600cabd25c74cdb65e54fc452ec1568a71b60
 worktree: null
 task_branch: null
 files:
@@ -74,3 +74,50 @@ Criterion: SC5: a linked standalone image followed by a paragraph, and one follo
 - 2026-12-23 — build_T002: BLOCKED — T002's Verify exits 1 for any correct change. The generated wrapper adds `set -e` around T001's Verify, whose last step runs the gate against the pre-milestone translator and expects pytest to fail: `{ pytest ...; rc=$?; ...; test "$rc" -eq 1; }`. As the last member of the `&&` list that group is not exempt from `set -e`, so the intended pytest failure ends the subshell before `rc=$?`. Observed: lint, types and the 316 tests pass, the base run fails as intended (65 failed, 9 passed), then exit 1. Reproduced without the project: `set -e; ( true && { (exit 1); rc=$?; test "$rc" -eq 1; } )` exits 1, and 0 without `set -e`. Needs a Verify repair (drop `set -e`, or write `rc=0; pytest ... || rc=$?`); no product or test change can satisfy it.
 - 2026-12-23 — build_T002: observed, not changed (outside the findings, not in a `link(` argument): an unlinked image with an id in a figure legend or caption has no anchor, so a reference to it aborts the compile; an unlinked inline image with an id (possible from MyST attributes only) after text in a field body or definition term aborts it too; a reference to an image id inside a heading fails because the outline repeats the label. docutils rejects `:name:` in substitution definitions, so that listed case cannot occur in reST.
 - 2026-12-23 — Orchestrator: plan defect repaired in Verify only. The last step now records the intended pytest failure with `|| rc=$?`, so the generated `set -e` no longer ends the command early; every check and its required result are unchanged. The implementation from the first dispatch is kept as the starting point (tracked patch sha256 5e7ea0fd19e02231537ca8f27886783baa6f66991e23afcb5a46f305075d048d).
+- 2026-12-23 — build_T002: redispatch at base c1b600ca. The working tree is the complete first-dispatch diff, unchanged. Repaired Verify: rc 0 (316 passed; gate against the pre-milestone translator: 65 failed, 9 passed, as intended); black, ruff, mypy clean. Whole suite not rerun, as instructed; its last result on this diff was 2059 passed, 7 skipped, 0 failed. Ready.
+- 2026-12-23 — orchestrator Verify (sidecar gsd-path-verify/task-t002-verify): pass, exit 0; output tail:
+  ```
+   + sphinxcontrib-bibtex==2.7.0
+   + sphinxcontrib-devhelp==2.0.0
+   + sphinxcontrib-htmlhelp==2.1.0
+   + sphinxcontrib-jsmath==1.0.1
+   + sphinxcontrib-qthelp==2.0.0
+   + sphinxcontrib-serializinghtml==2.0.0
+   + tomli-w==1.2.0
+   + tox==4.68.3
+   + tox-uv==1.38.0
+   + tox-uv-bare==1.38.0
+   + twine==7.0.0
+   + types-docutils==0.23.0.20261122
+   + typing-extensions==4.16.0
+   + typsphinx==1.0.0 (from file:///home/yuta/.gsd-path/projects/4018706f853274cd7713143cf7ba094e230867e5ad2bfc5891d0cd69027eb98b/4b529697c911aff5766d6b9c03f122ba2ed9565d87a00e2f51ea62f3fd0642ec/verify/task-t002-verify)
+   + typst==0.15.2
+   + urllib3==2.7.0
+   + uv==0.13.6
+   + virtualenv==21.5.1
+  All done! ✨ 🍰 ✨
+  13 files would be left unchanged.
+  ```
+- 2026-12-23 — orchestrator regression Verify of T001 (sidecar gsd-path-verify/task-t002-verify): pass, exit 0; output tail:
+  ```
+  FAILED tests/test_inline_image_visibility_render_gate.py::test_image_shares_the_text_line[caption-True-True]
+  FAILED tests/test_inline_image_visibility_render_gate.py::test_image_shares_the_text_line[field_body-True-True]
+  FAILED tests/test_inline_image_visibility_render_gate.py::test_reported_myst_source
+  FAILED tests/test_inline_image_visibility_render_gate.py::test_image_alone_in_paragraph_starts_at_left_edge_at_natural_size
+  FAILED tests/test_inline_image_visibility_render_gate.py::test_image_is_scaled_relative_to_the_text_width[para_wide-1]
+  FAILED tests/test_inline_image_visibility_render_gate.py::test_image_is_scaled_relative_to_the_text_width[para_percent-0.5]
+  FAILED tests/test_inline_image_visibility_render_gate.py::test_linked_standalone_image_is_visible_and_linked[linked_then_paragraph]
+  FAILED tests/test_inline_image_visibility_render_gate.py::test_linked_standalone_image_is_visible_and_linked[linked_then_linked]
+  FAILED tests/test_inline_image_visibility_render_gate.py::test_linked_standalone_image_is_visible_and_linked[linked_then_target]
+  FAILED tests/test_inline_image_visibility_render_gate.py::test_linked_standalone_image_is_visible_and_linked[linked_in_containers]
+  FAILED tests/test_inline_image_visibility_render_gate.py::test_linked_standalone_image_is_visible_and_linked[linked_named_then_paragraph]
+  FAILED tests/test_inline_image_visibility_render_gate.py::test_linked_standalone_image_is_visible_and_linked[linked_named_then_linked]
+  FAILED tests/test_inline_image_visibility_render_gate.py::test_linked_standalone_image_is_visible_and_linked[linked_named_internal]
+  FAILED tests/test_inline_image_visibility_render_gate.py::test_linked_standalone_image_is_visible_and_linked[linked_named_in_containers]
+  FAILED tests/test_inline_image_visibility_render_gate.py::test_linked_standalone_image_is_visible_and_linked[linked_labelled]
+  ========================= 65 failed, 9 passed in 6.49s =========================
+  Resolved 95 packages in 1ms
+  Checked 94 packages in 0.60ms
+  All done! ✨ 🍰 ✨
+  13 files would be left unchanged.
+  ```

@@ -2,6 +2,8 @@
 Tests for TypstTranslator class.
 """
 
+import re
+
 import pytest
 from docutils import nodes
 from docutils.parsers.rst import states
@@ -1728,6 +1730,30 @@ def test_consecutive_linked_standalone_images_are_separated(
         'link("https://e.org", image("a.png"))\n\n'
         'link("https://e.org", image("b.png"))\n\n'
     ) in output
+
+
+def test_linked_image_with_id_is_a_single_link_body(simple_document, mock_builder):
+    """The id anchor and the image share the one body argument of link()."""
+    image = nodes.image(uri="a.png", ids=["nm"])
+    link = nodes.reference("", "", image, refuri="https://e.org")
+    output = _translate(nodes.note("", link), simple_document, mock_builder)
+
+    label = re.search(r"<([^>]*nm)>", output).group(1)
+    assert (
+        f'link("https://e.org", {{\n[#metadata(none) <{label}>]\nimage("a.png")\n}})'
+    ) in output
+
+
+def test_unlinked_image_with_id_keeps_its_anchor_before_it(
+    simple_document, mock_builder
+):
+    """Without a link the anchor stays a statement of its own, with no block."""
+    image = nodes.image(uri="a.png", ids=["nm"])
+    output = _translate(image, simple_document, mock_builder)
+
+    assert re.fullmatch(
+        r'\n\[#metadata\(none\) <[^>]*nm>\]\nimage\("a\.png"\)\n\n', output
+    )
 
 
 def test_convert_length_px_to_pt(simple_document, mock_builder):

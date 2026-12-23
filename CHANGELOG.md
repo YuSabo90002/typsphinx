@@ -14,7 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   headings, captions and field lists the image was visible but on a line of its own;
   it now sits on the same line as its text.
 - A standalone `.. image::` with a `:target:` link no longer aborts the PDF build with
-  `expected semicolon or line break` when another block follows it.
+  `expected semicolon or line break` when another block follows it, nor with
+  `expected comma` when the image also has a `:name:`.
 
 ### Planned for Future Releases
 - Index generation

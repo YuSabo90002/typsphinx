@@ -57,6 +57,7 @@ CONTAINER_IMAGES = {
     "caption": 1,
     "field_body": 1,
     "siblings": 10,
+    "linked_inline_named": 1,
 }
 
 LINKED_STANDALONE_TARGETS = {
@@ -75,6 +76,13 @@ LINKED_STANDALONE_TARGETS = {
         "legend-two",
         "cell",
     ],
+    # Images that carry an id. Each document also refers to those ids, and a
+    # reference to a missing label aborts the compile.
+    "linked_named_then_paragraph": ["one"],
+    "linked_named_then_linked": ["one", "two"],
+    "linked_named_internal": ["internal", "two"],
+    "linked_named_in_containers": ["list", "field", "legend"],
+    "linked_labelled": ["one", "two"],
 }
 
 
@@ -229,6 +237,7 @@ def test_typst_ignores_no_block(render, docname):
         ("para_last", True, False),
         ("para_two", True, True),
         ("linked_inline", True, True),
+        ("linked_inline_named", True, True),
         ("strong", True, True),
         ("list_item", True, True),
         ("heading", True, True),
@@ -295,13 +304,13 @@ def test_linked_standalone_image_is_visible_and_linked(render, docname):
         page_height = float(pdf_page.mediabox.height)
         for annotation in pdf_page.get("/Annots") or []:
             annotation = annotation.get_object()
-            uri = annotation.get("/A", {}).get("/URI")
-            if uri is None:
-                continue
+            uri = annotation.get("/A", {}).get("/URI", "internal")
             x0, y0, x1, y1 = (float(value) for value in annotation["/Rect"])
             box = (x0, page_height - y1, x1, page_height - y0)
             crop = page.image_mask.crop(tuple(round(v * SCALE) for v in box))
             area = crop.histogram()[255] / SCALE**2
+            if uri == "internal" and area == 0:
+                continue  # a text reference
             assert area == pytest.approx(IMAGE_WIDTH * IMAGE_HEIGHT, rel=0.06), uri
             linked.append(uri.removeprefix("https://example.com/"))
     assert sorted(linked) == sorted(LINKED_STANDALONE_TARGETS[docname])
