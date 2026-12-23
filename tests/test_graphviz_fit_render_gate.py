@@ -57,6 +57,7 @@ TALL_CONTAINER_DOCS = [
     "tall_admonition_text",
     "tall_admonition_caption",
     "tall_admonition_nested",
+    "tall_admonition_blocks",
     "tall_topic",
     "tall_legend",
     "tall_table",
@@ -139,9 +140,9 @@ def _build(source_dir: Path, build_dir: Path) -> subprocess.CompletedProcess:
     )
 
 
-def _compile(main: Path, root: Path) -> tuple[list[bytes], list[str]]:
+def _compile(main: Path, root: Path, ppi=PPI) -> tuple[list[bytes], list[str]]:
     output, warnings = typst.compile_with_warnings(
-        str(main), root=str(root), format="png", ppi=PPI
+        str(main), root=str(root), format="png", ppi=ppi
     )
     pngs = output if isinstance(output, list) else [output]
     return pngs, [warning.message for warning in warnings]
@@ -345,7 +346,13 @@ def test_caption_markup_is_not_duplicated(render):
 
 @pytest.mark.parametrize(
     "docname",
-    [*WIDE_DOCS, *TALL_DOCS, *TALL_CONTAINER_DOCS, "fit", "fit_containers"],
+    [
+        *WIDE_DOCS,
+        *TALL_DOCS,
+        *TALL_CONTAINER_DOCS,
+        "fit",
+        "fit_containers",
+    ],
 )
 def test_typst_reports_no_warning(render, docname):
     assert render(docname).warnings == []
@@ -390,6 +397,17 @@ def _pixels(rendered: Rendered) -> list[bytes]:
     return [page.image.tobytes() for page in rendered.pages]
 
 
+def _same_page(first: bytes, second: bytes) -> bool:
+    """Equal except for two pixels, the rounding noise of a bullet's edge."""
+    if first == second:
+        return True
+    one, other = (_page(png).image for png in (first, second))
+    if one.size != other.size:
+        return False
+    changed = ImageChops.difference(one, other).convert("L")
+    return sum(changed.histogram()[1:]) <= 2
+
+
 def test_diagrams_that_fit_look_like_a_bare_render_call(render):
     """Plain, captioned, and one that fits the page but not the rest of it."""
     fitted, bare = render("fit"), render("fit_bare")
@@ -404,6 +422,64 @@ def test_containers_whose_diagrams_fit_look_the_same(render):
     # The header of the long table is repeated on its second page.
     assert sum("Headline" in text for text in bare.texts) >= 3
     assert _pixels(fitted) == _pixels(bare)
+
+
+def _sweep(
+    build_dir: Path, docname: str, name: str, rules: str
+) -> tuple[list[bytes], list[str]]:
+    """Pages of a document at many distances from the end of a small page."""
+    main = build_dir / f"{docname}-sweep-{name}.typ"
+    main.write_text(
+        '#import "/_typsphinx/deps.typ": *\n'
+        "#set page(width: 400pt, height: 420pt, margin: 40pt)\n"
+        f"#set text(size: 11pt)\n{rules}\n"
+        "#for step in range(34) {\n"
+        "  pagebreak(weak: true)\n"
+        "  v(step * 10pt)\n"
+        f'  include "{docname}.typ"\n'
+        "}\n",
+        encoding="utf-8",
+    )
+    return _compile(main, build_dir, ppi=72)
+
+
+@pytest.mark.parametrize(
+    ("name", "rules"),
+    [
+        ("default", ""),
+        (
+            "spacing",
+            "#show figure: set block(above: 40pt, below: 50pt)\n"
+            "#show table: set block(spacing: 33pt)\n"
+            "#set block(spacing: 22pt)",
+        ),
+        ("floating", "#set figure(placement: auto)"),
+        ("columns", "#set page(columns: 2, width: 600pt)\n#set par(justify: true)"),
+    ],
+    ids=["default", "spacing", "floating", "columns"],
+)
+def test_containers_whose_diagrams_fit_break_the_same(build_dir, name, rules):
+    """Nothing around a container changes where it and its footnotes are."""
+    fitted, warnings = _sweep(build_dir, "footnotes", name, rules)
+    bare, bare_warnings = _sweep(build_dir, "footnotes_bare", name, rules)
+    # Typst already warns about the footnote in a table cell (#238).
+    assert warnings == bare_warnings
+    assert len(fitted) == len(bare)
+    different = [
+        index
+        for index, pages in enumerate(zip(fitted, bare, strict=True))
+        if not _same_page(*pages)
+    ]
+    assert different == []
+
+
+def test_blocks_inside_a_tall_admonition_are_not_split(render):
+    """Only the admonition itself continues on the next page."""
+    texts = render("tall_admonition_blocks").texts
+    counts = [(text.count("Innerstart"), text.count("Innerend")) for text in texts]
+    assert sum(start for start, _ in counts) == 12
+    assert all(start == end for start, end in counts)
+    assert sum(start > 0 for start, _ in counts) >= 2
 
 
 @pytest.mark.parametrize("change", ["0pt", "-3pt"])
@@ -430,11 +506,11 @@ def test_diagram_that_fits_exactly_is_not_scaled(build_dir, dimension, change):
     assert (pages[0] == pages[1]) is (change == "0pt")
 
 
-def test_user_supplied_dependencies_file_needs_no_new_export(tmp_path):
-    """A ``typst_dependencies`` file with only the exports of 1.0.0 is enough."""
+def _build_with_own_deps(tmp_path: Path, docnames: list[str], clues: str) -> Path:
+    """Build documents with a dependencies file that has the exports of 1.0.0."""
     source_dir = tmp_path / "source"
     source_dir.mkdir()
-    for name in ("conf.py", "index.rst", "wide_plain.rst", "tall_caption.rst"):
+    for name in ("conf.py", "index.rst", *(f"{docname}.rst" for docname in docnames)):
         shutil.copy(FIXTURE_DIR / name, source_dir / name)
     with (source_dir / "conf.py").open("a", encoding="utf-8") as conf:
         conf.write('typst_dependencies = "deps.typ"\n')
@@ -445,10 +521,45 @@ def test_user_supplied_dependencies_file_needs_no_new_export(tmp_path):
         f'#import "{spec["mitex"]}": mi, mitex\n'
         f'#import "{spec["gentle-clues"]}": *\n'
         f'#import "{spec["diagraph"]}": render\n'
-        "#let typsphinx-init(body) = body\n",
+        f"#let typsphinx-init(body) = body\n{clues}",
         encoding="utf-8",
     )
     result = _build(source_dir, tmp_path / "_build")
     assert result.returncode == 0, f"{result.stdout}\n{result.stderr}"
-    for docname in ("wide_plain", "tall_caption"):
-        _render(tmp_path / "_build", docname).diagram()
+    return tmp_path / "_build"
+
+
+def test_user_supplied_dependencies_file_needs_no_new_export(tmp_path):
+    """A ``typst_dependencies`` file with only the exports of 1.0.0 is enough."""
+    docnames = ["wide_plain", "tall_caption"]
+    build_dir = _build_with_own_deps(tmp_path, docnames, "")
+    for docname in docnames:
+        _render(build_dir, docname).diagram()
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "block(breakable: false, clip: true, stroke: red, inset: 8pt)[#title #body]",
+        "[#block(breakable: false, inset: 8pt, [#title #body]) <own-label>]",
+        "[*#title* #body]",
+    ],
+    ids=["block", "labelled", "no-block"],
+)
+def test_user_supplied_clue_needs_only_a_title_and_a_body(tmp_path, body):
+    """No other argument is passed, whether or not the diagram fits."""
+    docnames = ["tall_admonition", "tall_admonition_nested", "wide_admonition"]
+    clues = "".join(
+        f"#let {name}(title: none, body) = {body}\n"
+        for name in ("info", "tip", "warning")
+    )
+    build_dir = _build_with_own_deps(tmp_path, docnames, clues)
+    for docname in docnames:
+        rendered = _render(build_dir, docname)
+        index, start, end = rendered.diagram()
+        area = rendered.pages[index].text_area
+        assert start.top >= area.top - 0.5 and end.bottom <= area.bottom + 0.5
+        text = "\n".join(rendered.texts)
+        source = (FIXTURE_DIR / f"{docname}.rst").read_text("utf-8")
+        for word in ("Textbefore", "Textafter", "Lastline"):
+            assert text.count(word) == source.count(word)

@@ -4,8 +4,8 @@
 #
 # The first node of each diagram is magenta and the last one is cyan. A green
 # bar, where there is one, is as wide as the container the diagram is in.
-# ``fit_bare`` and ``exact_bare`` draw the diagrams of ``fit`` and ``exact`` with
-# a hand-written ``render()`` call, without any fitting.
+# The ``*_bare`` documents draw the diagrams of the document they are named after
+# with a hand-written ``render()`` call, without any fitting.
 
 from pathlib import Path
 

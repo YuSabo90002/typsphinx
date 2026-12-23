@@ -536,6 +536,8 @@ class TypstTranslator(SphinxTranslator):
         # The diagram call of a captioned graphviz figure, held back by
         # visit_graphviz until depart_figure knows the caption.
         self._captioned_diagram: str | None = None
+        # Numbers the containers of _open_diagram_box in this document.
+        self._diagram_box_count = 0
         self.in_table = False
         self.table_colwidths: list[Any] = (
             []
@@ -3356,7 +3358,7 @@ class TypstTranslator(SphinxTranslator):
         )
 
         if self._legend_has_diagram(node):
-            self.add_text(self._open_diagram_box(node) + "let typsphinx-figure = ")
+            self.add_text(self._open_diagram_box(node) + "let typsphinx-block = ")
 
         if self._figure_block_width is not None:
             self.add_text(f"block(width: {self._figure_block_width})[#figure(\n")
@@ -3372,6 +3374,8 @@ class TypstTranslator(SphinxTranslator):
         # Pitfall 5/Anti-Patterns). depart_legend emits the matching `}`.
         if self._figure_has_legend:
             self.add_text("{\n")
+            if self._legend_has_diagram(node):
+                self.add_text(self._DIAGRAM_BOX_CONTENT)
 
     def depart_figure(self, node: nodes.figure) -> None:
         """
@@ -3418,7 +3422,7 @@ class TypstTranslator(SphinxTranslator):
             self.add_text("\n)\n\n")
 
         if self._legend_has_diagram(node):
-            self.add_text(self._close_diagram_box("typsphinx-figure", "figure"))
+            self.add_text(self._close_diagram_box())
 
         # A captioned figure self-anchors ONLY ids[0] (its own caption/numref
         # id) in the ``) <label>]`` postfix above. A PROPAGATED explicit target
@@ -4662,7 +4666,9 @@ class TypstTranslator(SphinxTranslator):
 
             has_diagram = self._has_diagram(node)
             if has_diagram:
-                table_code = self._table_with_diagram_room(header_cells, body_cells)
+                table_code = self._table_with_diagram_room(
+                    node, header_cells, body_cells
+                )
 
             if self.table_caption:
                 # TBL-01/D-02: figure-wrap with native "Table N" numbering.
@@ -4705,8 +4711,8 @@ class TypstTranslator(SphinxTranslator):
             if has_diagram and self.table_caption:
                 emission_str = (
                     f"{self._open_diagram_box(node)}"
-                    f"let typsphinx-figure = {emission_str}"
-                    f"{self._close_diagram_box('typsphinx-figure', 'figure')}"
+                    f"let typsphinx-block = {emission_str}"
+                    f"{self._close_diagram_box()}"
                 )
 
         # TBL-03 (Phase 42): captured BEFORE self.table_caption is reset
@@ -6719,7 +6725,8 @@ class TypstTranslator(SphinxTranslator):
             # on a page. _depart_admonition lets it break in that case only.
             self.add_text(
                 f"{self._open_diagram_box(node)}"
-                f"let typsphinx-clue = {clue_type}.with({{\n"
+                f"let typsphinx-block = {clue_type}({{\n"
+                f"{self._DIAGRAM_BOX_CONTENT}"
             )
             if self._is_in_table(node):
                 # What the clue itself takes is not left for a diagram.
@@ -6761,7 +6768,7 @@ class TypstTranslator(SphinxTranslator):
         self.add_text(")\n\n")
 
         if self._has_diagram(node):
-            self.add_text(self._close_diagram_box("typsphinx-clue()", "clue"))
+            self.add_text(self._close_diagram_box())
 
         # Mark that next element in list item needs separator
         if self.in_list_item:
@@ -7336,57 +7343,89 @@ class TypstTranslator(SphinxTranslator):
             parent = parent.parent
         return False
 
+    # Starts the content of a block that _close_diagram_box may make breakable.
+    # The rule there must not reach the blocks inside the content, and only a
+    # style can tell it where it is. This one has no other effect, because Typst
+    # allows no page break inside a container.
+    _DIAGRAM_BOX_CONTENT = "set pagebreak(weak: true)\n"
+
     def _open_diagram_box(self, node: nodes.Node) -> str:
         """
-        Open a callback around a block that contains a diagram.
+        Open an expression around a block that contains a diagram.
 
-        ``typsphinx-limit`` is the height of a page, or what is left of it for
-        a table cell. ``_close_diagram_box`` closes the callback.
+        It defines ``typsphinx-area``, the size of the space the block is in,
+        and ``typsphinx-limit``, the height of a page, or what is left of it
+        for a table cell. The caller closes the expression with ``})``.
+
+        The block has to stay a direct part of the page: inside ``layout()``
+        it would lose its spacing, its floating placement and the page its
+        footnotes are on. So a placed probe, which takes no space, records the
+        size under a label of its own, and ``context`` reads it. Until Typst
+        has laid out the probe once, the space counts as unlimited.
         """
+        self._diagram_box_count += 1
+        # The spaces keep it apart from the ``docname:id`` labels.
+        label = escape_typst_string(
+            f"typsphinx-area {self._current_docname()} {self._diagram_box_count}"
+        )
         limit = "typsphinx-area.height"
         if self._is_in_table(node):
             limit = f"calc.min({limit}, typsphinx-room)"
-        return f"layout(typsphinx-area => {{\nlet typsphinx-limit = {limit}\n"
-
-    @staticmethod
-    def _close_diagram_box(content: str, kind: str) -> str:
-        """
-        Emit a bound block, breakable only when it cannot fit on a page.
-
-        Gentle clues and figures stay on one page, so what does not fit there
-        would be cut off. ``measure()`` neither draws the content nor
-        registers its labels, footnotes and counters.
-
-        Args:
-            content: Typst expression for the block as it is without a limit.
-            kind: ``"clue"`` or ``"figure"``.
-
-        Returns:
-            The rest of the callback that ``_open_diagram_box`` opened.
-        """
-        breakable = {
-            "clue": "typsphinx-clue(breakable: true)",
-            "figure": f"show figure: set block(breakable: true)\n{content}",
-        }[kind]
         return (
-            f"if measure(width: typsphinx-area.width, {content}).height "
-            "> typsphinx-limit + 0.01pt {\n"
-            f"{breakable}\n"
-            f"}} else {{ {content} }}\n"
-            "})\n\n"
+            "({\n"
+            f'let typsphinx-probe = label("{label}")\n'
+            "place(layout(size => [#metadata(size)#typsphinx-probe]))\n"
+            "context {\n"
+            "let typsphinx-area = query(typsphinx-probe).map(it => it.value)"
+            ".at(0, default: (width: auto, height: float.inf * 1pt))\n"
+            f"let typsphinx-limit = {limit}\n"
         )
 
-    def _table_with_diagram_room(self, header: list[dict], body: list[dict]) -> str:
+    @staticmethod
+    def _close_diagram_box() -> str:
+        """
+        Emit ``typsphinx-block``, breakable only when it cannot fit on a page.
+
+        Clues and figures stay on one page, so what does not fit there would
+        be cut off. A show rule makes the block breakable, because a clue
+        function from a ``typst_dependencies`` file need not have a parameter
+        for that. The table in a figure inherits the setting of the figure, and
+        a floating figure cannot break. ``measure()`` neither draws the content nor registers its
+        labels, footnotes and counters.
+        """
+        return (
+            "if measure(width: typsphinx-area.width, typsphinx-block).height "
+            "> typsphinx-limit + 0.01pt {\n"
+            "set pagebreak(weak: false)\n"
+            "set figure(placement: none)\n"
+            "show block.where(breakable: false): it => {\n"
+            "let fields = it.fields()\n"
+            'let body = fields.remove("body", default: none)\n'
+            # A label stays valid, because Typst still registers the original.
+            'let _ = fields.remove("label", default: none)\n'
+            "if pagebreak.weak or type(body) != content { it }\n"
+            "else { block(..fields, breakable: true, "
+            "{ set block(breakable: true); body }) }\n"
+            "}\n"
+            "typsphinx-block\n"
+            "} else { typsphinx-block }\n"
+            "}\n})\n\n"
+        )
+
+    def _table_with_diagram_room(
+        self, node: nodes.table, header: list[dict], body: list[dict]
+    ) -> str:
         """
         Build the ``table()`` call for a table that contains a diagram.
 
         Typst reports the height of the whole page inside a cell, although a
         repeated header and the inset of the cell take some of it. The emitted
-        callback measures both and defines ``typsphinx-room``, the height that
+        code measures both and defines ``typsphinx-room``, the height that
         is left for the diagrams. The header repeats as usual unless it takes
         the whole page by itself.
 
         Args:
+            node: The table node.
             header: The header cells, see ``_format_table_cell``.
             body: The other cells.
 
@@ -7394,12 +7433,8 @@ class TypstTranslator(SphinxTranslator):
             One Typst code-mode expression.
         """
         columns = f"columns: {self._build_columns_fr_arg()}"
-        limit = "typsphinx-area.height"
-        if self._table_state_stack:
-            limit = f"calc.min({limit}, typsphinx-room)"
         parts = [
-            "layout(typsphinx-area => {\n",
-            f"let typsphinx-limit = {limit}\n",
+            self._open_diagram_box(node),
             "let typsphinx-room = typsphinx-limit - measure(table([])).height\n",
         ]
         if header:
@@ -7413,13 +7448,13 @@ class TypstTranslator(SphinxTranslator):
                 "let typsphinx-repeat = typsphinx-rest > 0pt\n"
                 "if typsphinx-repeat { typsphinx-room = typsphinx-rest }\n"
             )
-        parts.append(f"table(\n  {columns},\n")
+        parts.append(f"{self._DIAGRAM_BOX_CONTENT}table(\n  {columns},\n")
         if header:
             parts.append(
                 "  table.header(repeat: typsphinx-repeat, ..typsphinx-header),\n"
             )
         parts += [self._format_table_cell(cell) for cell in body]
-        parts.append(")\n})")
+        parts.append(")\n}\n})")
         return "".join(parts)
 
     @staticmethod

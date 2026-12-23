@@ -3,9 +3,9 @@ id: T003
 title: Fix wave 1 cycle 2 review findings in T001
 wave: 3
 deps: [T001, T002]
-status: pending
-agent: null
-base: null
+status: done
+agent: build_T003
+base: 06608d4b6abe0c656a523326528c623c5b2a3d4c
 worktree: null
 task_branch: null
 files:
@@ -75,3 +75,56 @@ Criterion: In the PDF, a diagram that fits, including one whose natural size equ
 ## Log
 
 - 2026-12-23 — created by dispatch_driver.py fix-tasks from wave 1 cycle 2
+- 2026-12-24 build_T003: implemented. A container with a diagram is no longer inside `layout()`. A zero-size placed probe records the size of the space under a label of its own (one per container, so nested, repeated or measured containers cannot read another one), and the block is emitted directly in a `context`. A clue function gets only its body and `title`; when the block is too tall, a show rule makes it breakable from outside. The rule stops at the content of the container (marked with `set pagebreak(weak: true)`, which has no effect inside a container), so blocks inside it stay whole.
+  - Compared with 19e35fab (list-item and legend separator added so that it compiles): note, topic, dynamic title, nested, captioned and plain tables, stub, merged, legend; each alone, after a heading, in a list item, a quote and a note, with 0 to 3 footnotes, at 34 positions, and with templates for figure/table/block spacing, floating figures, two columns with justified text, and breakable clues. Same pages and warnings. In list items one pixel at the edge of a bullet differs at some positions (rounding).
+  - Compared with the T002 translator for diagrams that do not fit: same pages, except that template spacing is kept and a too-tall floating figure or table is now whole instead of cut.
+  - Remaining, a Typst behaviour that the T002 output has too: when a too-tall admonition starts with a block that cannot break and cites a footnote, its title can appear on two pages. An inner note that fits a page only without its footnote now meets this too, where T002 split it.
+  - Compile time: 1200 containers 7.7 s, T002 6.5 s, base 2.0 s. The 199 fixture and example projects without a diagram give byte-identical output.
+  - Gates added: `footnotes` swept over page ends with four templates; `tall_admonition_blocks`; clue functions with only `title` and a body, as a block, a labelled block and no block. No existing assertion was changed. `diagrams.rst` and CHANGELOG are still accurate.
+- 2026-12-24 build_T003: Verify command (dispatch_driver): pass, exit 0. Whole suite: 2162 passed, 7 skipped. black, ruff, mypy clean. The final form was compared at 34 positions with the default template and at 10 with the others; an earlier form of the probe (a state instead of a label) was swept at 34 with all of them.
+- 2026-12-23 — orchestrator Verify (sidecar gsd-path-verify/task-t003-verify): pass, exit 0; output tail:
+  ```
+   + sphinxcontrib-bibtex==2.7.0
+   + sphinxcontrib-devhelp==2.0.0
+   + sphinxcontrib-htmlhelp==2.1.0
+   + sphinxcontrib-jsmath==1.0.1
+   + sphinxcontrib-qthelp==2.0.0
+   + sphinxcontrib-serializinghtml==2.0.0
+   + tomli-w==1.2.0
+   + tox==4.68.3
+   + tox-uv==1.38.0
+   + tox-uv-bare==1.38.0
+   + twine==7.0.0
+   + types-docutils==0.23.0.20261122
+   + typing-extensions==4.16.0
+   + typsphinx==1.0.0 (from file:///home/yuta/.gsd-path/projects/4018706f853274cd7713143cf7ba094e230867e5ad2bfc5891d0cd69027eb98b/4b529697c911aff5766d6b9c03f122ba2ed9565d87a00e2f51ea62f3fd0642ec/verify/task-t003-verify)
+   + typst==0.15.2
+   + urllib3==2.7.0
+   + uv==0.13.6
+   + virtualenv==21.5.1
+  All done! ✨ 🍰 ✨
+  418 files would be left unchanged.
+  ```
+- 2026-12-23 — orchestrator regression Verify of T001 (sidecar gsd-path-verify/task-t003-verify): pass, exit 0; output tail:
+  ```
+  FAILED tests/test_graphviz_fit_render_gate.py::test_typst_reports_no_warning[fit_containers]
+  FAILED tests/test_graphviz_fit_render_gate.py::test_diagram_between_text_in_a_list_item
+  FAILED tests/test_graphviz_fit_render_gate.py::test_diagram_beside_other_blocks_compiles[legend]
+  FAILED tests/test_graphviz_fit_render_gate.py::test_containers_whose_diagrams_fit_look_the_same
+  FAILED tests/test_graphviz_fit_render_gate.py::test_containers_whose_diagrams_fit_break_the_same[default]
+  FAILED tests/test_graphviz_fit_render_gate.py::test_containers_whose_diagrams_fit_break_the_same[spacing]
+  FAILED tests/test_graphviz_fit_render_gate.py::test_containers_whose_diagrams_fit_break_the_same[floating]
+  FAILED tests/test_graphviz_fit_render_gate.py::test_containers_whose_diagrams_fit_break_the_same[columns]
+  FAILED tests/test_graphviz_fit_render_gate.py::test_blocks_inside_a_tall_admonition_are_not_split
+  FAILED tests/test_graphviz_fit_render_gate.py::test_diagram_that_fits_exactly_is_not_scaled[width--3pt]
+  FAILED tests/test_graphviz_fit_render_gate.py::test_diagram_that_fits_exactly_is_not_scaled[height--3pt]
+  FAILED tests/test_graphviz_fit_render_gate.py::test_user_supplied_dependencies_file_needs_no_new_export
+  FAILED tests/test_graphviz_fit_render_gate.py::test_user_supplied_clue_needs_only_a_title_and_a_body[block]
+  FAILED tests/test_graphviz_fit_render_gate.py::test_user_supplied_clue_needs_only_a_title_and_a_body[labelled]
+  FAILED tests/test_graphviz_fit_render_gate.py::test_user_supplied_clue_needs_only_a_title_and_a_body[no-block]
+  ======================== 49 failed, 37 passed in 15.90s ========================
+  Resolved 95 packages in 1ms
+  Checked 94 packages in 0.60ms
+  All done! ✨ 🍰 ✨
+  418 files would be left unchanged.
+  ```
