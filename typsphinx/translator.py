@@ -533,6 +533,9 @@ class TypstTranslator(SphinxTranslator):
         # State management variables
         self.section_level = 0
         self.in_figure = False
+        # The diagram call of a captioned graphviz figure, held back by
+        # visit_graphviz until depart_figure knows the caption.
+        self._captioned_diagram: str | None = None
         self.in_table = False
         self.table_colwidths: list[Any] = (
             []
@@ -3379,7 +3382,16 @@ class TypstTranslator(SphinxTranslator):
         # depart_caption), so it must be wrapped in a {...} code block to be
         # evaluated -- not [...] markup, which would print the calls
         # literally instead of evaluating them.
-        if self.figure_caption:
+        if self._captioned_diagram is not None:
+            # visit_graphviz held the diagram back: its size depends on the
+            # caption, so the caption has to come first.
+            self.add_text(
+                self._fitted_captioned_diagram(
+                    self._captioned_diagram, self.figure_caption
+                )
+            )
+            self._captioned_diagram = None
+        elif self.figure_caption:
             self.add_text(f",\n  caption: {{{self.figure_caption}}}")
 
         # Add label if figure has ids. The trailing `]` closes the markup
@@ -7204,6 +7216,11 @@ class TypstTranslator(SphinxTranslator):
         own signature already defaults ``engine: "dot"``, so emitting a
         redundant default would churn every byte-identity expectation.
 
+        A diagram that is wider or taller than the space it is in is scaled
+        down to fit (see ``_fitted_diagram``). With a caption the call is held
+        back until ``depart_figure``, because the caption takes some of that
+        height.
+
         Always raises ``SkipNode``: a graphviz node keeps its DOT in
         ``node['code']`` rather than in Text children, so descending would
         leak raw source into the body.
@@ -7221,18 +7238,105 @@ class TypstTranslator(SphinxTranslator):
         if alt:
             params += f', alt: "{escape_typst_string(alt)}"'
 
-        if self.in_figure:
-            # Two-space indent mirrors visit_image's figure branch; the
-            # enclosing figure node owns the id and emits its own
-            # `[#figure(...) <label>]` anchor, so no _emit_id_anchors here
-            # (D-003 -- `:name:` lands on the figure, never on the graphviz
-            # node).
-            self.add_text(f'  render("{escaped}"{params})')
-        else:
+        diagram = f'render("{escaped}"{params})'
+
+        # The enclosing figure node owns the id and emits its own
+        # `[#figure(...) <label>]` anchor, so there is no _emit_id_anchors in
+        # the two figure branches (D-003 -- `:name:` lands on the figure,
+        # never on the graphviz node).
+        if isinstance(node.parent, nodes.figure) and any(
+            isinstance(sibling, nodes.caption) for sibling in node.parent
+        ):
+            self._captioned_diagram = diagram
+            raise nodes.SkipNode
+
+        if not self.in_figure:
             self._emit_id_anchors(node)
-            self.add_text(f'render("{escaped}"{params})\n\n')
+
+        # In a list item, and in a figure legend, which uses the same
+        # protocol, the diagram may follow text, an anchor or another block.
+        if self.in_list_item and self.list_item_needs_separator:
+            self.add_text("\n")
+
+        if self.in_figure:
+            # Two-space indent mirrors visit_image's figure branch.
+            self.add_text(f"  {self._fitted_diagram(diagram)}")
+        else:
+            self.add_text(f"{self._fitted_diagram(diagram)}\n\n")
+
+        if self.in_list_item:
+            self.list_item_needs_separator = True
 
         raise nodes.SkipNode
+
+    @staticmethod
+    def _fitted_diagram(diagram: str, room: str = "size.height") -> str:
+        """
+        Wrap a diagram call so that it is scaled down when it does not fit.
+
+        Only Typst knows how large a diagram is and how much space there is,
+        so the emitted ``layout()`` callback decides when the document is
+        compiled. Proportions are kept and nothing is enlarged. A dimension
+        that is unlimited (an ``auto`` table column) or has no room at all
+        does not limit the diagram, and the 0.01pt allowance keeps rounding
+        noise from scaling a diagram that fits exactly.
+
+        Args:
+            diagram: Typst code-mode expression that draws the diagram.
+            room: Typst expression for the height the diagram may take. It
+                can use ``size``, ``diagram``, ``width`` and ``height``.
+
+        Returns:
+            One Typst code-mode expression, using only the standard library.
+        """
+        return (
+            "layout(size => {\n"
+            f"  let diagram = {diagram}\n"
+            "  let (width, height) = measure(diagram)\n"
+            f"  let room = {room}\n"
+            "  let factor = calc.min(\n"
+            "    1,\n"
+            "    ..((width, size.width), (height, room))\n"
+            "      .filter(((natural, limit)) => "
+            "limit > 0pt and natural > limit + 0.01pt)\n"
+            "      .map(((natural, limit)) => limit / natural),\n"
+            "  )\n"
+            "  if factor < 1 { scale(factor * 100%, reflow: true, diagram) } "
+            "else { diagram }\n"
+            "})"
+        )
+
+    def _fitted_captioned_diagram(self, diagram: str, caption: str) -> str:
+        """
+        Build the ``figure()`` arguments for a diagram with a caption.
+
+        A figure does not break across pages, so the diagram may only take the
+        height that the caption leaves. Measuring the unscaled figure and
+        subtracting the diagram gives the rest of it: the caption with its
+        number, wrapped at the real width, and the gap. The caption is bound
+        to a variable so that it is written once.
+
+        Args:
+            diagram: Typst code-mode expression that draws the diagram.
+            caption: Typst code-mode content of the caption.
+
+        Returns:
+            A spread argument for the ``figure(`` call that is already open.
+        """
+        body = self._fitted_diagram(
+            diagram,
+            room=(
+                "size.height + height - measure("
+                "width: size.width, "
+                "figure(diagram, caption: caption, placement: none)).height"
+            ),
+        )
+        return (
+            "  ..{\n"
+            f"let caption = {{{caption}}}\n"
+            f"arguments({body}, caption: caption)\n"
+            "}"
+        )
 
     def visit_inheritance_diagram(self, node: nodes.Node) -> None:
         """Visit an inheritance_diagram node; renders a placeholder (DEG-02, D-01)."""

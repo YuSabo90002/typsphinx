@@ -77,7 +77,7 @@ User-facing config values (all registered in `__init__.py`, prefix `typst_`) inc
 
 ## Tests
 
-Most tests are subprocess gates: a `tests/test_*_gate.py` file builds a small Sphinx project under `tests/fixtures/` by running `sys.executable -m sphinx` in a subprocess (into a temporary output directory) and asserts on the emitted `.typ`/PDF output and warnings. Follow that convention for new integration tests. `sphinx.testing.fixtures` is also loaded as a pytest plugin, but `tests/roots/` holds only `test-basic`, used by the few tests that take the `rootdir` fixture; `conftest.py` also provides `sample_doctree` and `temp_sphinx_app` fixtures. Test categories span unit (translator, template engine), integration (multi-doc, nested toctree, PDF generation), config coverage, math (mitex/native/fallback), and documentation-example verification.
+Most tests are subprocess gates: a `tests/test_*_gate.py` file builds a small Sphinx project under `tests/fixtures/` by running `sys.executable -m sphinx` in a subprocess (into a temporary output directory) and asserts on the emitted `.typ`/PDF output and warnings. Follow that convention for new integration tests. `sphinx.testing.fixtures` is also loaded as a pytest plugin, but `tests/roots/` holds only `test-basic`, which a few tests reach by its explicit path (none takes the `rootdir` fixture); `conftest.py` also provides `sample_doctree` and `temp_sphinx_app` fixtures. Test categories span unit (translator, template engine), integration (multi-doc, nested toctree, PDF generation), config coverage, math (mitex/native/fallback), and documentation-example verification.
 
 ## Conventions & gotchas
 

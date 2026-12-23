@@ -494,9 +494,15 @@ class TestGraphvizRenderGate:
             "the captioned diagram did not become a Typst `#figure(` at "
             f"all. Emitted source:\n{content_source}"
         )
-        assert f'caption: {{text("{CAPTION_TEXT}")}}' in content_source, (
-            f"no `caption:` carrying {CAPTION_TEXT!r} in the emitted "
+        # The caption is bound to a variable, because its height is measured
+        # to size the diagram, and that variable is the figure's `caption:`.
+        assert f'let caption = {{text("{CAPTION_TEXT}")}}' in content_source, (
+            f"caption {CAPTION_TEXT!r} is not bound in the emitted "
             f"figure. Emitted source:\n{content_source}"
+        )
+        assert "}), caption: caption)" in content_source, (
+            "no `caption:` argument in the emitted figure. Emitted "
+            f"source:\n{content_source}"
         )
 
     def test_name_yields_resolvable_numref_anchor(self, graphviz_render_gate_build):

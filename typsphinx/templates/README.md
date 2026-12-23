@@ -3,9 +3,11 @@
 This directory is the **bundle** for typsphinx's built-in registry key,
 `"typst"`. A bundle is the resolved template's parent directory: every
 file in it, not just `base.typ`, is copied wholesale to
-`<outdir>/_template/typst/` on every build. If you land a file here, it
-reaches every user's build output automatically — there is no separate
-asset-list step to update.
+`<outdir>/_template/typst/` in every build where at least one document
+uses the `"typst"` key. A build whose documents all select other keys does
+not get a copy. If you land a file here, it reaches the output of all
+builds that use the bundle automatically — there is no separate asset-list
+step to update.
 
 ## What's in here
 
