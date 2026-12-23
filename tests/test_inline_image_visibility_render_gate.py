@@ -58,6 +58,12 @@ CONTAINER_IMAGES = {
     "field_body": 1,
     "siblings": 10,
     "linked_inline_named": 1,
+    # Unlinked images that carry an id, which each document also refers to.
+    "field_body_named": 1,
+    "field_body_named_last": 1,
+    "term_named": 1,
+    "para_named": 1,
+    "list_item_named": 1,
 }
 
 LINKED_STANDALONE_TARGETS = {
@@ -243,6 +249,11 @@ def test_typst_ignores_no_block(render, docname):
         ("heading", True, True),
         ("caption", True, True),
         ("field_body", True, True),
+        ("field_body_named", True, True),
+        ("field_body_named_last", True, False),
+        ("term_named", True, True),
+        ("para_named", True, True),
+        ("list_item_named", True, True),
     ],
 )
 def test_image_shares_the_text_line(render, docname, before, after):

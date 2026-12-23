@@ -5136,10 +5136,14 @@ class TypstTranslator(SphinxTranslator):
         # image; anchor it so a same-document link(<id>, ...) resolves (no ids
         # -> no-op). Skipped inside a figure: the figure node owns the caption
         # id and emits its own `[#figure(...) <label>]` anchor, and an image
-        # nested in a figure never carries a propagated block target. A linked
-        # image's own ids are anchored inside the link() body instead (below).
-        anchor_in_link = self._in_link and bool(node.get("ids"))
-        if not anchor_in_link and not self.in_figure:
+        # nested in a figure never carries a propagated block target. An image
+        # that is an operand of an inline concat context (a link() body, field
+        # body, definition term, ...) is anchored next to itself below.
+        is_inline = self._is_inline_image(node)
+        anchor_with_image = bool(node.get("ids")) and (
+            self._in_link or (is_inline and self._inline_concat_context() is not None)
+        )
+        if not anchor_with_image and not self.in_figure:
             self._emit_id_anchors(node)
 
         uri = node.get("uri", "")
@@ -5161,13 +5165,14 @@ class TypstTranslator(SphinxTranslator):
         if not self._emit_inline_concat_separator():
             if self.in_list_item and self.list_item_needs_separator:
                 self.add_text("\n")
-        # The link() body is a single expression: an anchor written next to the
-        # image would be a second one ("expected comma"). A code block, closed
-        # below, joins both into one.
-        if anchor_in_link:
+        # A concat operand is a single expression. An anchor written next to the
+        # image would be a second one: "expected comma" in link(), and in a field
+        # body or term a line starting with "+ ", which Typst reads as a unary
+        # plus. A code block, closed below, joins both into one.
+        if anchor_with_image:
             self.add_text("{")
             self._emit_id_anchors(node)
-        if self._is_inline_image(node):
+        if is_inline:
             self.add_text(f'box(image("{escaped_uri}"')
         # Add proper indentation if inside a figure
         elif self.in_figure:
@@ -5191,8 +5196,8 @@ class TypstTranslator(SphinxTranslator):
             if converted_height is not None:
                 self.add_text(f", height: {converted_height}")
 
-        self.add_text("))" if self._is_inline_image(node) else ")")
-        if anchor_in_link:
+        self.add_text("))" if is_inline else ")")
+        if anchor_with_image:
             self.add_text("\n}")
 
     def depart_image(self, node: nodes.image) -> None:

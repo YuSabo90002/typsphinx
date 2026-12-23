@@ -1744,6 +1744,29 @@ def test_linked_image_with_id_is_a_single_link_body(simple_document, mock_builde
     ) in output
 
 
+@pytest.mark.parametrize("container", ["field_body", "term"])
+def test_inline_image_with_id_is_a_single_concat_operand(
+    simple_document, mock_builder, container
+):
+    """The anchor follows the " + ", so no line starts with a unary plus."""
+    image = nodes.image(uri="a.png", ids=["nm"])
+    content = [nodes.Text("before "), image, nodes.Text(" after")]
+    if container == "field_body":
+        body = nodes.field_body("", nodes.paragraph("", "", *content))
+        node = nodes.field_list("", nodes.field("", nodes.field_name("", "f"), body))
+    else:
+        definition = nodes.definition("", nodes.paragraph("", "d"))
+        item = nodes.definition_list_item("", nodes.term("", "", *content), definition)
+        node = nodes.definition_list("", item)
+    output = _translate(node, simple_document, mock_builder)
+
+    label = re.search(r"<([^>]*nm)>", output).group(1)
+    assert (
+        f'text("before ") + {{\n[#metadata(none) <{label}>]\nbox(image("a.png"))\n}}'
+        ' + text(" after")'
+    ) in output
+
+
 def test_unlinked_image_with_id_keeps_its_anchor_before_it(
     simple_document, mock_builder
 ):

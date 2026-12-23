@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A standalone `.. image::` with a `:target:` link no longer aborts the PDF build with
   `expected semicolon or line break` when another block follows it, nor with
   `expected comma` when the image also has a `:name:`.
+- An image with an id after text in a field list or a definition term, for example
+  MyST's `![](icon.png){#icon}`, no longer aborts the PDF build with
+  `cannot apply unary '+' to content`.
 
 ### Planned for Future Releases
 - Index generation

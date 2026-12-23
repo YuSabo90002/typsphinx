@@ -23,12 +23,23 @@ def strong_image_role(name, rawtext, text, lineno, inliner, options=None, conten
     return [strong], []
 
 
+def named_image(inliner, uri):
+    """Return an image with an id, which plain reST has no inline markup for."""
+    image = nodes.image(uri=uri, names=["inline-named"])
+    inliner.document.note_explicit_target(image)
+    return image
+
+
+def named_image_role(name, rawtext, text, lineno, inliner, options=None, content=None):
+    """Put a named image in running text, as MyST attributes can."""
+    return [named_image(inliner, text)], []
+
+
 def linked_named_image_role(
     name, rawtext, text, lineno, inliner, options=None, content=None
 ):
     """Put a named image and text in one link, as MyST attributes can."""
-    image = nodes.image(uri=text, names=["inline-named"])
-    inliner.document.note_explicit_target(image)
+    image = named_image(inliner, text)
     link = nodes.reference(refuri="https://example.com/inline")
     link += [nodes.Text("link "), image, nodes.Text(" link")]
     return [link], []
@@ -36,4 +47,5 @@ def linked_named_image_role(
 
 def setup(app):
     app.add_role("strongimage", strong_image_role)
+    app.add_role("namedimage", named_image_role)
     app.add_role("linkednamedimage", linked_named_image_role)
