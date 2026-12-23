@@ -51,6 +51,19 @@ WIDE_DOCS = [
     "wide_table",
 ]
 TALL_DOCS = ["tall_plain", "tall_caption", "tall_caption_wraps", "tall_caption_markup"]
+# Containers that Typst keeps on one page, or that take height of their own.
+TALL_CONTAINER_DOCS = [
+    "tall_admonition",
+    "tall_admonition_text",
+    "tall_admonition_caption",
+    "tall_admonition_nested",
+    "tall_topic",
+    "tall_legend",
+    "tall_table",
+    "tall_table_caption",
+    "tall_table_admonition",
+    "tall_table_header",
+]
 
 
 class Box(NamedTuple):
@@ -226,7 +239,7 @@ def test_wide_diagram_is_whole_and_as_wide_as_its_container(render, build_dir, d
     _assert_in_proportion(build_dir, docname, start, end)
 
 
-@pytest.mark.parametrize("docname", TALL_DOCS)
+@pytest.mark.parametrize("docname", [*TALL_DOCS, *TALL_CONTAINER_DOCS])
 def test_tall_diagram_is_whole_on_one_page(render, build_dir, docname):
     rendered = render(docname)
     index, start, end = rendered.diagram()
@@ -267,6 +280,61 @@ def test_caption_of_tall_diagram_is_below_it_in_the_text_area(render, docname, l
     assert page.text_area.bottom - caption_bottom < 5
 
 
+@pytest.mark.parametrize("docname", TALL_CONTAINER_DOCS)
+def test_text_around_a_tall_diagram_in_a_container_is_kept(render, docname):
+    """Everything in the container is drawn, once, before or after the diagram."""
+    rendered = render(docname)
+    text = "\n".join(rendered.texts)
+    source = (FIXTURE_DIR / f"{docname}.rst").read_text("utf-8")
+    for word in ("Textbefore", "Textafter", "Lastline"):
+        assert text.count(word) == source.count(word)
+
+
+def test_caption_of_tall_diagram_in_an_admonition(render):
+    """The whole caption, four lines or more, is under the diagram."""
+    rendered = render("tall_admonition_caption")
+    index, _, end = rendered.diagram()
+    text = rendered.texts[index]
+    caption = re.search(r"Captionstart.*Captionend", text, re.DOTALL)
+    assert caption, "the caption is not whole on the page of the diagram"
+    lines = len(caption[0].splitlines())
+    assert lines >= 4
+    # The clue clips what does not fit in it, so look at the ink as well.
+    page = rendered.pages[index]
+    ink = page.image.convert("L").point([255 * (v < 100) for v in range(256)])
+    box = tuple(
+        round(value * SCALE)
+        for value in (
+            page.text_area.left + 5,  # right of the stroke of the clue
+            end.bottom + 2,
+            page.text_area.right - 5,
+            page.text_area.bottom,
+        )
+    )
+    height = ink.crop(box).getbbox()[3] / SCALE
+    assert height >= 12 * lines
+    assert end.bottom + 2 + height < page.text_area.bottom - 5
+
+
+def test_measuring_an_admonition_registers_nothing_twice(render):
+    text = "\n".join(render("tall_admonition_caption").texts)
+    assert text.count("Titlefootnote.") == text.count("Bodyfootnote.") == 1
+    numbers = {
+        name: re.search(rf"Figure\s(\d+): {name}", text)[1]
+        for name in ("Captionstart", "Figureafter")
+    }
+    assert numbers == {"Captionstart": "1", "Figureafter": "2"}
+
+
+@pytest.mark.parametrize("docname", ["tall_table", "tall_table_caption"])
+def test_table_header_is_still_repeated(render, docname):
+    """The diagram leaves room for the header instead of replacing it."""
+    texts = render(docname).texts
+    with_header = [text for text in texts if "Headline" in text]
+    assert len(with_header) == 2
+    assert "Start" in with_header[0] and "Textafter" in with_header[1]
+
+
 def test_caption_markup_is_not_duplicated(render):
     """The caption is also measured; that must not add a second footnote."""
     text = "\n".join(render("tall_caption_markup").texts)
@@ -275,7 +343,10 @@ def test_caption_markup_is_not_duplicated(render):
     assert re.search(r"see Fig\.\s\d+\.", text), "the :numref: is not resolved"
 
 
-@pytest.mark.parametrize("docname", [*WIDE_DOCS, *TALL_DOCS, "fit"])
+@pytest.mark.parametrize(
+    "docname",
+    [*WIDE_DOCS, *TALL_DOCS, *TALL_CONTAINER_DOCS, "fit", "fit_containers"],
+)
 def test_typst_reports_no_warning(render, docname):
     assert render(docname).warnings == []
 
@@ -323,6 +394,15 @@ def test_diagrams_that_fit_look_like_a_bare_render_call(render):
     """Plain, captioned, and one that fits the page but not the rest of it."""
     fitted, bare = render("fit"), render("fit_bare")
     assert sum(page.find(START) is not None for page in bare.pages) == 2
+    assert _pixels(fitted) == _pixels(bare)
+
+
+def test_containers_whose_diagrams_fit_look_the_same(render):
+    """Clues, tables and legends stay as they are without a graphviz node."""
+    fitted, bare = render("fit_containers"), render("fit_containers_bare")
+    assert sum(page.find(START) is not None for page in bare.pages) >= 4
+    # The header of the long table is repeated on its second page.
+    assert sum("Headline" in text for text in bare.texts) >= 3
     assert _pixels(fitted) == _pixels(bare)
 
 

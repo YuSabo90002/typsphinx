@@ -68,10 +68,11 @@ diagrams in the finished PDF. If one is too small, split the graph into several
 diagrams, or change its direction with ``rankdir``: ``rankdir=TB`` stacks a long
 chain from top to bottom, and ``rankdir=LR`` runs it from left to right.
 
-An admonition is kept on one page, and the diagram does not know how much of that
-page the title and the other text of the admonition take. A diagram that is almost as
-tall as the page can therefore still be cut off there; place it outside the
-admonition.
+An admonition, a captioned table or a figure with a legend normally stays on one page.
+If it contains a diagram and is too tall for that, it continues on the next page, so
+that the diagram stays whole. In a table with a header row, the diagram also leaves
+room for the header, which is repeated on every page: a tall header makes the diagram
+smaller.
 
 Layout Engine
 ~~~~~~~~~~~~~

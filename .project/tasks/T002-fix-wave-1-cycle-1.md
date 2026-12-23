@@ -3,9 +3,9 @@ id: T002
 title: Fix wave 1 cycle 1 review findings in T001
 wave: 2
 deps: [T001]
-status: pending
-agent: null
-base: null
+status: done
+agent: build_T002
+base: de9e8b0c8028dceeb3872f4491680aef297db5ec
 worktree: null
 task_branch: null
 files:
@@ -70,3 +70,33 @@ Criterion: In the PDF, a diagram whose natural height is larger than the text he
 ## Log
 
 - 2026-12-23 — created by dispatch_driver.py fix-tasks from wave 1 cycle 1
+- 2026-12-24 build_T002: implemented. A block that contains a drawn graphviz node and that Typst keeps on one page (all `_visit_admonition` types and topics, a captioned table, a figure with the diagram in its legend) is emitted in a `layout()` callback and may break only when its measured height is larger than the page. A table with a diagram measures its header and cell inset and leaves that height out of the room for the diagrams; the header still repeats, unless it alone takes the whole page. Nothing changes in the emitted text without a graphviz node.
+  - Beyond (a) to (d), the same defect was found and fixed in captioned tables, in figure legends, and for a diagram in the header row itself. Body text, lists, quotes, sidebars, footnotes, citations, definitions, fields, `py:function` bodies, `deprecated`, containers and `hlist` were already whole, plain and captioned, and are pixel-identical to the previous code.
+  - Gate: 10 `tall_*` container documents and `fit_containers` (pixel comparison with bare `render()` calls). 12 of these tests fail on the T001 translator. No existing assertion was changed.
+  - Remaining looks, not cut: an admonition whose first content is a page-tall diagram leaves its title alone on the page before the diagram; under a header that takes nearly the whole page a diagram becomes tiny.
+  - A replacement `deps.typ` whose clue functions do not accept `breakable` (gentle-clues does) would fail to compile, only for an admonition with a diagram that is too tall for a page.
+  - Already on the base and left alone: a footnote in a table caption aborts the compile; an admonition with another one inside shows the inner title.
+- 2026-12-24 build_T002: Verify command (dispatch_driver): pass, exit 0. Whole suite: 2151 passed, 7 skipped.
+- 2026-12-23 — orchestrator Verify (sidecar gsd-path-verify/task-t002-verify): pass, exit 0; output tail:
+  ```
+   + sphinxcontrib-bibtex==2.7.0
+   + sphinxcontrib-devhelp==2.0.0
+   + sphinxcontrib-htmlhelp==2.1.0
+   + sphinxcontrib-jsmath==1.0.1
+   + sphinxcontrib-qthelp==2.0.0
+   + sphinxcontrib-serializinghtml==2.0.0
+   + tomli-w==1.2.0
+   + tox==4.68.3
+   + tox-uv==1.38.0
+   + tox-uv-bare==1.38.0
+   + twine==7.0.0
+   + types-docutils==0.23.0.20261122
+   + typing-extensions==4.16.0
+   + typsphinx==1.0.0 (from file:///home/yuta/.gsd-path/projects/4018706f853274cd7713143cf7ba094e230867e5ad2bfc5891d0cd69027eb98b/4b529697c911aff5766d6b9c03f122ba2ed9565d87a00e2f51ea62f3fd0642ec/verify/task-t002-verify)
+   + typst==0.15.2
+   + urllib3==2.7.0
+   + uv==0.13.6
+   + virtualenv==21.5.1
+  All done! ✨ 🍰 ✨
+  418 files would be left unchanged.
+  ```
