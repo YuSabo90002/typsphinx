@@ -28,6 +28,15 @@ Walkthrough:
 4. Build a chain of 26 nodes with a caption long enough to wrap to three lines; the whole chain and the whole caption are on one page inside the text area.
 5. Build a small `a -> b` diagram with the code before and after the change; both pages look identical.
 
+## Wave 2 — fix wave 1 cycle 1 review findings
+
+Goal: Repair the blocking findings of the wave 1 cycle 1 review without changing source task contracts.
+Review depth: full
+
+| Task | Title | Deps | Files |
+|------|-------|------|-------|
+| T002 | Fix wave 1 cycle 1 review findings in T001 | T001 | CHANGELOG.md, CLAUDE.md, docs/source/user_guide/diagrams.rst, tests/fixtures/graphviz_fit_render_gate, tests/test_diagraph_escaping_render_gate.py, tests/test_graphviz_docs_gate.py, tests/test_graphviz_fit_render_gate.py, tests/test_graphviz_malformed_dot_gate.py, tests/test_graphviz_render_gate.py, tests/test_inline_image_visibility_render_gate.py, tests/test_translator.py, typsphinx/templates/README.md, typsphinx/translator.py |
+
 ## Intent coverage
 
 | Criterion | Task | Acceptance |
