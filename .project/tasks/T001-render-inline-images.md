@@ -15,6 +15,7 @@ files:
   - tests/test_inline_image_separator_render_gate.py
   - tests/fixtures/inline_image_separator_render_gate/goldens
   - tests/test_translator.py
+  - tests/test_release_1_0_0_docs_gate.py
   - CHANGELOG.md
 ---
 
@@ -41,6 +42,7 @@ juxtaposed (`)par(`) and the compile fails with `expected semicolon or line brea
 - The new gate must inspect the result, not only compile success: build with `sys.executable -m sphinx -b typstpdf` as the other `tests/test_*_gate.py` files do, then check rendered pages or laid-out positions (typst-py PNG export with Pillow, both in the `dev` extra; see `tests/test_admonition_greyscale_pipeline.py`) and `typst.compile_with_warnings`. Use an image with a colour that occurs nowhere else on the page.
 - Cover every container with reST sources that run with the `dev` extra alone. Add the reported MyST source as one more test that skips only when `myst_parser` is not installed.
 - `tests/test_inline_image_separator_render_gate.py` pins `pass_c_image_first_in_paragraph` in two ways: the golden and an exact one-blank-line delta against its `.pre_fix.typ` capture. Update only that golden and that delta test and its prose; the other eight goldens must not change.
+- `tests/test_release_1_0_0_docs_gate.py` asserts that `## [Unreleased]` holds only `### Planned for Future Releases`, a release-day condition that SC4 ends. Relax only that subsection pin and the matching docstring rule: the planned section and its three entries must still be present and checked; every 1.0.0 assertion stays.
 - Out of scope: showing Typst warnings in the build log, the MyST trailing-backslash line break, centring, version bumps, `typsphinx/pdf.py`.
 - Tests run on Windows too: text reads with an explicit utf-8 encoding, no assumptions about path separators, no warning-text assertions that depend on locale.
 - Write code, comments, tests and changelog text in English. The changelog entries go under `## [Unreleased]` in a `### Fixed` section, in the style of earlier entries, readable by a user who does not know the internals.
@@ -74,7 +76,7 @@ juxtaposed (`)par(`) and the compile fails with `expected semicolon or line brea
 ## Verify
 
 ```bash
-env -u VIRTUAL_ENV -u UV_PROJECT_ENVIRONMENT uv sync --extra dev --extra docs --locked && uv run python -c "import myst_parser, PIL.Image, typst" && uv run black --check typsphinx tests/test_inline_image_visibility_render_gate.py tests/test_inline_image_separator_render_gate.py tests/test_translator.py && uv run ruff check typsphinx tests && uv run mypy typsphinx/ && grep -A3 '^## \[Unreleased\]' CHANGELOG.md && sed -n '/^## \[Unreleased\]/,/^## \[1\.0\.0\]/p' CHANGELOG.md | grep -q '^### Fixed' && LC_ALL=C uv run pytest -q -p no:cacheprovider tests/test_inline_image_visibility_render_gate.py tests/test_inline_image_separator_render_gate.py tests/test_translator.py tests/test_pdf_render_gate.py tests/test_nested_figure_render_gate.py tests/test_nested_master_render_gate.py tests/test_changelog_page_gate.py && cp typsphinx/translator.py /tmp/t001-translator.$$ && git show e253c439fe1cb9b95e94daa940dc83ea809a4dac:typsphinx/translator.py > typsphinx/translator.py && { LC_ALL=C uv run pytest -q -p no:cacheprovider tests/test_inline_image_visibility_render_gate.py; rc=$?; cp /tmp/t001-translator.$$ typsphinx/translator.py; rm -f /tmp/t001-translator.$$; test "$rc" -eq 1; }
+env -u VIRTUAL_ENV -u UV_PROJECT_ENVIRONMENT uv sync --extra dev --extra docs --locked && uv run python -c "import myst_parser, PIL.Image, typst" && uv run black --check typsphinx tests/test_inline_image_visibility_render_gate.py tests/test_inline_image_separator_render_gate.py tests/test_translator.py && uv run ruff check typsphinx tests && uv run mypy typsphinx/ && grep -A3 '^## \[Unreleased\]' CHANGELOG.md && sed -n '/^## \[Unreleased\]/,/^## \[1\.0\.0\]/p' CHANGELOG.md | grep -q '^### Fixed' && LC_ALL=C uv run pytest -q -p no:cacheprovider tests/test_inline_image_visibility_render_gate.py tests/test_inline_image_separator_render_gate.py tests/test_translator.py tests/test_pdf_render_gate.py tests/test_nested_figure_render_gate.py tests/test_nested_master_render_gate.py tests/test_changelog_page_gate.py tests/test_release_1_0_0_docs_gate.py && cp typsphinx/translator.py /tmp/t001-translator.$$ && git show e253c439fe1cb9b95e94daa940dc83ea809a4dac:typsphinx/translator.py > typsphinx/translator.py && { LC_ALL=C uv run pytest -q -p no:cacheprovider tests/test_inline_image_visibility_render_gate.py; rc=$?; cp /tmp/t001-translator.$$ typsphinx/translator.py; rm -f /tmp/t001-translator.$$; test "$rc" -eq 1; }
 ```
 
 Heavy: no
@@ -82,3 +84,6 @@ Heavy: no
 ## Log
 
 - 2026-12-23 — created by planner
+- 2026-12-23 — build_T001: implementation complete in the declared files. Inline images are emitted as `box(image(...))`, decided from the doctree (nearest non-reference ancestor is a TextElement and not an Admonition, because `versionmodified` is both); a linked standalone image is now followed by a block break. Verify: rc 0 (new gate against base translator: 52 failed, 9 passed). Emitted `.typ` for `docs/source` is identical to the base; in the two image fixtures only inline images and linked standalone images differ.
+- 2026-12-23 — build_T001: BLOCKED — whole suite has one failure, outside `files`: `tests/test_release_1_0_0_docs_gate.py::test_unreleased_holds_only_planned_for_future_releases` asserts that `## [Unreleased]` contains only `### Planned for Future Releases`, which contradicts SC4/AC4 (`### Fixed` under `## [Unreleased]`). It needs that file added to `files` and the subsection pin relaxed (the module docstring states the same rule); no product change can satisfy both.
+- 2026-12-23 — Orchestrator answer: plan defect repaired. `tests/test_release_1_0_0_docs_gate.py` is added to `files` and to Verify, with its pin relaxed as stated in Approach — INTENT.md SC4 requires entries under `## [Unreleased]`, which pins exactly one answer. No acceptance criterion changed. The implementation from the first dispatch is kept as the starting point for the next one (tracked patch sha256 2f8df52ab87e66726d718335fb71572f268ea91d77e71b9bc989ceb208cd0bb0).
