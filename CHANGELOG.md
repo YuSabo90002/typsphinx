@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Graphviz diagrams that do not fit are no longer cut off in the PDF. A diagram wider
+  than the space it is in, or taller than the page, is now scaled down to fit, with its
+  proportions and its caption kept. Diagrams that already fit look the same as before.
+  An admonition, a captioned table or a figure legend that contains a diagram and is too
+  tall for one page now continues on the next page instead of losing its end.
+  The text of a very large diagram becomes very small, and no warning is given.
+- A Graphviz diagram without a caption that follows text in a list item or in a figure
+  legend no longer aborts the PDF build with `expected semicolon or line break`.
 - Images placed in running text now appear in the PDF. An image inside a paragraph,
   table cell, block quote, admonition or footnote, including a `|substitution|` image
   or a linked one, was silently missing although the build succeeded. In list items,

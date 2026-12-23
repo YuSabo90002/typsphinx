@@ -1,15 +1,15 @@
 ---
 pipeline: gsd-path/v2
 project: typsphinx
-milestone: inline-image-rendering
+milestone: graphviz-fit-page
 phase: shipped
                     # inspect only for brownfield; greenfield starts at define
                     # roadmap only in program flow (CHARTER.md exists)
 status: done
-branch: gsd-path/M001
+branch: gsd-path/M002
                     # the router rebinds before any next-milestone file change
                     # the bound branch is never main; ship integrates it there
-archive: .project/archive/001-inline-image-rendering
+archive: .project/archive/002-graphviz-fit-page
 integration_default: pull-request
 integration: pull-request
 integration_source: default
@@ -37,3 +37,13 @@ it on completion. If this file and the artifacts disagree, the artifacts win
 - 2026-12-23 — ship — build done; final review pending
 - 2026-12-23 — ship — final gate passed; shipping approval pending
 - 2026-12-23 — shipped — archive preflight passed; shipment recorded
+- 2026-12-24 — inspect — next milestone bound at base 6d92a3569c0be7db197dce2fa247060928e491ff; previous landing 6d92a3569c0be7db197dce2fa247060928e491ff; owner approved completing M001 with runtime 3a50ccbd
+- 2026-12-24 — inspect — inspection artifacts passed
+- 2026-12-24 — define — definition started
+- 2026-12-24 — define — milestone intent approved
+- 2026-12-24 — plan — planning started
+- 2026-12-24 — plan — plan approved
+- 2026-12-24 — build — build started
+- 2026-12-24 — ship — build done; final review pending
+- 2026-12-24 — ship — final gate passed; shipping approval pending
+- 2026-12-24 — shipped — archive preflight passed; shipment recorded

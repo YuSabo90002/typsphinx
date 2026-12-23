@@ -533,6 +533,11 @@ class TypstTranslator(SphinxTranslator):
         # State management variables
         self.section_level = 0
         self.in_figure = False
+        # The diagram call of a captioned graphviz figure, held back by
+        # visit_graphviz until depart_figure knows the caption.
+        self._captioned_diagram: str | None = None
+        # Numbers the containers of _open_diagram_box in this document.
+        self._diagram_box_count = 0
         self.in_table = False
         self.table_colwidths: list[Any] = (
             []
@@ -3352,6 +3357,9 @@ class TypstTranslator(SphinxTranslator):
             isinstance(child, nodes.legend) for child in node.children
         )
 
+        if self._legend_has_diagram(node):
+            self.add_text(self._open_diagram_box(node) + "let typsphinx-block = ")
+
         if self._figure_block_width is not None:
             self.add_text(f"block(width: {self._figure_block_width})[#figure(\n")
         elif node.get("ids"):
@@ -3366,6 +3374,8 @@ class TypstTranslator(SphinxTranslator):
         # Pitfall 5/Anti-Patterns). depart_legend emits the matching `}`.
         if self._figure_has_legend:
             self.add_text("{\n")
+            if self._legend_has_diagram(node):
+                self.add_text(self._DIAGRAM_BOX_CONTENT)
 
     def depart_figure(self, node: nodes.figure) -> None:
         """
@@ -3379,7 +3389,18 @@ class TypstTranslator(SphinxTranslator):
         # depart_caption), so it must be wrapped in a {...} code block to be
         # evaluated -- not [...] markup, which would print the calls
         # literally instead of evaluating them.
-        if self.figure_caption:
+        if self._captioned_diagram is not None:
+            # visit_graphviz held the diagram back: its size depends on the
+            # caption, so the caption has to come first.
+            self.add_text(
+                self._fitted_captioned_diagram(
+                    self._captioned_diagram,
+                    self.figure_caption,
+                    self._diagram_room(node),
+                )
+            )
+            self._captioned_diagram = None
+        elif self.figure_caption:
             self.add_text(f",\n  caption: {{{self.figure_caption}}}")
 
         # Add label if figure has ids. The trailing `]` closes the markup
@@ -3399,6 +3420,9 @@ class TypstTranslator(SphinxTranslator):
             self.add_text("\n)]\n\n")
         else:
             self.add_text("\n)\n\n")
+
+        if self._legend_has_diagram(node):
+            self.add_text(self._close_diagram_box())
 
         # A captioned figure self-anchors ONLY ids[0] (its own caption/numref
         # id) in the ``) <label>]`` postfix above. A PROPAGATED explicit target
@@ -4640,6 +4664,12 @@ class TypstTranslator(SphinxTranslator):
             table_parts.append(")")
             table_code = "".join(table_parts)
 
+            has_diagram = self._has_diagram(node)
+            if has_diagram:
+                table_code = self._table_with_diagram_room(
+                    node, header_cells, body_cells
+                )
+
             if self.table_caption:
                 # TBL-01/D-02: figure-wrap with native "Table N" numbering.
                 # kind: table is ALWAYS present. caption is a {...} code
@@ -4677,6 +4707,13 @@ class TypstTranslator(SphinxTranslator):
                     emission_str = f"block(width: {converted_width})[#{table_code}]\n\n"
                 else:
                     emission_str = f"{table_code}\n\n"
+
+            if has_diagram and self.table_caption:
+                emission_str = (
+                    f"{self._open_diagram_box(node)}"
+                    f"let typsphinx-block = {emission_str}"
+                    f"{self._close_diagram_box()}"
+                )
 
         # TBL-03 (Phase 42): captured BEFORE self.table_caption is reset
         # below, because the original `if self.table_caption:` condition
@@ -6683,9 +6720,24 @@ class TypstTranslator(SphinxTranslator):
 
         # Open code-mode content-block (NOT markup-mode "[") so the body
         # evaluates in the translator's unified code mode.
-        self.add_text(f"{clue_type}({{")
+        if self._has_diagram(node):
+            # A clue is one unbreakable block, which clips what does not fit
+            # on a page. _depart_admonition lets it break in that case only.
+            self.add_text(
+                f"{self._open_diagram_box(node)}"
+                f"let typsphinx-block = {clue_type}({{\n"
+                f"{self._DIAGRAM_BOX_CONTENT}"
+            )
+            if self._is_in_table(node):
+                # What the clue itself takes is not left for a diagram.
+                self.add_text(
+                    "let typsphinx-room = typsphinx-room - "
+                    f"measure(width: typsphinx-area.width, {clue_type}([])).height\n"
+                )
+        else:
+            self.add_text(f"{clue_type}({{")
 
-    def _depart_admonition(self) -> None:
+    def _depart_admonition(self, node: nodes.Node) -> None:
         """
         Helper method to depart any admonition node.
 
@@ -6715,6 +6767,9 @@ class TypstTranslator(SphinxTranslator):
 
         self.add_text(")\n\n")
 
+        if self._has_diagram(node):
+            self.add_text(self._close_diagram_box())
+
         # Mark that next element in list item needs separator
         if self.in_list_item:
             self.list_item_needs_separator = True
@@ -6725,7 +6780,7 @@ class TypstTranslator(SphinxTranslator):
 
     def depart_note(self, node: nodes.note) -> None:
         """Depart a note admonition."""
-        self._depart_admonition()
+        self._depart_admonition(node)
 
     def visit_warning(self, node: nodes.warning) -> None:
         """Visit a warning admonition (converts to #warning[])."""
@@ -6733,7 +6788,7 @@ class TypstTranslator(SphinxTranslator):
 
     def depart_warning(self, node: nodes.warning) -> None:
         """Depart a warning admonition."""
-        self._depart_admonition()
+        self._depart_admonition(node)
 
     def visit_tip(self, node: nodes.tip) -> None:
         """Visit a tip admonition (converts to #tip[])."""
@@ -6741,7 +6796,7 @@ class TypstTranslator(SphinxTranslator):
 
     def depart_tip(self, node: nodes.tip) -> None:
         """Depart a tip admonition."""
-        self._depart_admonition()
+        self._depart_admonition(node)
 
     def visit_important(self, node: nodes.important) -> None:
         """Visit an important admonition (converts to #warning(title: "Important")[]).
@@ -6753,7 +6808,7 @@ class TypstTranslator(SphinxTranslator):
 
     def depart_important(self, node: nodes.important) -> None:
         """Depart an important admonition."""
-        self._depart_admonition()
+        self._depart_admonition(node)
 
     def visit_caution(self, node: nodes.caution) -> None:
         """Visit a caution admonition (converts to #warning[])."""
@@ -6761,7 +6816,7 @@ class TypstTranslator(SphinxTranslator):
 
     def depart_caution(self, node: nodes.caution) -> None:
         """Depart a caution admonition."""
-        self._depart_admonition()
+        self._depart_admonition(node)
 
     def visit_seealso(self, node: addnodes.seealso) -> None:
         """Visit a seealso admonition (converts to #tip[]).
@@ -6773,7 +6828,7 @@ class TypstTranslator(SphinxTranslator):
 
     def depart_seealso(self, node: addnodes.seealso) -> None:
         """Depart a seealso admonition."""
-        self._depart_admonition()
+        self._depart_admonition(node)
 
     def visit_hint(self, node: nodes.hint) -> None:
         """Visit a hint admonition (converts to #tip[]).
@@ -6785,7 +6840,7 @@ class TypstTranslator(SphinxTranslator):
 
     def depart_hint(self, node: nodes.hint) -> None:
         """Depart a hint admonition."""
-        self._depart_admonition()
+        self._depart_admonition(node)
 
     def visit_todo_node(self, node: nodes.Element) -> None:
         """
@@ -6817,7 +6872,7 @@ class TypstTranslator(SphinxTranslator):
 
     def depart_todo_node(self, node: nodes.Element) -> None:
         """Depart a todo_node."""
-        self._depart_admonition()
+        self._depart_admonition(node)
 
     def visit_error(self, node: nodes.error) -> None:
         """Visit an error admonition (converts to #error[])."""
@@ -6825,7 +6880,7 @@ class TypstTranslator(SphinxTranslator):
 
     def depart_error(self, node: nodes.error) -> None:
         """Depart an error admonition."""
-        self._depart_admonition()
+        self._depart_admonition(node)
 
     def visit_danger(self, node: nodes.danger) -> None:
         """Visit a danger admonition (converts to #danger[]).
@@ -6839,7 +6894,7 @@ class TypstTranslator(SphinxTranslator):
 
     def depart_danger(self, node: nodes.danger) -> None:
         """Depart a danger admonition."""
-        self._depart_admonition()
+        self._depart_admonition(node)
 
     def visit_attention(self, node: nodes.attention) -> None:
         """Visit an attention admonition (converts to #memo[]).
@@ -6854,7 +6909,7 @@ class TypstTranslator(SphinxTranslator):
 
     def depart_attention(self, node: nodes.attention) -> None:
         """Depart an attention admonition."""
-        self._depart_admonition()
+        self._depart_admonition(node)
 
     def visit_admonition(self, node: nodes.admonition) -> None:
         """Visit a generic ``.. admonition::`` (converts to #notify[]).
@@ -6869,7 +6924,7 @@ class TypstTranslator(SphinxTranslator):
 
     def depart_admonition(self, node: nodes.admonition) -> None:
         """Depart a generic admonition."""
-        self._depart_admonition()
+        self._depart_admonition(node)
 
     def visit_topic(self, node: nodes.topic) -> None:
         """Visit a topic node (BLK-02/D-01/D-02/D-05/D-10).
@@ -6899,7 +6954,7 @@ class TypstTranslator(SphinxTranslator):
         if self._topic_is_contents:
             self._topic_is_contents = False
             return
-        self._depart_admonition()
+        self._depart_admonition(node)
 
     # Line block nodes (BLK-03/D-03/D-04)
 
@@ -7204,6 +7259,11 @@ class TypstTranslator(SphinxTranslator):
         own signature already defaults ``engine: "dot"``, so emitting a
         redundant default would churn every byte-identity expectation.
 
+        A diagram that is wider or taller than the space it is in is scaled
+        down to fit (see ``_fitted_diagram``). With a caption the call is held
+        back until ``depart_figure``, because the caption takes some of that
+        height.
+
         Always raises ``SkipNode``: a graphviz node keeps its DOT in
         ``node['code']`` rather than in Text children, so descending would
         leak raw source into the body.
@@ -7221,18 +7281,257 @@ class TypstTranslator(SphinxTranslator):
         if alt:
             params += f', alt: "{escape_typst_string(alt)}"'
 
-        if self.in_figure:
-            # Two-space indent mirrors visit_image's figure branch; the
-            # enclosing figure node owns the id and emits its own
-            # `[#figure(...) <label>]` anchor, so no _emit_id_anchors here
-            # (D-003 -- `:name:` lands on the figure, never on the graphviz
-            # node).
-            self.add_text(f'  render("{escaped}"{params})')
-        else:
+        diagram = f'render("{escaped}"{params})'
+
+        # The enclosing figure node owns the id and emits its own
+        # `[#figure(...) <label>]` anchor, so there is no _emit_id_anchors in
+        # the two figure branches (D-003 -- `:name:` lands on the figure,
+        # never on the graphviz node).
+        if isinstance(node.parent, nodes.figure) and any(
+            isinstance(sibling, nodes.caption) for sibling in node.parent
+        ):
+            self._captioned_diagram = diagram
+            raise nodes.SkipNode
+
+        if not self.in_figure:
             self._emit_id_anchors(node)
-            self.add_text(f'render("{escaped}"{params})\n\n')
+
+        # In a list item, and in a figure legend, which uses the same
+        # protocol, the diagram may follow text, an anchor or another block.
+        if self.in_list_item and self.list_item_needs_separator:
+            self.add_text("\n")
+
+        fitted = self._fitted_diagram(diagram, self._diagram_room(node))
+        if self.in_figure:
+            # Two-space indent mirrors visit_image's figure branch.
+            self.add_text(f"  {fitted}")
+        else:
+            self.add_text(f"{fitted}\n\n")
+
+        if self.in_list_item:
+            self.list_item_needs_separator = True
 
         raise nodes.SkipNode
+
+    @staticmethod
+    def _has_diagram(node: nodes.Node) -> bool:
+        """Return whether a graphviz diagram is drawn anywhere inside ``node``."""
+        return any(
+            type(child).__name__ == "graphviz" and "filename" not in child
+            for child in node.findall(nodes.Element)
+        )
+
+    def _legend_has_diagram(self, node: nodes.figure) -> bool:
+        """Return whether the legend of a figure contains a diagram."""
+        return any(
+            isinstance(child, nodes.legend) and self._has_diagram(child)
+            for child in node
+        )
+
+    @staticmethod
+    def _is_in_table(node: nodes.Node) -> bool:
+        """
+        Return whether ``typsphinx-room`` is defined where ``node`` is emitted.
+
+        ``_table_with_diagram_room`` defines it for its cells. A footnote is
+        emitted where it is first cited, which can be outside of the table.
+        """
+        parent = node.parent
+        while parent is not None and not isinstance(parent, nodes.footnote):
+            if isinstance(parent, nodes.table):
+                return True
+            parent = parent.parent
+        return False
+
+    # Starts the content of a block that _close_diagram_box may make breakable.
+    # The rule there must not reach the blocks inside the content, and only a
+    # style can tell it where it is. This one has no other effect, because Typst
+    # allows no page break inside a container.
+    _DIAGRAM_BOX_CONTENT = "set pagebreak(weak: true)\n"
+
+    def _open_diagram_box(self, node: nodes.Node) -> str:
+        """
+        Open an expression around a block that contains a diagram.
+
+        It defines ``typsphinx-area``, the size of the space the block is in,
+        and ``typsphinx-limit``, the height of a page, or what is left of it
+        for a table cell. The caller closes the expression with ``})``.
+
+        The block has to stay a direct part of the page: inside ``layout()``
+        it would lose its spacing, its floating placement and the page its
+        footnotes are on. So a placed probe, which takes no space, records the
+        size under a label of its own, and ``context`` reads it. Until Typst
+        has laid out the probe once, the space counts as unlimited.
+        """
+        self._diagram_box_count += 1
+        # The spaces keep it apart from the ``docname:id`` labels.
+        label = escape_typst_string(
+            f"typsphinx-area {self._current_docname()} {self._diagram_box_count}"
+        )
+        limit = "typsphinx-area.height"
+        if self._is_in_table(node):
+            limit = f"calc.min({limit}, typsphinx-room)"
+        return (
+            "({\n"
+            f'let typsphinx-probe = label("{label}")\n'
+            "place(layout(size => [#metadata(size)#typsphinx-probe]))\n"
+            "context {\n"
+            "let typsphinx-area = query(typsphinx-probe).map(it => it.value)"
+            ".at(0, default: (width: auto, height: float.inf * 1pt))\n"
+            f"let typsphinx-limit = {limit}\n"
+        )
+
+    @staticmethod
+    def _close_diagram_box() -> str:
+        """
+        Emit ``typsphinx-block``, breakable only when it cannot fit on a page.
+
+        Clues and figures stay on one page, so what does not fit there would
+        be cut off. A show rule makes the block breakable, because a clue
+        function from a ``typst_dependencies`` file need not have a parameter
+        for that. The table in a figure inherits the setting of the figure, and
+        a floating figure cannot break. ``measure()`` neither draws the content nor registers its
+        labels, footnotes and counters.
+        """
+        return (
+            "if measure(width: typsphinx-area.width, typsphinx-block).height "
+            "> typsphinx-limit + 0.01pt {\n"
+            "set pagebreak(weak: false)\n"
+            "set figure(placement: none)\n"
+            "show block.where(breakable: false): it => {\n"
+            "let fields = it.fields()\n"
+            'let body = fields.remove("body", default: none)\n'
+            # A label stays valid, because Typst still registers the original.
+            'let _ = fields.remove("label", default: none)\n'
+            "if pagebreak.weak or type(body) != content { it }\n"
+            "else { block(..fields, breakable: true, "
+            "{ set block(breakable: true); body }) }\n"
+            "}\n"
+            "typsphinx-block\n"
+            "} else { typsphinx-block }\n"
+            "}\n})\n\n"
+        )
+
+    def _table_with_diagram_room(
+        self, node: nodes.table, header: list[dict], body: list[dict]
+    ) -> str:
+        """
+        Build the ``table()`` call for a table that contains a diagram.
+
+        Typst reports the height of the whole page inside a cell, although a
+        repeated header and the inset of the cell take some of it. The emitted
+        code measures both and defines ``typsphinx-room``, the height that
+        is left for the diagrams. The header repeats as usual unless it takes
+        the whole page by itself.
+
+        Args:
+            node: The table node.
+            header: The header cells, see ``_format_table_cell``.
+            body: The other cells.
+
+        Returns:
+            One Typst code-mode expression.
+        """
+        columns = f"columns: {self._build_columns_fr_arg()}"
+        parts = [
+            self._open_diagram_box(node),
+            "let typsphinx-room = typsphinx-limit - measure(table([])).height\n",
+        ]
+        if header:
+            parts.append("let typsphinx-header = (\n")
+            parts += [self._format_table_cell(cell) for cell in header]
+            parts.append(
+                ")\n"
+                "let typsphinx-rest = typsphinx-limit - measure("
+                "width: typsphinx-area.width, "
+                f"table({columns}, ..typsphinx-header, [])).height\n"
+                "let typsphinx-repeat = typsphinx-rest > 0pt\n"
+                "if typsphinx-repeat { typsphinx-room = typsphinx-rest }\n"
+            )
+        parts.append(f"{self._DIAGRAM_BOX_CONTENT}table(\n  {columns},\n")
+        if header:
+            parts.append(
+                "  table.header(repeat: typsphinx-repeat, ..typsphinx-header),\n"
+            )
+        parts += [self._format_table_cell(cell) for cell in body]
+        parts.append(")\n}\n})")
+        return "".join(parts)
+
+    @staticmethod
+    def _fitted_diagram(diagram: str, room: str) -> str:
+        """
+        Wrap a diagram call so that it is scaled down when it does not fit.
+
+        Only Typst knows how large a diagram is and how much space there is,
+        so the emitted ``layout()`` callback decides when the document is
+        compiled. Proportions are kept and nothing is enlarged. A dimension
+        that is unlimited (an ``auto`` table column) or has no room at all
+        does not limit the diagram, and the 0.01pt allowance keeps rounding
+        noise from scaling a diagram that fits exactly.
+
+        Args:
+            diagram: Typst code-mode expression that draws the diagram.
+            room: Typst expression for the height the diagram may take. It
+                can use ``size``, ``diagram``, ``width`` and ``height``.
+
+        Returns:
+            One Typst code-mode expression, using only the standard library.
+        """
+        return (
+            "layout(size => {\n"
+            f"  let diagram = {diagram}\n"
+            "  let (width, height) = measure(diagram)\n"
+            f"  let room = {room}\n"
+            "  let factor = calc.min(\n"
+            "    1,\n"
+            "    ..((width, size.width), (height, room))\n"
+            "      .filter(((natural, limit)) => "
+            "limit > 0pt and natural > limit + 0.01pt)\n"
+            "      .map(((natural, limit)) => limit / natural),\n"
+            "  )\n"
+            "  if factor < 1 { scale(factor * 100%, reflow: true, diagram) } "
+            "else { diagram }\n"
+            "})"
+        )
+
+    def _diagram_room(self, node: nodes.Node) -> str:
+        """Return the Typst expression for the height a diagram may take."""
+        if self._is_in_table(node):
+            return "calc.min(size.height, typsphinx-room)"
+        return "size.height"
+
+    def _fitted_captioned_diagram(self, diagram: str, caption: str, room: str) -> str:
+        """
+        Build the ``figure()`` arguments for a diagram with a caption.
+
+        A figure does not break across pages, so the diagram may only take the
+        height that the caption leaves. Measuring the unscaled figure and
+        subtracting the diagram gives the rest of it: the caption with its
+        number, wrapped at the real width, and the gap. The caption is bound
+        to a variable so that it is written once.
+
+        Args:
+            diagram: Typst code-mode expression that draws the diagram.
+            caption: Typst code-mode content of the caption.
+            room: Typst expression for the height the figure may take.
+
+        Returns:
+            A spread argument for the ``figure(`` call that is already open.
+        """
+        body = self._fitted_diagram(
+            diagram,
+            room=(
+                f"{room} + height - measure("
+                "width: size.width, "
+                "figure(diagram, caption: caption, placement: none)).height"
+            ),
+        )
+        return (
+            "  ..{\n"
+            f"let caption = {{{caption}}}\n"
+            f"arguments({body}, caption: caption)\n"
+            "}"
+        )
 
     def visit_inheritance_diagram(self, node: nodes.Node) -> None:
         """Visit an inheritance_diagram node; renders a placeholder (DEG-02, D-01)."""

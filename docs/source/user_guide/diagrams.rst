@@ -54,6 +54,26 @@ Sphinx warns that numbering is disabled and no number is produced.
           "accept" -> "route" -> "respond";
       }
 
+Size
+~~~~
+
+A diagram that fits is drawn at its natural size and is never enlarged. A diagram
+that is wider than the space it is in (the text area, a list item, a table cell and
+so on), or taller than the page, is **scaled down** until it fits, with its
+proportions kept. A caption stays on the same page as its diagram.
+
+The text in a diagram shrinks with it, so a very large diagram gets very small text,
+possibly too small to read. **No warning is given** when that happens, so check large
+diagrams in the finished PDF. If one is too small, split the graph into several
+diagrams, or change its direction with ``rankdir``: ``rankdir=TB`` stacks a long
+chain from top to bottom, and ``rankdir=LR`` runs it from left to right.
+
+An admonition, a captioned table or a figure with a legend normally stays on one page.
+If it contains a diagram and is too tall for that, it continues on the next page, so
+that the diagram stays whole. In a table with a header row, the diagram also leaves
+room for the header, which is repeated on every page: a tall header makes the diagram
+smaller.
+
 Layout Engine
 ~~~~~~~~~~~~~
 
