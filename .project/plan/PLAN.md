@@ -37,6 +37,15 @@ Review depth: full
 |------|-------|------|-------|
 | T002 | Fix wave 1 cycle 1 review findings in T001 | T001 | CHANGELOG.md, CLAUDE.md, docs/source/user_guide/diagrams.rst, tests/fixtures/graphviz_fit_render_gate, tests/test_diagraph_escaping_render_gate.py, tests/test_graphviz_docs_gate.py, tests/test_graphviz_fit_render_gate.py, tests/test_graphviz_malformed_dot_gate.py, tests/test_graphviz_render_gate.py, tests/test_inline_image_visibility_render_gate.py, tests/test_translator.py, typsphinx/templates/README.md, typsphinx/translator.py |
 
+## Wave 3 — fix wave 1 cycle 2 review findings
+
+Goal: Repair the blocking findings of the wave 1 cycle 2 review without changing source task contracts.
+Review depth: full
+
+| Task | Title | Deps | Files |
+|------|-------|------|-------|
+| T003 | Fix wave 1 cycle 2 review findings in T001 | T001, T002 | CHANGELOG.md, CLAUDE.md, docs/source/user_guide/diagrams.rst, tests/fixtures/graphviz_fit_render_gate, tests/test_diagraph_escaping_render_gate.py, tests/test_graphviz_docs_gate.py, tests/test_graphviz_fit_render_gate.py, tests/test_graphviz_malformed_dot_gate.py, tests/test_graphviz_render_gate.py, tests/test_inline_image_visibility_render_gate.py, tests/test_translator.py, typsphinx/templates/README.md, typsphinx/translator.py |
+
 ## Intent coverage
 
 | Criterion | Task | Acceptance |
