@@ -3,9 +3,9 @@ id: T001
 title: Add Open Graph metadata and a share image to the documentation site
 wave: 1
 deps: []
-status: pending
-agent: null
-base: null
+status: done
+agent: build_T001
+base: f5ac069eaff2388657aef18ebc2239c9b15567ec
 worktree: null
 task_branch: null
 files:
@@ -113,3 +113,31 @@ Heavy: no
 ## Log
 
 - 2026-12-26 — created by planner (quick lane)
+- 2026-12-26 — coder build_T001: added `sphinxext-opengraph>=0.13.0` to the `docs` extra and `uv.lock` (one new package, the extra entry and its requires-dist line); extension, `html_static_path`, `ogp_image`, `ogp_image_alt` and the `twitter:card` tag in `conf.py`; `docs/og-image.typ` and the 1200x630 PNG rendered from it and looked at (approved design unchanged; the regeneration command also passes `ignore_system_fonts=True`); new `tests/test_docs_opengraph_gate.py`; `sphinxext.opengraph` in the skip conditions of the four docs gates; `typsphinx/templates/README.md` corrected.
+  - Checks: black, ruff, mypy clean. The five gate files plus `test_readthedocs_config.py`: 68 passed, 6 skipped (no `dot`). With Graphviz 15.1.1 on PATH, those and seven more docs/config test files: 122 passed. The three HTML builds of the new gate take about 10 s together. They leave out `sphinx.ext.intersphinx`, because a network failure would add a warning to one build only.
+  - AC4: base commit (`git archive` of f5ac069e; its product files equal 4402604d outside `.project/`) against the changed tree, real `conf.py` with intersphinx, separate copies and output directories. `html`: the same single warning in both (`dot` cannot be run). `typstpdf`: no warning in either; 163 pages in both, extracted text equal on every page.
+  - AC7, seen failing in scratch copies: PNG deleted, `html_static_path = ["_other"]`, and `html_static_path = []`. In each, `TestShareImageSource` failed ("is in no html_static_path directory") and so did the image checks on the English and Japanese output ("is not in the build output"): 7 failed, 6 passed.
+  - AC8: separate environments with only `--extra dev`, and with both extras but `sphinxext-opengraph` uninstalled: no failure; the classes that build the real docs skip and `TestShareImageSource` runs.
+- 2026-12-25 — orchestrator Verify (sidecar gsd-path-verify/task-t001-verify): pass, exit 0; output tail:
+  ```
+   + sphinxcontrib-devhelp==2.0.0
+   + sphinxcontrib-htmlhelp==2.1.0
+   + sphinxcontrib-jsmath==1.0.1
+   + sphinxcontrib-qthelp==2.0.0
+   + sphinxcontrib-serializinghtml==2.0.0
+   + sphinxext-opengraph==0.13.0
+   + tomli-w==1.2.0
+   + tox==4.68.3
+   + tox-uv==1.38.0
+   + tox-uv-bare==1.38.0
+   + twine==7.0.0
+   + types-docutils==0.23.0.20261122
+   + typing-extensions==4.16.0
+   + typsphinx==1.0.0 (from file:///home/yuta/.gsd-path/projects/4018706f853274cd7713143cf7ba094e230867e5ad2bfc5891d0cd69027eb98b/4b529697c911aff5766d6b9c03f122ba2ed9565d87a00e2f51ea62f3fd0642ec/verify/task-t001-verify)
+   + typst==0.15.2
+   + urllib3==2.7.0
+   + uv==0.13.6
+   + virtualenv==21.5.1
+  All done! ✨ 🍰 ✨
+  410 files would be left unchanged.
+  ```

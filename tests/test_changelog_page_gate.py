@@ -18,6 +18,7 @@ importable, matching this suite's standing ``TYPST_AVAILABLE`` pattern (see
 ``tests/test_default_typst_documents_gate.py``).
 """
 
+import importlib.util
 import re
 import subprocess
 import sys
@@ -31,6 +32,13 @@ try:
     MYST_PARSER_AVAILABLE = True
 except ImportError:
     MYST_PARSER_AVAILABLE = False
+
+# docs/source/conf.py loads this extension. find_spec() raises when the parent
+# package is missing.
+try:
+    OPENGRAPH_AVAILABLE = importlib.util.find_spec("sphinxext.opengraph") is not None
+except ModuleNotFoundError:
+    OPENGRAPH_AVAILABLE = False
 
 try:
     import typst  # noqa: F401
@@ -160,6 +168,13 @@ def html_build(tmp_path_factory):
     reason=(
         "myst-parser is required to build docs/source; it lives in the "
         "docs extra only (D-01), so a dev-only CI lane skips this class"
+    ),
+)
+@pytest.mark.skipif(
+    not OPENGRAPH_AVAILABLE,
+    reason=(
+        "sphinxext-opengraph is required to build docs/source; it lives in "
+        "the docs extra only"
     ),
 )
 @pytest.mark.slow

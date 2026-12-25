@@ -44,6 +44,7 @@ extensions = [
     # binary to rasterise diagrams for HTML. The Typst/PDF side renders the same
     # DOT source through @preview/diagraph and needs no dot binary at all.
     "sphinx.ext.graphviz",
+    "sphinxext.opengraph",
 ]
 
 templates_path = ["_templates"]
@@ -70,6 +71,25 @@ gettext_auto_build = True  # Automatically build gettext catalogs
 
 html_theme = "furo"
 html_title = f"{project} {release}"
+html_static_path = ["_static"]
+
+# -- Options for Open Graph metadata (sphinxext-opengraph) -------------------
+
+# `ogp_site_url` stays unset on purpose. On Read the Docs the extension then
+# uses READTHEDOCS_CANONICAL_URL, which names the language and version being
+# built. This file is shared by both language projects and all versions, so a
+# URL written here would be wrong for most of them. Builds outside Read the Docs
+# get relative URLs.
+
+# Joined to the site URL, so it must not start with a slash. The extension does
+# not copy the file; `html_static_path` does. The source is docs/og-image.typ.
+ogp_image = "_static/og-image.png"
+ogp_image_alt = "typsphinx: Sphinx documentation to PDF, through Typst"
+
+# The extension writes no twitter:card tag for a static image.
+ogp_custom_meta_tags = [
+    '<meta name="twitter:card" content="summary_large_image" />',
+]
 
 # -- Options for typst/typstpdf output ---------------------------------------
 

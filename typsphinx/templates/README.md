@@ -1,13 +1,21 @@
 # The `typst` template bundle
 
-This directory is the **bundle** for typsphinx's built-in registry key,
-`"typst"`. A bundle is the resolved template's parent directory: every
-file in it, not just `base.typ`, is copied wholesale to
-`<outdir>/_template/typst/` in every build where at least one document
-uses the `"typst"` key. A build whose documents all select other keys does
-not get a copy. If you land a file here, it reaches the output of all
-builds that use the bundle automatically — there is no separate asset-list
-step to update.
+This directory is the default **bundle** for typsphinx's built-in registry
+key, `"typst"`. A bundle is the resolved template's parent directory: every
+file in it, not just `base.typ`, is copied wholesale. This one is copied to
+`<outdir>/_template/typst/` only when at least one document uses the
+`"typst"` key and that key resolves to the built-in template. It is not
+copied when something else takes its place:
+
+- `typst_template` is set: the directory of that template is copied to
+  `<outdir>/_template/typst/` instead.
+- `_typst/base.typ` exists in the Sphinx source directory and neither setting
+  in this list is used: the `_typst` directory is copied there instead.
+- `typst_template_package` is set without `typst_template`: the template
+  comes from the package, and nothing is copied for this key.
+
+If you land a file here, it reaches the output of all builds that use this
+bundle automatically — there is no separate asset-list step to update.
 
 ## What's in here
 
