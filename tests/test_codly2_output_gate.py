@@ -70,8 +70,12 @@ SC2_PROJECTS = ("test-basic", "examples-basic", "examples-advanced", "docs-sourc
 # Projects whose documents must contain at least one code block in total.
 PROJECTS_WITH_CODE = ("examples-basic", "examples-advanced", "docs-source", "fixture")
 
-# Single-segment module names only (see tests/test_bibliography_docs_gate.py).
-_DOCS_EXTRA_MODULES = ("myst_parser", "sphinx_autodoc_typehints", "furo")
+_DOCS_EXTRA_MODULES = (
+    "myst_parser",
+    "sphinx_autodoc_typehints",
+    "furo",
+    "sphinxext.opengraph",
+)
 
 # The exact inline-literal texts tolerated by the C5 exemption: released
 # CHANGELOG entries quoting codly 1.3-era output. Each must still occur
@@ -100,6 +104,7 @@ _ESCAPES = {"\\": "\\", '"': '"', "n": "\n", "r": "\r", "t": "\t"}
 
 def _docs_extras_available() -> bool:
     for name in _DOCS_EXTRA_MODULES:
+        # find_spec() raises for a dotted name whose parent package is missing.
         try:
             if importlib.util.find_spec(name) is None:
                 return False
@@ -243,9 +248,9 @@ def _build(project: str, tmp_root: Path) -> Build:
 def builds(tmp_path_factory) -> dict[str, Build]:
     if not _docs_extras_available():
         pytest.skip(
-            "docs extras absent (myst-parser / sphinx-autodoc-typehints / furo): "
-            "the docs/source build aborts before reaching typsphinx -- install "
-            "the `docs` extra to run this gate."
+            "docs extras absent (myst-parser / sphinx-autodoc-typehints / furo / "
+            "sphinxext-opengraph): the docs/source build aborts before reaching "
+            "typsphinx -- install the `docs` extra to run this gate."
         )
     return {
         project: _build(project, tmp_path_factory.mktemp(f"codly2_{project}"))

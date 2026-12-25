@@ -1,0 +1,32 @@
+{
+  "canonical_project_dir": ".project",
+  "command": "verify-landed",
+  "head": "6fccd6f0f37bf536ef800925d446d58761bb489c",
+  "project_dir": ".project",
+  "tasks": [
+    {
+      "classification": "proven-landed",
+      "command": "reconcile",
+      "history": {
+        "branch": "gsd-path/M003",
+        "candidates": [
+          {
+            "base": "f5ac069eaff2388657aef18ebc2239c9b15567ec",
+            "commit": "4992b7ecf62b4b0983c513c8b46a178039380b10",
+            "valid": true
+          }
+        ],
+        "head": "6fccd6f0f37bf536ef800925d446d58761bb489c",
+        "subject": "T001: Add Open Graph metadata and a share image to the documentation site"
+      },
+      "landed_commit": "4992b7ecf62b4b0983c513c8b46a178039380b10",
+      "reasons": [],
+      "task": {
+        "base": "f5ac069eaff2388657aef18ebc2239c9b15567ec",
+        "id": "T001",
+        "status": "done",
+        "task_file": ".project/tasks/T001-docs-opengraph.md"
+      }
+    }
+  ]
+}

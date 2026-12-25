@@ -108,10 +108,16 @@ CAPTION_SENTINEL = "Thessomantic dogfood pipeline"
 # Sphinx extensions and the HTML theme the real docs builds import that are
 # NOT in the `dev` extra -- see the dependency-guard note in the module
 # docstring. `furo` is reached only by `-b html`, but it is guarded in the
-# SHARED tuple rather than separately because all three ship in the same
-# `docs` extra: there is no environment that has two of them and not the
-# third, so one check covers every build class here.
-_DOCS_EXTRA_MODULES = ("myst_parser", "sphinx_autodoc_typehints", "furo")
+# SHARED tuple rather than separately because all of them ship in the same
+# `docs` extra, so one check covers every build class here. An environment
+# synced before `sphinxext.opengraph` joined the extra lacks only that one and
+# skips as well.
+_DOCS_EXTRA_MODULES = (
+    "myst_parser",
+    "sphinx_autodoc_typehints",
+    "furo",
+    "sphinxext.opengraph",
+)
 
 # The rendered diagram's `<img src>` in the built HTML, matched by REGEX and
 # never by a hard-coded digest. Upstream names the file after a sha1 of the
@@ -166,9 +172,14 @@ def _visible_text(markup: str) -> str:
 def _docs_extras_available() -> bool:
     """True when every docs-only Sphinx extension the real docs build
     imports is installed in the running interpreter."""
-    return all(
-        importlib.util.find_spec(name) is not None for name in _DOCS_EXTRA_MODULES
-    )
+    for name in _DOCS_EXTRA_MODULES:
+        # find_spec() raises for a dotted name whose parent package is missing.
+        try:
+            if importlib.util.find_spec(name) is None:
+                return False
+        except ModuleNotFoundError:
+            return False
+    return True
 
 
 def _run_sphinx_build(
@@ -212,9 +223,9 @@ def docs_typstpdf_build(tmp_path_factory):
     if not _docs_extras_available():
         pytest.skip(
             "docs extras absent (myst-parser / sphinx-autodoc-typehints / "
-            "furo): the real docs build aborts with ExtensionError before "
-            "reaching any typsphinx code -- install the `docs` extra to run "
-            "this class."
+            "furo / sphinxext-opengraph): the real docs build aborts with "
+            "ExtensionError before reaching any typsphinx code -- install the "
+            "`docs` extra to run this class."
         )
 
     build_dir = tmp_path_factory.mktemp("docs_typstpdf_build")
@@ -249,9 +260,9 @@ def docs_html_build(tmp_path_factory):
     if not _docs_extras_available():
         pytest.skip(
             "docs extras absent (myst-parser / sphinx-autodoc-typehints / "
-            "furo): the real docs build aborts with ExtensionError before "
-            "reaching any typsphinx code -- install the `docs` extra to run "
-            "this class."
+            "furo / sphinxext-opengraph): the real docs build aborts with "
+            "ExtensionError before reaching any typsphinx code -- install the "
+            "`docs` extra to run this class."
         )
     if shutil.which("dot") is None:
         pytest.skip(

@@ -35,17 +35,14 @@ occurrences inside ``.. code-block:: rst`` are EXPECTED and must stay legal,
 which is why Class 2 matches on line start and reads the page RAW (column
 position is the whole point) rather than whitespace-collapsed.
 
-MEASURED (skip-helper trap -- do not copy the sibling's helper unchanged):
+MEASURED (skip-helper trap):
 ``importlib.util.find_spec("sphinxcontrib.bibtex")`` RAISES
 ``ModuleNotFoundError`` rather than returning ``None`` when the
 ``sphinxcontrib`` namespace parent is absent, confirmed in a clean
-interpreter. The sibling's ``_docs_extras_available()`` relies on ``find_spec``
-returning ``None``, which holds only for its single-segment module names. The
-docs-extras check below therefore uses only single-segment names
-(``myst_parser``, ``sphinx_autodoc_typehints``) and keeps bibtex out of the
-skip condition entirely -- Class 3 must NOT require bibtex, because the docs
-build is required to work without it. The ``try/except ModuleNotFoundError``
-below is belt-and-braces in case a dotted name is ever added.
+interpreter. The docs-extras check below catches that, because
+``sphinxext.opengraph`` is a dotted name too. Bibtex stays out of the skip
+condition entirely -- Class 3 must NOT require bibtex, because the docs build is
+required to work without it.
 
 MEASURED (locale): per CLAUDE.md, Sphinx localises warning/error BODIES to the
 host ``LANG`` but never the severity token. No assertion in this module
@@ -68,9 +65,12 @@ USER_GUIDE_INDEX_RST_PATH = DOCS_SOURCE_DIR / "user_guide" / "index.rst"
 DOCS_CONF_PY_PATH = DOCS_SOURCE_DIR / "conf.py"
 
 # Sphinx extensions the real docs build imports that are NOT in the `dev`
-# extra -- see the skip-helper note in the module docstring. Single-segment
-# names only, deliberately.
-_DOCS_EXTRA_MODULES = ("myst_parser", "sphinx_autodoc_typehints")
+# extra -- see the skip-helper note in the module docstring.
+_DOCS_EXTRA_MODULES = (
+    "myst_parser",
+    "sphinx_autodoc_typehints",
+    "sphinxext.opengraph",
+)
 
 # A column-0 reference-list directive: the one shape D014 forbids on this page.
 _LIVE_DIRECTIVE_RE = re.compile(r"^\.\. (foot)?bibliography::", re.MULTILINE)
@@ -147,8 +147,9 @@ def docs_typstpdf_build(tmp_path_factory):
     """
     if not _docs_extras_available():
         pytest.skip(
-            "docs extras absent (myst-parser / sphinx-autodoc-typehints): the "
-            "real docs build aborts with ExtensionError before reaching any "
+            "docs extras absent (myst-parser / sphinx-autodoc-typehints / "
+            "sphinxext-opengraph): the real docs build aborts with "
+            "ExtensionError before reaching any "
             "typsphinx code -- install the `docs` extra to run this class."
         )
 
