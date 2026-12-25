@@ -1,29 +1,28 @@
 """
-Gate pinning the shape of `.github/workflows/ci.yml`'s test matrix (M014).
+Gate pinning where the test suite runs: `ci.yml` and `macos.yml`.
 
-GitHub-hosted macOS arm64 runners are frequently never acquired, which turned whole
-CI runs red although macOS never caught a unique defect. The owner ruled that the
-`test` job keeps exactly one macOS lane, `Test Python 3.14 on macos-latest`, inside
-the existing matrix, and that this lane alone is job-level `continue-on-error` — so a
-failed or cancelled macOS job still shows its own status on the run page while the
-run conclusion stays green. Every required check on `main` must keep its exact name.
+GitHub often assigns no runner to a hosted macOS job. Such a job is cancelled, and
+the run ends as `failure` even when the job is `continue-on-error`. macOS therefore
+has its own workflow, which runs once a week and on manual dispatch, so that a
+missing runner never turns a CI run red. Everything in `ci.yml` is blocking.
 
 This module asserts:
 
-- **SC1:** the `test` matrix (product of `os` x `python-version`, minus `exclude`,
-  with `include` applied) renders exactly the seven expected job names, and every
-  combination resolves a `tox-env`.
-- **SC2:** `continue-on-error` evaluates true only for the macOS combination and is
-  absent or false on every other job and on every step in the workflow; no step
-  swallows failure via `|| true` and the `test` job carries no job-level `if:`.
-- **SC3:** the six required-check names are produced byte-identically.
+- `ci.yml`: the `test` matrix (product of `os` x `python-version`, minus `exclude`,
+  with `include` applied) renders exactly the six ubuntu/windows x Python 3.12-3.14
+  job names, and every combination resolves its `tox-env`. No job runs on macOS, no
+  job or step is `continue-on-error`, no step swallows failure via `|| true`, and
+  the `test` job carries no job-level `if:`.
+- `ci.yml` produces the six required-check names of `main` byte-identically.
+- `macos.yml`: the triggers are exactly one weekly schedule, at another time than
+  `drift.yml`, and `workflow_dispatch`. Its one job runs the steps of the CI `test`
+  job on `macos-latest` with Python 3.14, read-only and not `continue-on-error`.
 
-Implementation: PyYAML (available transitively in the dev env) parses the workflow.
-PyYAML reads the bare `on:` key as boolean True, which this gate never needs. The
-only `${{ }}` expressions evaluated are `matrix.<key>` substitutions and the
-`matrix.<key> == '<literal>'` comparison; any other expression form fails loudly
-rather than being guessed. Vacuous-pass guards assert the file exists, parses and
-the matrix is non-empty.
+Implementation: PyYAML (available transitively in the dev env) parses the workflows.
+It reads the bare `on:` key as boolean True. The only `${{ }}` expressions evaluated
+are `matrix.<key>` substitutions; any other expression form fails loudly rather than
+being guessed. Vacuous-pass guards assert each file exists, parses and the matrix is
+non-empty.
 """
 
 import itertools
@@ -34,7 +33,7 @@ from typing import Any
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-CI_YML_PATH = REPO_ROOT / ".github" / "workflows" / "ci.yml"
+WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
 
 EXPECTED_TEST_JOB_NAMES = {
     "Test Python 3.12 on ubuntu-latest",
@@ -43,7 +42,6 @@ EXPECTED_TEST_JOB_NAMES = {
     "Test Python 3.12 on windows-latest",
     "Test Python 3.13 on windows-latest",
     "Test Python 3.14 on windows-latest",
-    "Test Python 3.14 on macos-latest",
 }
 
 REQUIRED_CHECK_NAMES = {
@@ -56,17 +54,14 @@ REQUIRED_CHECK_NAMES = {
 }
 
 _SUBST_RE = re.compile(r"\$\{\{\s*matrix\.([A-Za-z0-9_-]+)\s*\}\}")
-_EQ_RE = re.compile(r"^\$\{\{\s*matrix\.([A-Za-z0-9_-]+)\s*==\s*'([^']*)'\s*\}\}$")
 
 
-def _load_workflow() -> dict[str, Any]:
-    assert CI_YML_PATH.is_file(), (
-        f"{CI_YML_PATH} is missing — the CI matrix gate would pass vacuously "
-        "while no CI workflow pins the test lanes at all."
-    )
-    data = yaml.safe_load(CI_YML_PATH.read_text(encoding="utf-8"))
+def _load_workflow(filename: str) -> dict[Any, Any]:
+    path = WORKFLOWS_DIR / filename
+    assert path.is_file(), f"{path} is missing — the test lanes it runs are gone."
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
     assert isinstance(data, dict) and isinstance(data.get("jobs"), dict), (
-        "ci.yml did not parse to a mapping with a `jobs` table — GitHub Actions "
+        f"{filename} did not parse to a mapping with a `jobs` table — GitHub Actions "
         "would reject the workflow and no check would run."
     )
     return data
@@ -111,15 +106,13 @@ def _render(template: str, combo: dict[str, Any]) -> str:
     return rendered
 
 
-def _eval_continue_on_error(value: Any, combo: dict[str, Any]) -> bool:
-    if value is None or isinstance(value, bool):
-        return bool(value)
-    match = _EQ_RE.match(str(value).strip())
-    assert match, (
-        f"unsupported continue-on-error expression {value!r}; extend this gate "
-        "before changing which jobs may fail without failing the run."
-    )
-    return str(combo.get(match.group(1))) == match.group(2)
+def _render_all(value: Any, combo: dict[str, Any]) -> Any:
+    """Render every string inside a parsed YAML value."""
+    if isinstance(value, dict):
+        return {k: _render_all(v, combo) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_render_all(v, combo) for v in value]
+    return _render(value, combo) if isinstance(value, str) else value
 
 
 def _test_job(workflow: dict[str, Any]) -> dict[str, Any]:
@@ -136,8 +129,8 @@ def _test_combos(job: dict[str, Any]) -> list[dict[str, Any]]:
     return combos
 
 
-def test_test_matrix_renders_exactly_seven_lanes_with_one_macos() -> None:
-    job = _test_job(_load_workflow())
+def test_test_matrix_renders_exactly_six_ubuntu_and_windows_lanes() -> None:
+    job = _test_job(_load_workflow("ci.yml"))
     combos = _test_combos(job)
     names = [_render(job["name"], c) for c in combos]
     assert len(names) == len(set(names)), (
@@ -145,10 +138,9 @@ def test_test_matrix_renders_exactly_seven_lanes_with_one_macos() -> None:
         "check name."
     )
     assert set(names) == EXPECTED_TEST_JOB_NAMES, (
-        "the test matrix no longer yields ubuntu/windows x py3.12-3.14 plus exactly "
-        f"one macOS py3.14 lane; got {sorted(names)}, expected "
-        f"{sorted(EXPECTED_TEST_JOB_NAMES)}. Extra macOS lanes reintroduce the "
-        "runner-acquisition red runs; missing lanes drop coverage."
+        "the test matrix no longer yields exactly ubuntu/windows x py3.12-3.14; got "
+        f"{sorted(names)}, expected {sorted(EXPECTED_TEST_JOB_NAMES)}. macOS belongs "
+        "in macos.yml; missing lanes drop coverage."
     )
     for c in combos:
         assert c.get("tox-env") == f"py{str(c['python-version']).replace('.', '')}", (
@@ -158,38 +150,31 @@ def test_test_matrix_renders_exactly_seven_lanes_with_one_macos() -> None:
         assert (
             _render(job["runs-on"], c) == c["os"]
         ), f"runs-on for {c} does not resolve to its os label."
-    for name, other in _load_workflow()["jobs"].items():
-        if name == "test":
-            continue
-        assert "macos" not in str(other.get("runs-on", "")).lower(), (
-            f"job {name!r} runs on macOS outside the test matrix — the single macOS "
-            "lane must stay matrix-generated."
-        )
 
 
-def test_continue_on_error_is_job_level_and_macos_only() -> None:
-    workflow = _load_workflow()
-    job = _test_job(workflow)
-    combos = _test_combos(job)
-    for c in combos:
-        coe = _eval_continue_on_error(job.get("continue-on-error"), c)
-        expected = c["os"] == "macos-latest"
-        assert coe is expected, (
-            f"continue-on-error evaluates {coe} for {c}; only the macOS lane may be "
-            "non-blocking — a non-blocking ubuntu/windows lane hides real failures, "
-            "a blocking macOS lane turns runs red on runner shortages."
-        )
-    assert "if" not in job, (
-        "the `test` job carries a job-level `if:` — the macOS lane must run and show "
-        "its own status, not be skipped."
-    )
-    for name, other in workflow["jobs"].items():
-        if name != "test":
-            assert not other.get("continue-on-error"), (
-                f"job {name!r} is continue-on-error — its failures would no longer "
-                "fail the run."
+def test_no_ci_job_runs_on_macos() -> None:
+    for name, job in _load_workflow("ci.yml")["jobs"].items():
+        matrix = (job.get("strategy") or {}).get("matrix")
+        for c in _expand_matrix(matrix) if matrix else [{}]:
+            runs_on = str(_render_all(job.get("runs-on"), c))
+            assert "macos" not in runs_on.lower(), (
+                f"job {name!r} runs on {runs_on} — a macOS job that never gets a "
+                "runner fails the whole CI run; it belongs in macos.yml."
             )
-        for step in other.get("steps") or []:
+
+
+def test_every_ci_job_is_blocking() -> None:
+    workflow = _load_workflow("ci.yml")
+    assert "if" not in _test_job(workflow), (
+        "the `test` job carries a job-level `if:` — a skipped lane reports success "
+        "without running the tests."
+    )
+    for name, job in workflow["jobs"].items():
+        assert not job.get("continue-on-error"), (
+            f"job {name!r} is continue-on-error — its failures would no longer "
+            "fail the run."
+        )
+        for step in job.get("steps") or []:
             assert "continue-on-error" not in step, (
                 f"a step in job {name!r} sets continue-on-error — step-level "
                 "suppression turns a failing job green and hides the failure."
@@ -200,7 +185,7 @@ def test_continue_on_error_is_job_level_and_macos_only() -> None:
 
 
 def test_required_check_names_are_unchanged() -> None:
-    workflow = _load_workflow()
+    workflow = _load_workflow("ci.yml")
     produced: set[str] = set()
     for name, job in workflow["jobs"].items():
         if name == "test":
@@ -212,3 +197,45 @@ def test_required_check_names_are_unchanged() -> None:
         f"required checks {sorted(missing)} are no longer produced by ci.yml — "
         "branch protection on main would wait on them forever and block every merge."
     )
+
+
+def test_macos_workflow_runs_only_weekly_and_on_dispatch() -> None:
+    triggers = _load_workflow("macos.yml")[True]
+    assert isinstance(triggers, dict) and set(triggers) == {
+        "schedule",
+        "workflow_dispatch",
+    }, (
+        f"macos.yml triggers are {triggers!r}; on any event but schedule and "
+        "workflow_dispatch a missing macOS runner marks pushes or pull requests red."
+    )
+    crons = [entry["cron"] for entry in triggers["schedule"]]
+    assert len(crons) == 1 and re.fullmatch(
+        r"\d+ \d+ \* \* [0-6]", crons[0]
+    ), f"macos.yml schedule {crons} is not one run a week."
+    drift_schedule = _load_workflow("drift.yml")[True]["schedule"]
+    assert crons[0] not in [
+        entry["cron"] for entry in drift_schedule
+    ], "macos.yml and drift.yml start at the same minute."
+
+
+def test_macos_workflow_runs_the_ci_test_steps_on_python_314() -> None:
+    workflow = _load_workflow("macos.yml")
+    assert workflow.get("permissions") == {
+        "contents": "read"
+    }, "macos.yml only checks out and tests; it needs no other permission."
+    assert len(workflow["jobs"]) == 1, "macos.yml must have exactly one job."
+    (job,) = workflow["jobs"].values()
+    assert job["runs-on"] == "macos-latest"
+    assert job["name"] == "Test Python 3.14 on macos-latest"
+    assert not {"if", "strategy", "continue-on-error", "permissions"} & set(job), (
+        "the macOS job must be one plain lane that always runs, shows its failures "
+        "and gets no extra permissions."
+    )
+    commands = [step.get("run") for step in job["steps"]]
+    assert "uv python install 3.14" in commands
+    assert "uv run tox -e py314" in commands
+    lane = {"os": "macos-latest", "python-version": "3.14", "tox-env": "py314"}
+    ci_steps = _test_job(_load_workflow("ci.yml"))["steps"]
+    assert job["steps"] == _render_all(
+        ci_steps, lane
+    ), "the macos.yml steps differ from the ci.yml `test` steps; change both."

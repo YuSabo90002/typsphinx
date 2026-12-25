@@ -3,9 +3,9 @@ id: T002
 title: Move the macOS tests into their own weekly workflow
 wave: 1
 deps: []
-status: pending
-agent: null
-base: null
+status: done
+agent: build_T002
+base: 88798083714009a9778f99375a544eac6851197d
 worktree: null
 task_branch: null
 files:
@@ -61,3 +61,30 @@ Heavy: no
 ## Log
 
 - 2026-12-26 — created by planner (quick lane)
+- 2026-12-26 — build_T002: macOS left the `ci.yml` matrix (with `exclude`, `continue-on-error` and their comments); new `macos.yml` runs the CI test steps on `macos-latest`, Python 3.14, Wednesdays 03:17 UTC and on dispatch, `contents: read`. The gate test pins both files, including that the macOS steps equal the CI test steps; `CLAUDE.md` corrected.
+  - Checks: gate test 6 passed; `black --check .`, `ruff check .`, `mypy typsphinx/` clean; `actionlint` 1.7.12 (through `nix run`) clean on both workflows. `macos.yml` has not run: it must be on `main` first.
+  - Seen failures, in a scratch copy (unchanged copy: 6 passed): macOS back in the CI matrix → 2 failed (six lanes, no macOS job); `push` added to `macos.yml` → 1 failed (triggers); `macos.yml` missing → 2 failed (file missing); extra: tox env py313 in `macos.yml` → 1 failed (steps).
+  - Other macOS CI statements, not changed: `tests/test_codly2_render_gate.py:23` ("CI runs ubuntu/windows/macos", imprecise now); `CHANGELOG.md:125` and `:380` (entries of released versions).
+- 2026-12-25 — orchestrator Verify (sidecar gsd-path-verify/task-t002-verify): pass, exit 0; output tail:
+  ```
+   + sphinxcontrib-bibtex==2.7.0
+   + sphinxcontrib-devhelp==2.0.0
+   + sphinxcontrib-htmlhelp==2.1.0
+   + sphinxcontrib-jsmath==1.0.1
+   + sphinxcontrib-qthelp==2.0.0
+   + sphinxcontrib-serializinghtml==2.0.0
+   + tomli-w==1.2.0
+   + tox==4.68.3
+   + tox-uv==1.38.0
+   + tox-uv-bare==1.38.0
+   + twine==7.0.0
+   + types-docutils==0.23.0.20261122
+   + typing-extensions==4.16.0
+   + typsphinx==1.0.0 (from file:///home/yuta/.gsd-path/projects/4018706f853274cd7713143cf7ba094e230867e5ad2bfc5891d0cd69027eb98b/4b529697c911aff5766d6b9c03f122ba2ed9565d87a00e2f51ea62f3fd0642ec/verify/task-t002-verify)
+   + typst==0.15.2
+   + urllib3==2.7.0
+   + uv==0.13.6
+   + virtualenv==21.5.1
+  All done! ✨ 🍰 ✨
+  1 file would be left unchanged.
+  ```
