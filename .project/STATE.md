@@ -1,15 +1,15 @@
 ---
 pipeline: gsd-path/v2
 project: typsphinx
-milestone: terms-acks-samp
-phase: shipped
+milestone: field-blocks-literals
+phase: plan
                     # inspect only for brownfield; greenfield starts at define
                     # roadmap only in program flow (CHARTER.md exists)
 status: done
-branch: gsd-path/M007
+branch: gsd-path/M008
                     # the router rebinds before any next-milestone file change
                     # the bound branch is never main; ship integrates it there
-archive: .project/archive/007-terms-acks-samp
+archive: null
 integration_default: pull-request
 integration: pull-request
 integration_source: default
@@ -102,3 +102,9 @@ it on completion. If this file and the artifacts disagree, the artifacts win
 - 2026-12-27 — ship — build done; final review pending
 - 2026-12-27 — ship — final gate passed; shipping approval pending
 - 2026-12-27 — shipped — archive preflight passed; shipment recorded
+- 2026-12-27 — inspect — router bound next milestone at base 700a17509ee623ea964ef03699f7ba7c86a25071; previous integration 700a17509ee623ea964ef03699f7ba7c86a25071
+- 2026-12-27 — inspect — inspection artifacts passed
+- 2026-12-27 — define — definition started
+- 2026-12-27 — define — milestone intent approved
+- 2026-12-27 — plan — planning started
+- 2026-12-27 — plan — plan approved
