@@ -1,15 +1,15 @@
 ---
 pipeline: gsd-path/v2
 project: typsphinx
-milestone: docs-ogp
+milestone: container-markup
 phase: shipped
                     # inspect only for brownfield; greenfield starts at define
                     # roadmap only in program flow (CHARTER.md exists)
 status: done
-branch: gsd-path/M003
+branch: gsd-path/M004
                     # the router rebinds before any next-milestone file change
                     # the bound branch is never main; ship integrates it there
-archive: .project/archive/003-docs-ogp
+archive: .project/archive/004-container-markup
 integration_default: pull-request
 integration: pull-request
 integration_source: default
@@ -48,6 +48,16 @@ it on completion. If this file and the artifacts disagree, the artifacts win
 - 2026-12-24 — ship — final gate passed; shipping approval pending
 - 2026-12-24 — shipped — archive preflight passed; shipment recorded
 - 2026-12-26 — inspect — next milestone bound at base 4402604ddeebe9da633cd6698a5f213f881d9fe6; previous landing 4402604ddeebe9da633cd6698a5f213f881d9fe6
+- 2026-12-26 — inspect — inspection artifacts passed
+- 2026-12-26 — define — definition started
+- 2026-12-26 — define — milestone intent approved
+- 2026-12-26 — plan — planning started
+- 2026-12-26 — plan — plan approved
+- 2026-12-26 — build — build started
+- 2026-12-26 — ship — build done; final review pending
+- 2026-12-26 — ship — final gate passed; shipping approval pending
+- 2026-12-26 — shipped — archive preflight passed; shipment recorded
+- 2026-12-26 — inspect — next milestone bound at base 41b70bebed3dd2ea576d03e05501610404a3b521; previous landing 41b70bebed3dd2ea576d03e05501610404a3b521
 - 2026-12-26 — inspect — inspection artifacts passed
 - 2026-12-26 — define — definition started
 - 2026-12-26 — define — milestone intent approved

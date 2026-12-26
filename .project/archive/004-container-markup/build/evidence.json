@@ -1,0 +1,80 @@
+{
+  "canonical_project_dir": ".project",
+  "command": "verify-landed",
+  "head": "1369fedc0d1ad26fe4864a5a2f5e0a0f0fda4567",
+  "project_dir": ".project",
+  "tasks": [
+    {
+      "classification": "proven-landed",
+      "command": "reconcile",
+      "history": {
+        "branch": "gsd-path/M004",
+        "candidates": [
+          {
+            "base": "88798083714009a9778f99375a544eac6851197d",
+            "commit": "b0f2115a7c0b316f44f47d260c63edeb86e98097",
+            "valid": true
+          }
+        ],
+        "head": "1369fedc0d1ad26fe4864a5a2f5e0a0f0fda4567",
+        "subject": "T001: Keep constructs whole in table cells and inline markup valid in every container"
+      },
+      "landed_commit": "b0f2115a7c0b316f44f47d260c63edeb86e98097",
+      "reasons": [],
+      "task": {
+        "base": "88798083714009a9778f99375a544eac6851197d",
+        "id": "T001",
+        "status": "done",
+        "task_file": ".project/tasks/T001-container-markup.md"
+      }
+    },
+    {
+      "classification": "proven-landed",
+      "command": "reconcile",
+      "history": {
+        "branch": "gsd-path/M004",
+        "candidates": [
+          {
+            "base": "88798083714009a9778f99375a544eac6851197d",
+            "commit": "cd09b5cf2a144eb484a392e1613c7e2af19959d1",
+            "valid": true
+          }
+        ],
+        "head": "1369fedc0d1ad26fe4864a5a2f5e0a0f0fda4567",
+        "subject": "T002: Move the macOS tests into their own weekly workflow"
+      },
+      "landed_commit": "cd09b5cf2a144eb484a392e1613c7e2af19959d1",
+      "reasons": [],
+      "task": {
+        "base": "88798083714009a9778f99375a544eac6851197d",
+        "id": "T002",
+        "status": "done",
+        "task_file": ".project/tasks/T002-macos-workflow.md"
+      }
+    },
+    {
+      "classification": "proven-landed",
+      "command": "reconcile",
+      "history": {
+        "branch": "gsd-path/M004",
+        "candidates": [
+          {
+            "base": "16b74ca590d92abfda6680b7352c6434d238012b",
+            "commit": "851434847eb883abd07737efc0e5b22f10e3ca2a",
+            "valid": true
+          }
+        ],
+        "head": "1369fedc0d1ad26fe4864a5a2f5e0a0f0fda4567",
+        "subject": "T003: Fix wave 1 cycle 1 review findings in T001"
+      },
+      "landed_commit": "851434847eb883abd07737efc0e5b22f10e3ca2a",
+      "reasons": [],
+      "task": {
+        "base": "16b74ca590d92abfda6680b7352c6434d238012b",
+        "id": "T003",
+        "status": "done",
+        "task_file": ".project/tasks/T003-fix-wave-1-cycle-1.md"
+      }
+    }
+  ]
+}
