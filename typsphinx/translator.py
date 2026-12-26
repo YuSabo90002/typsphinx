@@ -522,9 +522,10 @@ def render_include_guard(edge_key: str, include_relpath: str) -> str:
 #: gets them after codly, so everything else about the block is codly's own.
 #:
 #: ``markup`` has one entry for each line with markup: its number and its pieces. A
-#: piece has two positions in the line, in bytes, whether it takes the color of the
-#: code next to it, and a function that gets ``slice(from, to)``, the highlighted
-#: code between two positions of the piece, and returns the content to print.
+#: piece has two positions in the line, in bytes, and a function that returns the
+#: content to print. The function gets two others: ``slice(from, to)`` is the
+#: highlighted code between two positions of the piece, and ``beside(at, body)`` gives
+#: something that is not code the color of the code in front of a position.
 _CODE_WITH_MARKUP = """\
 let typsphinx-code(code, markup, ..options) = {
   let offset = options.named().at("offset", default: 0)
@@ -601,21 +602,21 @@ let typsphinx-code(code, markup, ..options) = {
       if size > 0 { break }
       part
     }
-    let position = 0
-    for (from, to, colored, piece) in pieces {
-      if position < from { cut(position, from) }
-      let body = piece((start, end) => cut(from + start, from + end))
-      if colored {
-        let end = 0
-        for (part, size) in parts {
-          end += size
-          if size > 0 and end >= to {
-            body = color(part, body)
-            break
-          }
-        }
+    let beside(at, body) = {
+      let end = 0
+      for (part, size) in parts {
+        end += size
+        if size > 0 and end >= at { return color(part, [#body]) }
       }
-      body
+      [#body]
+    }
+    let position = 0
+    for (from, to, piece) in pieces {
+      if position < from { cut(position, from) }
+      piece(
+        (start, end) => cut(from + start, from + end),
+        (at, body) => beside(from + at, body),
+      )
       position = to
     }
     if position < length { cut(position, length) }
@@ -1896,7 +1897,9 @@ class TypstTranslator(SphinxTranslator):
             content = node.astext()
             if content:  # Only add non-empty content
                 self._begin_inline_leaf()
-                if self._inline_concat_context() is not None:
+                if self._code_text is not None:
+                    self.add_text(self._beside_code(f"{{{content}\n}}"))
+                elif self._inline_concat_context() is not None:
                     self.add_text(f"{{{content}\n}}")
                 else:
                     self.add_text(content)
@@ -3001,14 +3004,6 @@ class TypstTranslator(SphinxTranslator):
     #: Where ``raw()`` ends a line.
     _LINE_END = re.compile("\r\n|[\n\v\f\r\x85\u2028\u2029]")
 
-    #: Markup that prints something that is not in the code.
-    _MORE_THAN_CODE = (
-        nodes.footnote_reference,
-        nodes.abbreviation,
-        nodes.math,
-        nodes.raw,
-    )
-
     #: Elements that stay whole although their text can hold a line end. The
     #: text is source code, or is not what is printed.
     _UNSPLITTABLE = (nodes.math, nodes.raw, nodes.image)
@@ -3053,6 +3048,18 @@ class TypstTranslator(SphinxTranslator):
         start = self._typst_length("".join(self._code_text))
         self._code_text.append(code)
         return f"typsphinx-slice({start}, {start + self._typst_length(code)})"
+
+    def _beside_code(self, expression: str) -> str:
+        """
+        Return ``expression``, which prints something that is not code.
+
+        In the markup of a code block it takes the color of the code in front of
+        it. The code in the same markup keeps its own colors.
+        """
+        if self._code_text is None:
+            return expression
+        place = self._typst_length("".join(self._code_text))
+        return f"typsphinx-beside({place}, {expression})"
 
     @staticmethod
     def _typst_length(text: str) -> int:
@@ -3186,14 +3193,15 @@ class TypstTranslator(SphinxTranslator):
         text, and the markup stands next to it::
 
             typsphinx-code(raw("some bold text", block: true), (
-            (1, (5, 9, false, typsphinx-slice => {strong({typsphinx-slice(0, 4)})
+            (1, (5, 9, (typsphinx-slice, typsphinx-beside) => {
+            strong({typsphinx-slice(0, 4)})
             }),),
             ), ...)
 
         ``_CODE_WITH_MARKUP`` puts the two together. Images, notes and other
         things that are not code have a place in the line but no text. If a line
-        would be empty or begin with a space without them, a character that is not
-        printed stands in, because codly reads the indentation from the text.
+        holds nothing else, a character that is not printed stands in, because codly
+        leaves out an empty last line.
 
         Markup nodes without text between them are one piece, because some of them
         are written together: a reference with a target behind it, for example.
@@ -3231,12 +3239,7 @@ class TypstTranslator(SphinxTranslator):
                 code_text: list[str] = []
                 piece = self._capture_inline(run, code_text)
                 if piece:
-                    more = any(
-                        isinstance(inner, self._MORE_THAN_CODE)
-                        for child in run
-                        for inner in child.findall()
-                    )
-                    piece = f"{str(more).lower()}, typsphinx-slice => {{{piece}\n}}"
+                    piece = f"(typsphinx-slice, typsphinx-beside) => {{\n{piece}\n}}"
                     parts.append(("".join(code_text), piece))
 
             text = ""
@@ -3244,12 +3247,12 @@ class TypstTranslator(SphinxTranslator):
             for index, (code, piece_code) in enumerate(parts):
                 if piece_code is not None:
                     behind = "".join(part[0] for part in parts[index:])
-                    if not text.strip(" ") and behind[:1] in ("", " "):
+                    if not text.strip(" ") and not behind.strip(" "):
                         start = self._typst_length(text)
                         # Another one in each line tells the lines apart.
                         text += chr(self._FILLER_START + number % 0xFFFE)
                         end = self._typst_length(text)
-                        pieces += f" ({start}, {end}, false, _ => none),"
+                        pieces += f" ({start}, {end}, (..) => none),"
                     start = self._typst_length(text)
                     end = start + self._typst_length(code)
                     pieces += f" ({start}, {end}, {piece_code}),"
@@ -4270,7 +4273,7 @@ class TypstTranslator(SphinxTranslator):
             # D-03 reuse branch: a bare code-mode call, no bracket-wrap --
             # <label> as a function ARGUMENT is a plain code-mode Label
             # value (unlike the definition form's label-ATTACHMENT postfix).
-            self.add_text(f"footnote(<{label}>)")
+            self.add_text(self._beside_code(f"footnote(<{label}>)"))
         else:
             # D-03 definition branch: bracket-wrap for the <label>
             # attachment postfix (Phase 11 precedent). Body sourced via
@@ -4284,10 +4287,11 @@ class TypstTranslator(SphinxTranslator):
                     child.walkabout(self)
             body_content = "".join(body)
             if collected is None:
-                self.add_text(f"[#footnote({{{body_content}}})<{label}>]")
+                mark = f"[#footnote({{{body_content}}})<{label}>]"
             else:
                 collected.append((label, body_content))
-                self.add_text(f"footnote(<{label}>)")
+                mark = f"footnote(<{label}>)"
+            self.add_text(self._beside_code(mark))
 
         self._end_inline_leaf()
 
@@ -7097,10 +7101,10 @@ class TypstTranslator(SphinxTranslator):
         # `typst_use_mitex` option and its LaTeX converter are gone).
         if is_typst_native:
             # Requirement 5.2: Typst native inline math syntax
-            self.add_text(f"${math_content}$")
+            self.add_text(self._beside_code(f"${math_content}$"))
         else:
             # Requirement 4.3: LaTeX math via mitex (no # prefix in code mode)
-            self.add_text(f"mi(`{math_content}`)")
+            self.add_text(self._beside_code(f"mi(`{math_content}`)"))
 
         # Task 6.3: Add label if present
         if "ids" in node and node["ids"]:
@@ -7744,15 +7748,16 @@ class TypstTranslator(SphinxTranslator):
         (D-Disc-3).
         """
         explanation = node.get("explanation", "")
-        if self._code_text is not None:
-            # The role keeps the line ends and the indentation of the source.
-            explanation = " ".join(explanation.split())
-        if explanation and node.astext() not in ("*", "/"):
-            dummy_text = nodes.Text(f" ({explanation})")
-            # The explanation is not in the code of a code block.
-            code_text, self._code_text = self._code_text, None
-            self.visit_Text(dummy_text)
-            self._code_text = code_text
+        if not explanation or node.astext() in ("*", "/"):
+            return
+        if self._code_text is None:
+            self.visit_Text(nodes.Text(f" ({explanation})"))
+            return
+        # The role keeps the line ends and the indentation of the source.
+        text = escape_typst_string(f" ({' '.join(explanation.split())})")
+        self._begin_inline_leaf()
+        self.add_text(self._beside_code(f'text("{text}")'))
+        self._end_inline_leaf()
 
     # Graceful-degrade net for out-of-scope graphical nodes (Issue #114,
     # DEG-01/DEG-02): unlike visit_index's silent skip, these nodes must

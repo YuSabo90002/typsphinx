@@ -1420,8 +1420,8 @@ def test_parsed_literal_children_are_rendered(simple_document, mock_builder):
 
     assert (
         'typsphinx-code(raw("bold text", block: true), (\n'
-        "(1, (0, 4, false, "
-        "typsphinx-slice => {strong({typsphinx-slice(0, 4)})\n}),),\n"
+        "(1, (0, 4, (typsphinx-slice, typsphinx-beside) => {\n"
+        "strong({typsphinx-slice(0, 4)})\n}),),\n"
         "), number-enabled: false)\n"
     ) in output
     assert literal_block.astext() == "bold text"

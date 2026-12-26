@@ -606,7 +606,9 @@ SNIPPETS = {
         return «first(»value, "«\\n» z")  # long «comment that goes on, and on, and» \
 on until the line «is too long for the page and wraps»
 @«decorator».name
-«async def g(): pass»""",
+«async def g(): pass»
+«print(x, "text"») + «z = y + 1»
+«for x in "abc"»: «a = b  # rest»""",
     "html": """\
 <«p» class="a">te«xt &amp;» <!«-- com» ment --></p>
 <«script»>var «x» = 1; // c«om»</script>""",
@@ -619,6 +621,13 @@ echo «done»  «#» comment""",
     "json": """\
 {«"key"»: [1, «2.5e3», true, "va«lue é»"],
  "o": {«"n"»: null}«}»""",
+    # The place of the dash decides on its color. Only images can stand in front of a
+    # space, so this one is not for the other kinds.
+    "yaml": """\
+list: true
+« - x»: "s" # c
+« - *ref»
+key: «2.5»""",
     "c": """\
 «/*» open
  comment «*/» int x = «42»;
@@ -645,7 +654,19 @@ COLORED_KINDS: dict[str, Callable[[str], str]] = {
     "target": wrapped("_`", "`"),
     # The code next to an image is not in the markup.
     "between-images": wrapped("|img|\\ ", "\\ |img|"),
+    # These print something that is not code, which is ``ADDITION``. The explanation
+    # begins at the first parenthesis, so code with one needs other markup.
+    "abbreviation": lambda text: (
+        f"**{escaped(text)}**" if "(" in text else f":abbr:`{escaped(text)} (§§)`"
+    ),
+    "strong-footnote": wrapped("**", "**\\ [#one]_"),
+    "link-footnote": wrapped("`", " <https://a.example/>`__\\ [#one]_"),
+    "strong-raw": wrapped("**", "**\\ :typ:`[§]`"),
+    "footnote-strong": wrapped("[#one]_\\ **", "**"),
 }
+
+#: Note marks, explanations and raw content in the documents of ``COLORED_KINDS``.
+ADDITION = re.compile(r"\(§§\)|§")
 
 
 def colored_case(language: str, kind: str, options: str = "") -> Case:
@@ -661,11 +682,12 @@ def colored_case(language: str, kind: str, options: str = "") -> Case:
             marked += "\\ "
     return Case(
         f"colors-{language}-{kind}{'-numbered' if options else ''}",
+        '.. raw:: typst\n\n   set footnote(numbering: _ => "§")\n\n'
         f".. highlight:: {language}\n\nBODY\n\n{parsed(escaped(''.join(parts)), options)}"
-        f"\n\nMIDDLE\n\n{parsed(marked, options)}\n\nCLOSE",
+        f"\n\nMIDDLE\n\n{parsed(marked, options)}\n\nCLOSE\n\n.. [#one] notetext",
         ["BODY", "MIDDLE", "CLOSE"],
         images={"BODY": 2 * (len(parts) // 2) if kind == "between-images" else 0},
-        urls=["https://a.example/"] if kind == "link" else [],
+        urls=["https://a.example/"] if kind.startswith("link") else [],
     )
 
 
@@ -806,7 +828,7 @@ OTHER_CASES = [
         "a&#x2028;b *c&#x2028;d* ![](dot.png)\n```",
         ["BODY", "ifx:", "yzboldx|", "a", "bc", "d"],
         images={"BODY": 1},
-        code="(2, (6, 10, false, typsphinx-slice => {strong(",
+        code="(2, (6, 10, (typsphinx-slice, typsphinx-beside) => {\nstrong(",
         suffix=".md",
     ),
     Case(
@@ -882,8 +904,10 @@ CASES = {
             *(
                 colored_case(language, kind)
                 for language in SNIPPETS
+                if language != "yaml"
                 for kind in COLORED_KINDS
             ),
+            colored_case("yaml", "between-images"),
             colored_case("python", "strong", ":class: options"),
             colored_case("python", "between-images", ":class: options"),
             *OTHER_CASES,
@@ -1111,11 +1135,13 @@ def test_note_at_the_end_of_a_page_is_printed_once(builds, name):
 def test_emitted_code_of_a_block_with_options(builds):
     code = content(builds, "options")
     assert """
-typsphinx-code(raw("def f():  # bold\\n    \U00100002 return 1\\nlast", block: true, \
+typsphinx-code(raw("def f():  # bold\\n     return 1\\nlast", block: true, \
 lang: "python"), (
-(1, (12, 16, false, typsphinx-slice => {strong({typsphinx-slice(0, 4)})
+(1, (12, 16, (typsphinx-slice, typsphinx-beside) => {
+strong({typsphinx-slice(0, 4)})
 }),),
-(2, (4, 8, false, _ => none), (8, 8, false, typsphinx-slice => {box(image("dot.png"))
+(2, (4, 4, (typsphinx-slice, typsphinx-beside) => {
+box(image("dot.png"))
 }),),
 ), offset: 4, highlighted: (6,))
 """ in code, code
@@ -1132,17 +1158,17 @@ def test_only_files_with_markup_in_code_have_the_function(builds):
 def test_emitted_code_of_markup_over_lines(builds):
     """One element for each line, the label only once, and the indentation outside."""
     code = content(builds, "markup-over-lines")
+    piece = "(typsphinx-slice, typsphinx-beside) => {\n"
     for entry in (
-        "(1, (6, 14, false, typsphinx-slice => {strong({typsphinx-slice(0, 8)})\n}),),",
-        "(2, (4, 12, false, typsphinx-slice => {strong({typsphinx-slice(0, 8)})\n}),),",
-        "(4, (2, 12, false, typsphinx-slice => {strong({typsphinx-slice(0, 10)})\n}),),",
+        f"(1, (6, 14, {piece}strong({{typsphinx-slice(0, 8)}})\n}}),),",
+        f"(2, (4, 12, {piece}strong({{typsphinx-slice(0, 8)}})\n}}),),",
+        f"(4, (2, 12, {piece}strong({{typsphinx-slice(0, 10)}})\n}}),),",
     ):
         assert f"\n{entry}\n" in code, code
     assert re.search(
-        r"\n\(5, \(0, 6, false, "
-        r"typsphinx-slice => \{\[#metadata\(none\)<[\w:.-]+>\]\n"
+        rf"\n\(5, \(0, 6, {re.escape(piece)}\[#metadata\(none\)<[\w:.-]+>\]\n"
         r"typsphinx-slice\(0, 6\)\n\}\),\),\n"
-        r"\(6, \(3, 7, false, typsphinx-slice => \{typsphinx-slice\(0, 4\)\n",
+        rf"\(6, \(3, 7, {re.escape(piece)}typsphinx-slice\(0, 4\)\n",
         code,
     ), code
     assert re.search(
@@ -1269,7 +1295,25 @@ def test_markup_changes_no_color(builds, name):
     text = "".join(character for character, _ in characters)
     start, middle, end = (text.index(w) for w in ("BODY", "MIDDLE", "CLOSE"))
     plain = characters[start + len("BODY") : middle]
-    marked = characters[middle + len("MIDDLE") : end]
+    kind = name.split("-", 2)[2].removesuffix("-numbered")
+    marked = []
+    position = middle + len("MIDDLE")
+    additions = list(ADDITION.finditer(text, position, end))
+    for addition in additions:
+        first, last = addition.span()
+        marked += characters[position:first]
+        position = last
+        beside = {characters[first - 1][1], characters[last][1]}
+        if kind == "footnote-strong":
+            # The code in front can be a space, which has no color.
+            beside.add(("0",))
+        for character, color in characters[first:last]:
+            assert color in beside, f"{name}: {character!r} at {first}\n{text}"
+    marked += characters[position:end]
+    has_additions = "§" in COLORED_KINDS[kind]("") or "[#one]" in COLORED_KINDS[kind](
+        ""
+    )
+    assert bool(additions) == has_additions, f"{name}: {text}"
     assert len({color for _, color in plain}) >= 4, f"{name}: no colors"
     different = [
         (place, one, other)
@@ -1302,7 +1346,7 @@ def test_neighbours_have_no_space_between_them(builds):
 def test_no_space_in_front_of_an_image_with_an_id(builds):
     """Typst would print a space between the anchor and its label."""
     code = content(builds, "myst-image-id-in-parsed-literal")
-    assert re.search(r"\{\[#metadata\(none\)<[\w:.-]+>\]\n+box\(image", code), code
+    assert re.search(r"\{\n\[#metadata\(none\)<[\w:.-]+>\]\n+box\(image", code), code
 
 
 def test_tall_image_covers_no_other_line(builds):
@@ -1393,11 +1437,14 @@ def test_other_builders_see_the_same_document_tree(tmp_path):
 
 
 def test_private_use_characters_are_kept(builds):
-    """Only the one that holds the place of an image or a note is not printed."""
+    """Only the one that keeps a line without code from being empty is not printed."""
     pdf, _ = builds["special-characters"]
     code = content(builds, "special-characters")
     assert f'raw("{PRIVATE} ' in code, code
-    assert "(2, (0, 4, false, _ => none), (4, 4, true," in code, code
+    assert "(2, (0, 0, (" in code, code
+    alone = content(builds, "only-an-image")
+    assert 'raw("\U00100001"' in alone, alone
+    assert "(1, (0, 4, (..) => none), (4, 4, (" in alone, alone
     text = "".join(page.extract_text() for page in pypdf.PdfReader(pdf).pages)
     # Three in each of four places, and one in the raw Typst code.
     assert len(re.findall(f"[{PRIVATE_USE}]", text)) == 13, text
