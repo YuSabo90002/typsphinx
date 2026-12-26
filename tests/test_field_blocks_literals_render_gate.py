@@ -23,6 +23,7 @@ import subprocess
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from itertools import pairwise
 from pathlib import Path
 from textwrap import indent
 
@@ -56,6 +57,10 @@ from test_terms_acks_samp_render_gate import (
 
 typst = pytest.importorskip("typst")
 pypdf = pytest.importorskip("pypdf")
+
+#: Stands for an image on a line of its own, in the lines of a page and in a flow.
+IMAGE = "\N{BLACK SQUARE}"
+IDENTITY = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
 
 #: Number of sphinx-build processes that share the documents.
 PROJECTS = 4
@@ -244,7 +249,8 @@ class Case:
     name: str
     source: str
     #: Text in order. Behind ``|`` it begins a line, and behind ``||`` it does so at
-    #: the left edge of the line in front that has a ``||`` too.
+    #: the left edge of the line in front that has a ``||`` too. ``IMAGE`` stands for
+    #: an image without text beside it.
     flow: list[str]
     #: Text on a page -> number of images there.
     images: dict[str, int] = field(default_factory=dict)
@@ -295,7 +301,7 @@ class Case:
 @dataclass
 class Block:
     source: str
-    #: See ``Case.flow``.
+    #: See ``Case.flow``. ``IMAGE`` stands for an image.
     flow: list[str]
     images: int = 0
     #: The same block in MyST, if it is written in another way.
@@ -350,33 +356,35 @@ BLOCKS: dict[str, Block] = {
         ["|\U0001d465+7"],
         myst="```{math}\n:label: eq@@\nx + 7\n```",
     ),
-    "image": Block(".. image:: dot.png", [], 1, myst="```{image} dot.png\n```"),
+    "image": Block(
+        ".. image:: dot.png", [f"||{IMAGE}"], 1, myst="```{image} dot.png\n```"
+    ),
     "image-link": Block(
         ".. image:: dot.png\n   :target: https://image.example/",
-        [],
+        [f"||{IMAGE}"],
         1,
         myst="```{image} dot.png\n:target: https://image.example/\n```",
     ),
     "two-images": Block(
         ".. image:: dot.png\n\n.. image:: dot.png\n   :name: im@@",
-        [],
+        [f"||{IMAGE}", f"||{IMAGE}"],
         2,
         myst="```{image} dot.png\n```\n\n```{image} dot.png\n```",
     ),
     "figure": Block(
         ".. figure:: dot.png\n\n   figcap\n\n   figlegend",
-        ["|figlegend", "|Figure1:figcap"],
+        [f"|{IMAGE}", "|figlegend", "|Figure1:figcap"],
         1,
         myst="```{figure} dot.png\n\nfigcap\n\nfiglegend\n```",
     ),
     "table": Block(
         list_table([["thead", "x"], ["tbody", "y"]]),
-        ["|thead", "|tbody"],
+        ["|theadx", "|tbodyy"],
         myst="| thead | x |\n|---|---|\n| tbody | y |",
     ),
     "table-caption": Block(
         list_table([["thead", "x"], ["tbody\n\n* cellitem", "y"]], "tabcap"),
-        ["|thead", "|tbody", "|•cellitem", "|Table1:tabcap"],
+        ["|theadx", "|tbodyy", "|•cellitem", "|Table1:tabcap"],
         myst="```{list-table} tabcap\n:header-rows: 1\n\n* - thead\n  - x\n"
         "* - tbody\n\n    * cellitem\n  - y\n```",
     ),
@@ -484,7 +492,7 @@ BLOCKS: dict[str, Block] = {
     ),
     "mixed": Block(
         "* bone\n\nmiddle\n\n.. rubric:: Rubtitle\n\n.. image:: dot.png\n\nlast",
-        ["||•bone", "||middle", "||Rubtitle", "||last"],
+        ["||•bone", "||middle", "||Rubtitle", f"||{IMAGE}", "||last"],
         1,
         myst="* bone\n\nmiddle\n\n```{rubric} Rubtitle\n```\n\n"
         "```{image} dot.png\n```\n\nlast",
@@ -575,6 +583,9 @@ def field_case(name: str, block: str, first: bool = False) -> Case:
         text, flow = content.source, [f"||{where.shown}", *content.flow]
         if name == "param":
             text, flow = f"{text}\n\nPOST", [*flow, "||POST"]
+        elif not any(entry.strip("|" + IMAGE) for entry in content.flow):
+            # The document tree is the same as for images from substitutions.
+            del flow[1:]
     else:
         text = f"PRE *em*\n\n{content.source}\n\nPOST"
         flow = [f"||{where.shown}PREem", *content.flow, "||POST"]
@@ -602,6 +613,67 @@ FIELD_CASES = [
         if not block.startswith("paragraph")
         and (name, block) != ("returns", "raw-typst-text")
     ),
+]
+
+#: Name -> parts at the start of a description, and their number of images.
+IMAGE_PARTS: dict[str, tuple[str, int]] = {
+    "image": (".. image:: dot.png", 1),
+    "linked": (".. image:: dot.png\n   :target: https://a.example/", 1),
+    "sized": (".. image:: dot.png\n   :width: 40px", 1),
+    "aligned": (".. image:: dot.png\n   :width: 20%\n   :align: right", 1),
+    "two": (".. image:: dot.png\n\n.. image:: dot.png", 2),
+    "target": (".. _im@@:\n\n.. image:: dot.png", 1),
+    "columns": (".. tabularcolumns:: |l|\n\n.. image:: dot.png", 1),
+    "note": (".. [#] unused\n\n.. image:: dot.png", 1),
+}
+#: Name -> a block, and its text.
+BEHIND = {
+    "paragraph": ("After text", ["||Aftertext"]),
+    "list": ("* item", ["||•item"]),
+    "table": (list_table([["head"], ["cell"]]), ["|head", "|cell"]),
+}
+#: First paragraph with an image, or behind something that prints nothing -> its text.
+FIRST_LINES = {
+    "image-in-text": ("see |img| more", "seemore"),
+    "image-before-text": ("|img| more", "more"),
+    "image-behind-text": ("see |img|", "see"),
+    "image-in-paragraph": ("|img|", ""),
+    "text-behind-columns": (".. tabularcolumns:: |l|\n\nfirst |img|", "first"),
+    "text-behind-note": (".. [#] unused\n\nfirst |img|", "first"),
+    "all-hidden": (
+        ".. a comment\n\n.. tabularcolumns:: |l|\n\n.. _fi@@:\n\n.. [#] unused\n\n"
+        ".. only:: html\n\n   no\n\nfirst |img|",
+        "first",
+    ),
+}
+
+
+def start_case(name: str, start: str, behind: str) -> Case:
+    """Begin a description with images, or with a paragraph that holds one."""
+    where = FIELDS[name]
+    if start in IMAGE_PARTS:
+        text, images = IMAGE_PARTS[start]
+        flow = [f"||{where.shown}", *[f"||{IMAGE}"] * images]
+    else:
+        text, words = FIRST_LINES[start]
+        flow, images = [f"||{where.shown}{words}"], 1
+    block, shown = BEHIND[behind]
+    source = described(where, f"{text}\n\n{block}\n\nlast")
+    return Case(
+        f"start-{name}-{start}-{behind}",
+        f"BODY\n\n{source}\n\nCLOSE",
+        [*flow, *shown, "||last", where.behind_shown, "|CLOSE"],
+        images={where.shown: images},
+        urls=["https://a.example/"] if start == "linked" else [],
+        absent=["unused", "no"],
+    )
+
+
+FIELD_CASES += [
+    start_case(name, start, behind)
+    for name in ("param", "returns", "raises")
+    for start in (*IMAGE_PARTS, *FIRST_LINES)
+    for behind in BEHIND
 ]
 
 
@@ -692,7 +764,10 @@ def filled_case(block: str) -> Case:
         source = f".. container:: keep\n\n{indent(source, '   ')}"
     if block == "mixed":
         # The last paragraph is dissolved: the image is a part of its line.
-        flow = [*flow[:-1], "last"]
+        flow = [*flow[:-2], "last"]
+    if "image" in block:
+        # So it is with the text behind the block.
+        flow = []
     return Case(
         f"filled-{block}",
         "BODY\n\n" + filled(f"PRE *em*\n\n{source}\n\n*POST* end") + "\n\nCLOSE",
@@ -772,7 +847,9 @@ def line_case(place: str, kind: str) -> Case:
     return Case(
         f"line-{place}-{kind}",
         f"BODY\n\n{LINES[place](f'left {text}')}\n\nCLOSE",
-        ["||BODY", "onetwothreefour", "||CLOSE"],
+        ["||BODY"]
+        + [f"|{IMAGE}"] * (place == "figure-caption")
+        + ["onetwothreefour", "||CLOSE"],
         images={"BODY": int(place == "figure-caption")},
         spaced=["left one two three four"],
     )
@@ -832,7 +909,7 @@ def nested_case(place: str, kind: str, template: str = "typst") -> Case:
     return Case(
         f"nested-{place}-{kind}{'' if template == 'typst' else '-' + template}",
         f"BODY\n\n{source}\n\nCLOSE",
-        ["||BODY", printed, "RIGHT"],
+        ["||BODY"] + [f"|{IMAGE}"] * (place == "figure-caption") + [printed, "RIGHT"],
         # The front pages do not count.
         images={"row1" if place == "header-cell" else "LEFT": images},
         urls=["https://a.example/"] if has_link else [],
@@ -885,6 +962,9 @@ ALL_PLACES = {
 for _name, _place in list(ALL_PLACES.items()):
     # Another cell stands beside the first line of the block.
     _flow = [words for words in _place.flow if words not in ("two", "neighbour")]
+    if _place.images:
+        # The image of the figure.
+        _flow.insert(0, f"|{IMAGE}")
     ALL_PLACES[_name] = replace(_place, flow=_flow)
 
 #: Places that center their content.
@@ -906,7 +986,12 @@ def place_case(place: str, name: str) -> Case:
         "last ``one two\nthree four`` end"
     )
     block = [f"||{where.shown}PRE{number}bold", "||•ibonelit.x", "||•ibtworawspot@@"]
-    block += ["||secondonetwothreefourrest", "||Rubtitle", "||lastonetwothreefourend"]
+    block += [
+        f"||{IMAGE}",
+        "||secondonetwothreefourrest",
+        "||Rubtitle",
+        "||lastonetwothreefourend",
+    ]
     block.append(where.behind_shown)
     flow = ["BODY"]
     if place in CENTERED:
@@ -1003,6 +1088,18 @@ OTHER_CASES = [
         ]
         if name == "param" or text == "bold"
     ),
+    *(
+        # Images in the line of a paragraph that also holds a block.
+        Case(
+            f"image-and-diagram-{name}-{'text' if words else 'alone'}",
+            described(FIELDS[name], f"{words} |img| |dia|".strip())
+            + '\n\n.. |dia| graphviz::\n\n   digraph { a [label="north"] }',
+            [f"||{FIELDS[name].shown}{words}", "|north", FIELDS[name].behind_shown],
+            images={FIELDS[name].shown: 1},
+        )
+        for name in ("param", "returns")
+        for words in ("see", "")
+    ),
     Case(
         "hidden-parts",
         param(
@@ -1015,7 +1112,16 @@ OTHER_CASES = [
         + PAGEBREAK
         + "REFERS "
         + " ".join(f"`go <t{letter}@@_>`__" for letter in "abcdf"),
-        [f"{LEAD}PRE", "||•item", "||second", "||Rub", "|x7", NEXT, "REFERS"],
+        [
+            f"{LEAD}PRE",
+            "||•item",
+            "||second",
+            "||Rub",
+            f"||{IMAGE}",
+            "|x7",
+            NEXT,
+            "REFERS",
+        ],
         images={"PRE": 1},
         refers=["Parameters:x--PRE", "item", "second", "Rub", "x7"],
         absent=["comment", "<b>", "no"],
@@ -1107,7 +1213,7 @@ OTHER_CASES = [
         filled(
             "* item\n\n.. image:: dot.png\n\n.. raw:: typst\n\n   rect[box]\n\n* more"
         ),
-        ["||•item", "|box", "||•more"],
+        ["||•item", f"||{IMAGE}", "|box", "||•more"],
         images={"item": 1},
     ),
     Case(
@@ -1325,13 +1431,51 @@ def content(builds, name: str) -> str:
 # --------------------------------------------------------------------------
 
 
+def image_places(content, resources, cm) -> list[tuple[float, float]]:
+    """Return the lower left corners of the images in a content stream."""
+    places = []
+    saved = []
+    for operands, operator in content.operations:
+        if operator == b"q":
+            saved.append(cm)
+        elif operator == b"Q":
+            cm = saved.pop()
+        elif operator == b"cm":
+            cm = pypdf.mult([float(number) for number in operands], cm)
+        elif operator == b"Do":
+            drawn = resources["/XObject"][operands[0]]
+            if drawn["/Subtype"] == "/Image":
+                places.append((cm[4], cm[5]))
+                continue
+            matrix = [float(number) for number in drawn.get("/Matrix", IDENTITY)]
+            places += image_places(
+                pypdf.generic.ContentStream(drawn, None),
+                drawn.get("/Resources") or resources,
+                pypdf.mult(matrix, cm),
+            )
+    return places
+
+
+def lines_with_images(page: pypdf.PageObject, number: int) -> list[Line]:
+    """Return the lines of a page, with ``IMAGE`` for each image beside no text."""
+    lines = page_lines(page, number)
+    images = image_places(page.get_contents(), page["/Resources"], IDENTITY)
+    alone = [
+        Line(number, x, y, IMAGE)
+        for x, y in images
+        # The text can be raised a little above the lower edge of the image.
+        if not any(abs(line.y - y) < 5 for line in lines)
+    ]
+    return sorted([*lines, *alone], key=lambda line: -line.y)
+
+
 def body_lines(name: str, reader: pypdf.PdfReader, pages: list[str]) -> list[Line]:
     """Return the lines behind the front pages."""
     body = page_with(name, pages, "BODY")
     return [
         line
         for number in range(body, len(pages))
-        for line in page_lines(reader.pages[number], number)
+        for line in lines_with_images(reader.pages[number], number)
     ]
 
 
@@ -1359,8 +1503,8 @@ def assert_flow(name: str, lines: list[Line], flow: list[str]) -> None:
         found = next(
             (
                 (match.end(), x)
-                for start, x in starts
-                if start >= position and (match := begin.match(whole, start))
+                for (start, x), (end, _) in pairwise([*starts, (len(whole), 0)])
+                if start >= position and (match := begin.match(whole, start, end))
             ),
             None,
         )
@@ -1386,7 +1530,14 @@ def test_everything_is_in_the_pdf(builds, name):
     reader = pypdf.PdfReader(pdf)
     pages = [squeeze(page.extract_text()) for page in reader.pages]
     body = page_with(name, pages, "BODY")
-    assert_flow(name, body_lines(name, reader, pages), case.flow)
+    lines = body_lines(name, reader, pages)
+    assert_flow(name, lines, case.flow)
+    # An image beside text has no entry, so none may be missing in the flow.
+    alone = sum(line.text == IMAGE for line in lines)
+    expected = sum(IMAGE in entry for entry in case.flow)
+    if case.header:
+        expected *= sum(bool(re.search(r"row\d", page)) for page in pages[body:])
+    assert alone == expected, f"{name}: {alone} images stand alone"
     text = "".join(pages[body:])
     for code in ("metadata", r"text\(", "typsphinx", "parbreak", *case.absent):
         assert not re.search(code, text), f"{name}: {code!r} printed\n{pages}"
@@ -1430,7 +1581,7 @@ def test_code_in_a_literal_looks_like_the_literal(builds, name):
     case = CASES[name]
     boxes = 0
     pages = pypdf.PdfReader(builds[name][0]).pages
-    plain = squeeze(case.flow[1]).removeprefix("LEFT")
+    plain = squeeze(case.flow[-2]).removeprefix("LEFT")
     found = 0
     for page in pages:
         shown, orange = characters(page)
@@ -1497,6 +1648,17 @@ CODE = {
         'par({text("last")})\n'
         "parbreak()\n"
         'strong(text("Returns") + text(": "))\ntext("NEXT")\n',
+    ),
+    "images-at-the-start": (
+        ".. py:function:: f(x)\n\n   :param x:\n      .. image:: dot.png\n\n"
+        "      |img| last\n   :returns:\n      .. image:: dot.png\n\n      * item",
+        'strong(raw("x")) + text(" -- ")\n'
+        'par({box(image("dot.png"))\n})\n'
+        'par({box(image("dot.png"))\ntext(" last")})\n'
+        "parbreak()\n"
+        'strong(text("Returns") + text(": "))\n'
+        'par({box(image("dot.png"))\n})\n'
+        'list({\nparbreak()\ntext("item")\n})\n',
     ),
     "one-paragraph": (
         ".. py:function:: f(x)\n\n   :param x: PRE *em*\n   :returns: NEXT",
@@ -1570,6 +1732,32 @@ def test_emitted_code(tmp_path):
     for name, (_, expected) in CODE.items():
         code = (tmp_path / "typst" / f"{name}.typ").read_text(encoding="utf-8")
         assert expected in re.sub("\n+", "\n", code), f"{name}:\n{code}"
+
+
+@pytest.mark.parametrize(("action", "dash"), [("qDe", "–"), ("qd", "—"), ("e", "--")])
+def test_the_first_paragraph_stands_behind_each_kind_of_dash(tmp_path, action, dash):
+    """``smartquotes_action`` changes the dash that Sphinx puts behind a name."""
+    texts = {
+        "text": "first\n\nsecond",
+        "image": ".. image:: dot.png\n\nsecond",
+        # Only the dash of Sphinx leaves room for a paragraph.
+        "own-dash": "*first* --\n\nsecond",
+    }
+    source = gate_project(
+        tmp_path,
+        {name: described(FIELDS["param"], text) for name, text in texts.items()},
+    )
+    options = ["-D", "smartquotes=1", "-D", f"smartquotes_action={action}"]
+    run_sphinx(source, "typst", *options, "-D", "suppress_warnings=")
+    name = f'strong(raw("x")) + text(" {dash} ")'
+    second = 'par({text("second")})\n'
+    for document, expected in {
+        "text": f'{name} + text("first")\n{second}',
+        "image": f'{name}\npar({{box(image("dot.png"))\n}})\n{second}',
+        "own-dash": f'{name} + emph({{text("first")}}) + text(" {dash}")\n{second}',
+    }.items():
+        code = (tmp_path / "typst" / f"{document}.typ").read_text(encoding="utf-8")
+        assert expected in re.sub("\n+", "\n", code), f"{document}:\n{code}"
 
 
 def test_other_builders_see_the_same_document_tree(tmp_path):

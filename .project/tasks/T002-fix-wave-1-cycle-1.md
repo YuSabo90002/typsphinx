@@ -3,9 +3,9 @@ id: T002
 title: Fix wave 1 cycle 1 review findings in T001
 wave: 2
 deps: [T001]
-status: pending
-agent: null
-base: null
+status: done
+agent: build_T002
+base: 75725374dd3df14d17e3a1627985fbd2a3c032ba
 worktree: null
 task_branch: null
 files:
@@ -70,3 +70,44 @@ Criterion: E1: a test proves a `:param:` and a `:returns:` that begin with a blo
 ## Log
 
 - 2026-12-26 — created by dispatch_driver.py fix-tasks from wave 1 cycle 1
+- 2026-12-27 — implemented by coder. Uncommitted in the primary worktree.
+  - Changed, `typsphinx/translator.py`: the line of the label takes the name with its dash and one real paragraph; the first part that prints anything else closes it.
+    - An `image` directive is now a part of its own and not wrapped as a paragraph, so at the start of a description it goes below like the later ones. An image from a substitution stays in its line, also if the only paragraph of the description holds a diagram.
+    - The name is recognized by the dash that Sphinx writes (`--`, or `–`/`—` with `smartquotes`), no longer by a trailing space.
+    - Review warning fixed as well: `tabularcolumns` and a footnote definition in front of the first paragraph no longer close the line.
+  - Changed, `tests/test_field_blocks_literals_render_gate.py` (1571 cases, 49 s). `CHANGELOG.md` and the other gates are not edited; the entry for #249 is true as it stands.
+    - The position of every image is read from the PDF. An image without text beside it needs an entry in the flow, and the number of such images must match, in every case of the gate.
+    - An entry of a flow must now stand on one line. Before, a first paragraph below `x --` passed as well as one beside it. No older case failed under this check.
+    - New: `start-*` (eight kinds of images and seven first paragraphs, for `:param:`, `:returns:` and `:raises:`, in front of a paragraph, a list and a table), `image-and-diagram-*`, the dash under three settings of `smartquotes_action`, and one pinned output.
+    - All printed text was compared with the flows. What no entry names is the frame (page numbers, signatures, language labels, second cells of some tables, words of links) or is checked by another field of the case.
+  - Fails on the translator before the repair (75725374): 88 of 1571. 63 `start-*` cases with an image, a linked, sized, aligned, two images or a target at the start, or with everything hidden in front; 18 `start-*` cases with `tabularcolumns` or a note in front of the text; `first-param-image`, `-image-link`, `-two-images`; the three dash tests; `test_emitted_code`.
+  - Checks on the final code: full suite (LC_ALL=C) 5356 passed, 7 skipped, 0 failed; `black --check .`, `ruff check .`, `mypy typsphinx/` clean.
+  - SC7, 204 projects, 1003 `.typ` files: no difference to the code before the repair. Against 700a17509ee623ea964ef03699f7ba7c86a25071 the same six files differ as in the Log of T001; `docs/source` also in `changelog.typ`, by the new changelog entries that it includes.
+  - Pages looked at: descriptions that begin with one, a linked, a sized and two images, and with a target, show the name on the line of the label and the images below at the left edge; images in text and paragraphs behind `tabularcolumns` or a note are beside the label.
+  - Limits:
+    - A `:returns:` that holds only `image` directives, one or more, has the same tree as one with substitutions and stays on the line of the label.
+    - If the description has several paragraphs and the first one holds a diagram from a substitution, that paragraph stands below the label, as before the repair. A hidden `toctree` or a container with only a comment in front also closes the line. Nothing is lost.
+  - Verify command (dispatch_driver.py verify): pass, exit 0, 3357 passed.
+- 2026-12-26 — orchestrator Verify (sidecar gsd-path-verify/task-t002-verify): pass, exit 0; output tail:
+  ```
+   + sphinxcontrib-devhelp==2.0.0
+   + sphinxcontrib-htmlhelp==2.1.0
+   + sphinxcontrib-jsmath==1.0.1
+   + sphinxcontrib-qthelp==2.0.0
+   + sphinxcontrib-serializinghtml==2.0.0
+   + sphinxext-opengraph==0.13.0
+   + tomli-w==1.2.0
+   + tox==4.68.3
+   + tox-uv==1.38.0
+   + tox-uv-bare==1.38.0
+   + twine==7.0.0
+   + types-docutils==0.23.0.20261122
+   + typing-extensions==4.16.0
+   + typsphinx==1.0.0 (from file:///home/yuta/.gsd-path/projects/4018706f853274cd7713143cf7ba094e230867e5ad2bfc5891d0cd69027eb98b/4b529697c911aff5766d6b9c03f122ba2ed9565d87a00e2f51ea62f3fd0642ec/verify/task-t002-verify)
+   + typst==0.15.2
+   + urllib3==2.7.0
+   + uv==0.13.6
+   + virtualenv==21.5.1
+  All done! ✨ 🍰 ✨
+  425 files would be left unchanged.
+  ```

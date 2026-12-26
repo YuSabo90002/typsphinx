@@ -1916,6 +1916,26 @@ class TypstTranslator(SphinxTranslator):
             node = node[0]
         return isinstance(node, (nodes.image, nodes.raw)) or self._prints_nothing(node)
 
+    def _is_unprinted(self, node: nodes.Node) -> bool:
+        """
+        Return whether a part of a paragraph leaves nothing where it stands.
+
+        A footnote is printed where it is cited, and column widths are for LaTeX.
+        """
+        return self._prints_nothing(node) or isinstance(
+            node, (nodes.footnote, addnodes.tabular_col_spec)
+        )
+
+    @staticmethod
+    def _is_field_argument(run: list[nodes.Node]) -> bool:
+        """
+        Return whether ``run`` is what Sphinx puts in front of a description.
+
+        That is a name, maybe a type, and a node with a dash, which
+        ``smartquotes_action`` can change.
+        """
+        return isinstance(run[-1], nodes.Text) and run[-1].strip() in ("--", "–", "—")
+
     def _paragraph_parts(self, node: nodes.paragraph) -> list[nodes.Node]:
         """
         Split a paragraph that holds blocks.
@@ -1925,19 +1945,12 @@ class TypstTranslator(SphinxTranslator):
 
         Returns:
             Paragraphs and other blocks in source order, and between them nodes that
-            print nothing. Empty if the paragraph holds only text.
+            print nothing. An image that stands alone is a part itself, without a
+            paragraph. Empty if the paragraph holds only text.
         """
         if not any(self._is_block(child) for child in node.children):
             return []
         parts: list[nodes.Node] = []
-
-        def add_paragraph(children: list[nodes.Node]) -> None:
-            # The children keep their parent, and the document tree stays as it is
-            # for other builders.
-            paragraph = nodes.paragraph()
-            paragraph.parent = node.parent
-            paragraph.children = children
-            parts.append(paragraph)
 
         for is_block, group in groupby(node.children, self._is_block):
             run = list(group)
@@ -1946,28 +1959,41 @@ class TypstTranslator(SphinxTranslator):
                 continue
             alone = list(takewhile(self._stands_alone, reversed(run)))[::-1]
             text = run[: len(run) - len(alone)]
-            if text and (parts or not self._field_body_unwrapped_paragraph):
-                # An image behind text is a part of the line. Behind the name in a
-                # field it begins the description.
+            if parts or not self._field_body_unwrapped_paragraph:
+                in_line = bool(text)
+            else:
+                # What directives make follows the name in a field without any text.
+                in_line = any(isinstance(child, nodes.Text) for child in alone) or (
+                    bool(text) and not self._is_field_argument(text)
+                )
+            if in_line:
+                # An image behind text is a part of the line.
                 text, alone = run, []
             if text:
-                add_paragraph(text)
-            for child in alone:
-                if isinstance(child, nodes.Text):
-                    continue
-                if isinstance(child, nodes.raw) or self._prints_nothing(child):
-                    # Typst drops blocks in par(), and raw Typst can hold some.
-                    parts.append(child)
-                else:
-                    add_paragraph([child])
+                parts.append(self._paragraph_of(text, node.parent))
+            parts += [child for child in alone if not isinstance(child, nodes.Text)]
         return parts
+
+    @staticmethod
+    def _paragraph_of(children: list[nodes.Node], parent: nodes.Node) -> nodes.Node:
+        """
+        Return a paragraph for some children of another one.
+
+        The children keep their parent, and the document tree stays as it is for
+        other builders.
+        """
+        paragraph = nodes.paragraph()
+        paragraph.parent = parent
+        paragraph.children = children
+        return paragraph
 
     def _add_field_parts(self, node: nodes.paragraph, parts: list[nodes.Node]) -> None:
         """
         Write the only paragraph of a field body, which holds blocks.
 
-        The text in front, such as the name of a parameter, and the first paragraph
-        follow the label of the field on its line. The rest stands below.
+        The name of a parameter and the first paragraph follow the label of the
+        field on its line, if nothing is printed in front of them. The rest stands
+        below.
 
         Args:
             node: The paragraph.
@@ -1976,7 +2002,7 @@ class TypstTranslator(SphinxTranslator):
         rest = list(parts)
         line_is_open = True
         while rest and (
-            self._prints_nothing(rest[0])
+            self._is_unprinted(rest[0])
             or (
                 line_is_open
                 and isinstance(rest[0], nodes.paragraph)
@@ -1984,17 +2010,18 @@ class TypstTranslator(SphinxTranslator):
             )
         ):
             part = rest.pop(0)
-            if isinstance(part, nodes.paragraph):
-                self._emit_inline_anchor(part)
-                for child in part.children:
-                    child.walkabout(self)
-                # The first paragraph closes the line. The text in front of it is
-                # not a child of ``node`` itself, and ends with a dash and a space.
-                line_is_open = self._prints_nothing(part) or (
-                    part not in node.children and part.astext().endswith(" ")
-                )
-            else:
+            if not isinstance(part, nodes.paragraph):
                 part.walkabout(self)
+                continue
+            self._emit_inline_anchor(part)
+            for child in part.children:
+                child.walkabout(self)
+            if not self._is_unprinted(part):
+                # Only the name, which is not a paragraph in the document, leaves
+                # room for one.
+                line_is_open = part not in node.children and self._is_field_argument(
+                    part.children
+                )
         if not rest:
             return
         self.add_text("\n")
@@ -2011,8 +2038,12 @@ class TypstTranslator(SphinxTranslator):
 
     def _add_part(self, part: nodes.Node) -> None:
         """Write a part of a split paragraph as statements of its own."""
-        if isinstance(part, nodes.raw) and not self._prints_nothing(part):
-            self._emit_forced_break("parbreak()")
+        if not self._prints_nothing(part):
+            if isinstance(part, nodes.raw):
+                # Typst drops blocks in par(), and raw Typst can hold some.
+                self._emit_forced_break("parbreak()")
+            elif isinstance(part, (nodes.image, nodes.reference)):
+                part = self._paragraph_of([part], part.parent.parent)
         part.walkabout(self)
         if not self.in_list_item and self.body and not self.body[-1].endswith("\n"):
             self.add_text("\n")
