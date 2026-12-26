@@ -1039,6 +1039,9 @@ class TypstTranslator(SphinxTranslator):
         self._header_labels: list[tuple[str, str | None]] = []
         self._table_caption_labels: list[tuple[str, str | None]] = []
         self._figure_caption_labels: list[tuple[str, str | None]] = []
+        # Labels and bodies of the notes cited in the body of the open footnote,
+        # or None outside of a footnote. See visit_footnote_reference.
+        self._inner_notes: list[tuple[str, str | None]] | None = None
 
     def astext(self) -> str:
         """
@@ -1114,12 +1117,34 @@ class TypstTranslator(SphinxTranslator):
         self._collected.append((label, None))
         return True
 
-    @staticmethod
+    def _take_inner_notes(
+        self, collected: list[tuple[str, str | None]]
+    ) -> list[tuple[str, str | None]]:
+        """
+        Hand the collected notes over to the open footnote.
+
+        They get their numbers in the order in which this is called.
+
+        Args:
+            collected: What :meth:`_close_repeated` returned.
+
+        Returns:
+            What is still to be written: only the labels in the body of a
+            footnote, and everything elsewhere.
+        """
+        if self._inner_notes is None:
+            return collected
+        self._inner_notes.extend(entry for entry in collected if entry[1] is not None)
+        return [entry for entry in collected if entry[1] is None]
+
     def _collected_code(
-        collected: list[tuple[str, str | None]], *, before_table: bool = False
+        self, collected: list[tuple[str, str | None]], *, before_table: bool = False
     ) -> str:
         """
         Write collected labels and notes as code-mode statements.
+
+        In the body of a footnote only the labels are written, see
+        :meth:`_take_inner_notes`.
 
         The repeated content shows the mark of a note, so the mark of the note
         itself is hidden here. Typst drops such a note without an error when
@@ -1134,7 +1159,7 @@ class TypstTranslator(SphinxTranslator):
             One statement per line, or an empty string.
         """
         lines = []
-        for label, note in collected:
+        for label, note in self._take_inner_notes(collected):
             if note is None:
                 lines.append(f"[#metadata(none)<{label}>]\n")
                 continue
@@ -2088,6 +2113,7 @@ class TypstTranslator(SphinxTranslator):
         "_code_caption": lambda: None,
         "_code_text": lambda: None,
         "_collected": lambda: None,
+        "_inner_notes": lambda: None,
         "_in_admonition_title": bool,
         "_topic_is_contents": bool,
         "_contents_title_insert_at": lambda: None,
@@ -3074,15 +3100,17 @@ class TypstTranslator(SphinxTranslator):
 
         The result stands on its own: whatever is open around it has no effect
         on the separators. Labels and notes are still collected where the
-        surrounding content is repeated.
+        surrounding content is repeated, and notes in the body of a footnote.
 
         Args:
             children: The nodes to render.
             code_text: Receives the code, if the result is for a code block.
         """
         collected, in_table = self._collected, self.in_table
+        inner_notes = self._inner_notes
         with self._separate_container() as body:
             self._collected = collected
+            self._inner_notes = inner_notes
             self._code_text = code_text
             # Long names can break in a cell, as in the caption of a figure.
             self.in_table = in_table and code_text is None
@@ -4217,10 +4245,18 @@ class TypstTranslator(SphinxTranslator):
         definition form `[#footnote({body})<fn-id>]`. There is no space
         before the label, because Typst would print it after the mark. In
         content that Typst can repeat, only the reuse form below is written and
-        the definition is collected. The bracket-wrap is
-        required because Typst's `<label>` attachment postfix is markup-mode
-        syntax and is a parse error as a bare statement inside this
-        translator's unified `#{ ... }` code-mode wrapper (mirrors
+        the definition is collected.
+
+        A note cited in the body of another one also gets only the reuse form
+        there, because Typst can drop a footnote inside a footnote near the end
+        of a page without an error. Its definition stands, hidden, behind the
+        mark of the outermost note, see :meth:`_footnote_with_inner_notes`, or
+        behind that note in the collected ones. Each note comes before the
+        notes cited in it, which gives the numbers of the nested form.
+
+        The bracket-wrap is required because Typst's `<label>` attachment
+        postfix is markup-mode syntax and is a parse error as a bare statement
+        inside this translator's unified `#{ ... }` code-mode wrapper (mirrors
         visit_figure's `[#figure(...) <label>]`; 14-RESEARCH.md Verified
         Mechanism 1).
 
@@ -4282,14 +4318,18 @@ class TypstTranslator(SphinxTranslator):
             # `label` child by position (D-06/14-RESEARCH.md Pitfall 3).
             self._emitted_footnote_ids.add(refid)
             collected = self._collected
+            outer_notes = self._inner_notes
+            inner_notes: list[tuple[str, str | None]] = []
             with self._separate_container() as body:
+                self._inner_notes = inner_notes
                 for child in footnote_node.children[1:]:
                     child.walkabout(self)
             body_content = "".join(body)
-            if collected is None:
-                mark = f"[#footnote({{{body_content}}})<{label}>]"
+            notes_elsewhere = outer_notes if collected is None else collected
+            if notes_elsewhere is None:
+                mark = self._footnote_with_inner_notes(label, body_content, inner_notes)
             else:
-                collected.append((label, body_content))
+                notes_elsewhere += [(label, body_content), *inner_notes]
                 mark = f"footnote(<{label}>)"
             self.add_text(self._beside_code(mark))
 
@@ -4298,6 +4338,35 @@ class TypstTranslator(SphinxTranslator):
         # D-06: the footnote_reference's OWN child (docutils' rendered
         # marker Text, e.g. "1"/"2") must never render.
         raise nodes.SkipNode
+
+    @staticmethod
+    def _footnote_with_inner_notes(
+        label: str, body: str, inner_notes: list[tuple[str, str | None]]
+    ) -> str:
+        """
+        Write a footnote, and hidden behind its mark the notes cited in it.
+
+        Typst moves what is invisible at the end of a paragraph out of it, and
+        can then drop the notes. ``h(0pt)`` keeps them in the paragraph. It
+        takes no space and, unlike a box or a character, allows no line break
+        and leaves nothing in the text of the PDF.
+
+        Args:
+            label: The label of the footnote.
+            body: Its body as code-mode statements.
+            inner_notes: Label and body of each note cited in it, in order.
+
+        Returns:
+            One expression in code mode.
+        """
+        footnote = f"#footnote({{{body}}})<{label}>"
+        if not inner_notes:
+            return f"[{footnote}]"
+        notes = "".join(
+            f"[#footnote({{{note}}})<{note_label}>]\n"
+            for note_label, note in inner_notes
+        )
+        return f"[{footnote}#{{\nshow footnote: none\n{notes}}}#h(0pt)]"
 
     def _citation_run_neighbour(self, node: nodes.citation, offset: int) -> bool:
         """
@@ -5443,7 +5512,8 @@ class TypstTranslator(SphinxTranslator):
         """
         # Mark that we're no longer in the header section
         self.in_thead = False
-        self._header_labels = self._close_repeated()
+        # The notes of the header have their numbers before those of the rows.
+        self._header_labels = self._take_inner_notes(self._close_repeated())
 
     def visit_tbody(self, node: nodes.tbody) -> None:
         """

@@ -3,9 +3,9 @@ id: T004
 title: Print notes cited in a footnote body at every place of a page
 wave: 4
 deps: [T001, T002, T003]
-status: pending
-agent: null
-base: null
+status: done
+agent: build_T004
+base: 0b8b31a0b935e24911c4f3f7241f40527c2b382a
 worktree: null
 task_branch: null
 files:
@@ -93,3 +93,85 @@ Heavy: no
 ## Log
 
 - 2026-12-26 — created by planner (patch mode, P001)
+
+- 2026-12-26 — build_T004: implemented.
+  - Change: a note cited in a footnote body writes only `footnote(<label>)` there. Its definition goes to the outermost open footnote (`_inner_notes`), flat and in pre-order. In repeated content (heading, header, captions) the outer note and its inner notes are appended to `_collected` as before. Collected notes of a caption or table header inside a footnote body are handed over by `_take_inner_notes`, at the point where they were written until now, so that a legend keeps its number before the caption. Labels stay in the body. `_capture_inline` passes `_inner_notes` on; `_separate_container` resets and restores it.
+  - Hidden part: `[#footnote({..})<outer>#{ show footnote: none; [#footnote({..})<inner>] }#h(0pt)]`, the planner's form. Without `h(0pt)` a note can get lost when nothing follows. It leaves no text and no line break: 200 combinations of width and justification with 16 following texts (punctuation, letters, brackets, quotes, CJK, no-break space, nothing) are pixel-equal to the nested form.
+  - Lost positions, own sweeps (scratch), before and after, each combination of body, citing place and "text behind / nothing behind": 504 combinations x 32 heights: 416 of 16128 positions (236 combinations) before, 0 after. Per body before: paragraph 26, parsed-literal 20, code caption 22, literalinclude caption 22, both blocks 38, table 40, figure 38, list 18, three levels 60, citing each other 44, inner note longer than a page 26, outer note longer than a page 2, 60-word notes 36, citation and image 24; after: 0 each. After only: 216 combinations x 42 heights at 3 pt steps 0 of 9072 (before the change of the caption order below), 540 x 34 heights with the final code 0 of 18360. Table with caption, header, cell and a figure in the header: 4 of 936 before, 0 after.
+  - Many outer notes near the end of the page (4 to 8 paragraphs, items, terms, code lines, headings, captions, each with three inner notes), `:footcite:` in a note, in a `parsed-literal` and in a code caption in a note, and reuse of inner notes: 66 of 852 before, 0 of 852 and 0 of 1056 after. All 12 documents in one master at 8 heights: the note counts are the same at each height.
+  - Inner note on another page than the mark of the outer one, same 16128 positions: 5679 (35 %) before, 5971 (37 %) after. In the six combinations looked at in detail the pages of mark, outer and inner note are equal at every height where the old form lost nothing. The outer note is on another page than its mark at 2749 before, 2413 after, because the old form also moved the mark.
+  - Look: 540 pages (15 bodies, 18 places) at a height where nothing is lost are pixel-equal to the task base, numbers included. Notes keep font, size and color (7 surroundings compared). A first version numbered a caption before its legend; this comparison found it.
+  - Links: the mark of an inner note leads to the note. The number in an inner note now leads to the mark of the outermost note instead of the mark in the outer note's body.
+  - Gate `tests/test_nested_footnote_render_gate.py`: 63 passed in 9 s alone (18 s on a busy machine). Against the translator of the base 57 of 63 fail. Heights lost there, of 32: paragraph 3, list 5, table 5, captioned table 4, figure 5, parsed-literal 2, code caption 3, literalinclude caption 3, two blocks 6, three levels 9, long notes 3; 0 now. Of the 42 pairs in other places 16 lose notes there; the others fail because the back links differ. The 6 that pass there cover what must not change (numbers of notes cited twice, comma, no warning).
+  - Byte comparison: 204 projects under `tests/fixtures`, `tests/roots`, `examples` and `docs/source`: all `.typ` files are identical to the task base; against 2ede8b1b only `tests/fixtures/citation_caption_dangling_label_gate/index.typ` differs, as T001 names. Exit codes are equal. For `docs/source` with one shared document tree; with trees of their own `api/index.typ` differs, because autodoc prints the changed docstring of `visit_footnote_reference`.
+  - Whole suite: 3418 passed, 7 skipped. black, ruff and mypy are clean. Changed assertions in existing tests: none.
+  - Found, not changed: near the end of a page Typst can put the number of a note at the end of the page and its text on the next one, because the body of a note is written as `par({..})`. Two plain notes in one paragraph do the same, so it is not about nested notes, and a remedy would change every document with notes. No text is lost. The gate accepts this.
+- 2026-12-26 — orchestrator Verify (sidecar gsd-path-verify/task-t004-verify): pass, exit 0; output tail:
+  ```
+   + sphinxcontrib-devhelp==2.0.0
+   + sphinxcontrib-htmlhelp==2.1.0
+   + sphinxcontrib-jsmath==1.0.1
+   + sphinxcontrib-qthelp==2.0.0
+   + sphinxcontrib-serializinghtml==2.0.0
+   + sphinxext-opengraph==0.13.0
+   + tomli-w==1.2.0
+   + tox==4.68.3
+   + tox-uv==1.38.0
+   + tox-uv-bare==1.38.0
+   + twine==7.0.0
+   + types-docutils==0.23.0.20261122
+   + typing-extensions==4.16.0
+   + typsphinx==1.0.0 (from file:///home/yuta/.gsd-path/projects/4018706f853274cd7713143cf7ba094e230867e5ad2bfc5891d0cd69027eb98b/4b529697c911aff5766d6b9c03f122ba2ed9565d87a00e2f51ea62f3fd0642ec/verify/task-t004-verify)
+   + typst==0.15.2
+   + urllib3==2.7.0
+   + uv==0.13.6
+   + virtualenv==21.5.1
+  All done! ✨ 🍰 ✨
+  423 files would be left unchanged.
+  ```
+- 2026-12-26 — orchestrator regression Verify of T001 (sidecar gsd-path-verify/task-t004-verify): pass, exit 0; output tail:
+  ```
+  ........................................................................ [ 56%]
+  ........................................................................ [ 61%]
+  ......................                                                   [ 63%]
+  tests/test_container_markup_render_gate.py ............................. [ 65%]
+  ........................................................................ [ 70%]
+  ........................................................................ [ 76%]
+  ........................................................................ [ 81%]
+  ........................................................................ [ 86%]
+  .............                                                            [ 87%]
+  tests/test_citation_caption_dangling_label_gate.py ...                   [ 87%]
+  tests/test_codly2_output_gate.py ..........                              [ 88%]
+  tests/test_translator.py ............................................... [ 92%]
+  ........................................................................ [ 97%]
+  ................................                                         [100%]
+  
+  ============================ 1341 passed in 47.11s =============================
+  Resolved 96 packages in 1ms
+  Checked 95 packages in 0.72ms
+  All done! ✨ 🍰 ✨
+  423 files would be left unchanged.
+  ```
+- 2026-12-26 — orchestrator regression Verify of T002, T003 (sidecar gsd-path-verify/task-t004-verify): pass, exit 0; output tail:
+  ```
+  ........................................................................ [ 56%]
+  ........................................................................ [ 61%]
+  ......................                                                   [ 63%]
+  tests/test_container_markup_render_gate.py ............................. [ 65%]
+  ........................................................................ [ 70%]
+  ........................................................................ [ 76%]
+  ........................................................................ [ 81%]
+  ........................................................................ [ 86%]
+  .............                                                            [ 87%]
+  tests/test_citation_caption_dangling_label_gate.py ...                   [ 87%]
+  tests/test_codly2_output_gate.py ..........                              [ 88%]
+  tests/test_translator.py ............................................... [ 92%]
+  ........................................................................ [ 97%]
+  ................................                                         [100%]
+  
+  ============================ 1341 passed in 47.25s =============================
+  Resolved 96 packages in 1ms
+  Checked 95 packages in 0.57ms
+  All done! ✨ 🍰 ✨
+  423 files would be left unchanged.
+  ```

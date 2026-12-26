@@ -68,6 +68,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   list, a glossary or an admonition with a title in a footnote aborted the PDF build or
   printed Typst code when the footnote was cited in a term or in a title. In a glossary
   term, the whole entry was missing without a warning.
+- A footnote cited inside another footnote is now always printed. When the outer footnote
+  stood near the end of a page, the inner one could be missing from the PDF without a
+  warning.
 - Footnote marks are no longer followed by an extra space, so a comma after a mark now
   stands directly behind it.
 - In MyST documents, a reference to a span or a literal with an id, such as
