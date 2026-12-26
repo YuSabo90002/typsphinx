@@ -1,0 +1,32 @@
+{
+  "canonical_project_dir": ".project",
+  "command": "verify-landed",
+  "head": "11016df2f3c552bd2d9f90f8e9ece695533d576b",
+  "project_dir": ".project",
+  "tasks": [
+    {
+      "classification": "proven-landed",
+      "command": "reconcile",
+      "history": {
+        "branch": "gsd-path/M005",
+        "candidates": [
+          {
+            "base": "29854f407477decd2456568f09c56dc9784f69a6",
+            "commit": "c2f3459a6c634f6fcd0b07f2a751c6428cfab16b",
+            "valid": true
+          }
+        ],
+        "head": "11016df2f3c552bd2d9f90f8e9ece695533d576b",
+        "subject": "T001: Write every label and note once, also in content that Typst repeats"
+      },
+      "landed_commit": "c2f3459a6c634f6fcd0b07f2a751c6428cfab16b",
+      "reasons": [],
+      "task": {
+        "base": "29854f407477decd2456568f09c56dc9784f69a6",
+        "id": "T001",
+        "status": "done",
+        "task_file": ".project/tasks/T001-repeated-content-labels.md"
+      }
+    }
+  ]
+}

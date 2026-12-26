@@ -3,7 +3,7 @@ M001 / S03 bibtex FOOTCITE render gate: SC1, SC2, SC4, SC5.
 
 **What this module pins.** That a ``:footcite:`` citing site plus a trailing
 ``.. footbibliography::`` render as REAL Typst footnotes -- the
-label-attached DEFINITION form ``[#footnote({...}) <label>]`` at a key's
+label-attached DEFINITION form ``[#footnote({...})<label>]`` at a key's
 first site, the bare REUSE form ``footnote(<label>)`` at a repeat site --
 with ZERO Typst ``grid(`` anywhere in the emitted content file, with a
 hand-written docutils footnote coexisting under a DISTINCT label, and with
@@ -509,15 +509,15 @@ def footcite_gate_strict_build(bibtex_footcite_gate_dir, tmp_path_factory):
 def _definition_marker(label: str) -> str:
     """
     Return the tail of the label-attached footnote DEFINITION form for
-    ``label``: the ``}) <label>]`` closing of ``[#footnote({...}) <label>]``.
+    ``label``: the ``})<label>]`` closing of ``[#footnote({...})<label>]``.
 
     Counting this tail rather than the whole form is what makes "exactly one
     definition per key" checkable without brace-matching: the opening
     ``[#footnote({`` carries no label, so only this tail identifies WHICH
     footnote a definition belongs to. It also cannot be confused with the
-    reuse form, which emits no ``}) <`` at all.
+    reuse form, which emits no ``})<`` at all.
     """
-    return f"}}) <{label}>]"
+    return f"}})<{label}>]"
 
 
 def _reuse_marker(label: str) -> str:
@@ -547,10 +547,10 @@ def _definition_body(content_typ: str, label: str) -> str:
     assert open_at != -1, (
         f"Found the definition tail {tail!r} but no preceding {opening!r} "
         "opening, so the emitted form is not the documented bracket-wrapped "
-        "definition shape [#footnote({...}) <label>]."
+        "definition shape [#footnote({...})<label>]."
     )
     body = content_typ[open_at + len(opening) : tail_at]
-    assert "}) <" not in body, (
+    assert "})<" not in body, (
         f"The extracted definition body for {label!r} contains another label "
         "attachment, so the span crossed a neighbouring footnote and the body "
         f"assertion would be meaningless: {body!r}"
@@ -589,7 +589,7 @@ class TestFootciteFootnoteForms:
             assert content_typ.count(tail) == 1, (
                 f"Footcited key {key!r} must emit EXACTLY ONE footnote "
                 f"definition form -- the bracket-wrapped, label-attached "
-                f"[#footnote({{...}}) <{label}>] shape, whose tail is {tail!r} "
+                f"[#footnote({{...}})<{label}>] shape, whose tail is {tail!r} "
                 f"-- but {CONTENT_TYP} carries {content_typ.count(tail)}. Zero "
                 "means footbibliography stopped routing through the footnote "
                 "path (or the label convention moved); two or more means the "

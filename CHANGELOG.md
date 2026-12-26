@@ -33,8 +33,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   build; the text of a footnote was missing, and an option list printed its descriptions
   before its options. A footnote in a table caption works as well. A cell that holds only
   a comment or raw content for another format now stays empty.
+  One limit remains: a captioned figure or table in the header row of a table that is
+  longer than a page is counted again on each page, which shifts the numbers after it.
 - Subscripts, superscripts, footnote references, inline targets, `:index:`, `:envvar:`,
-  `:pep:` and inline raw Typst roles can now stand anywhere in a line of text. In
+  `:pep:` and inline raw Typst roles can now stand anywhere in a line of text, except in
+  `parsed-literal` blocks and in the captions of code blocks, which print plain text. In
   definition terms, field and `:param:` descriptions, list items, headings, captions,
   titles and other places they aborted the PDF build with errors such as
   `expected semicolon or line break` or `expected comma`.
@@ -46,6 +49,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   replaces the title of the outer one.
 - A list that begins with a nested list, followed by more text in the same item, no
   longer aborts the PDF build.
+- Citations, footnotes, inline targets and images with an id now work in section
+  headings. A citation aborted the PDF build with `label ... occurs multiple times`, and
+  so did a reference to a target or an image. A footnote was printed on the contents page
+  and again below the heading; it is now printed once, on the page of the heading, and
+  the contents page shows its mark with the same number.
+- The header row of a table that is longer than a page can now hold anything that is
+  referred to: targets, footnotes, citations, glossaries, function signatures, and figures,
+  tables and code blocks with a `:name:`. A reference to it aborted the PDF build, and a
+  footnote was printed again on each page under a new number. The note is now printed
+  once, where the table starts, and each page shows its mark with the same number.
+- A reference to an image in the caption or legend of a figure no longer aborts the PDF
+  build with `label ... does not exist`. The same goes for a Graphviz diagram in a legend
+  and for a field list with a target in front of it.
+- Captions with citations, footnotes or targets now work with a template that prints a
+  list of figures or tables.
+- A footnote now looks the same wherever it is cited first. A definition list, an option
+  list, a glossary or an admonition with a title in a footnote aborted the PDF build or
+  printed Typst code when the footnote was cited in a term or in a title. In a glossary
+  term, the whole entry was missing without a warning.
+- Footnote marks are no longer followed by an extra space, so a comma after a mark now
+  stands directly behind it.
+- In MyST documents, a reference to a span or a literal with an id, such as
+  `[text]{#id}`, no longer aborts the PDF build with `label ... does not exist`.
+
+Because of these footnote fixes, footnote numbers, line breaks and page breaks can change
+in documents that already built.
 
 ### Planned for Future Releases
 - Index generation

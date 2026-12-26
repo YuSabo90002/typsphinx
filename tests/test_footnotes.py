@@ -85,7 +85,7 @@ def test_visit_footnote_skips_definition(temp_sphinx_app: SphinxTestApp):
 
 def test_first_reference_definition_form(temp_sphinx_app: SphinxTestApp):
     """D-02/D-03/D-06: the FIRST footnote_reference to an id emits the
-    bracket-wrapped definition form `[#footnote({body}) <fn-id>]`, sourcing
+    bracket-wrapped definition form `[#footnote({body})<fn-id>]`, sourcing
     the body via buffer-swap (skipping the footnote's leading label child),
     and never renders the footnote_reference's own docutils marker-digit
     child as standalone prose.
@@ -110,7 +110,8 @@ def test_first_reference_definition_form(temp_sphinx_app: SphinxTestApp):
 
     output = translator.astext()
     assert "footnote({" in output
-    assert "<fn-f1>" in output
+    # Typst would print a space in front of the label.
+    assert "})<fn-f1>]" in output
     assert "DEFINITIONBODYMARKER" in output
     # The footnote_reference's own docutils marker-digit child ("2") must
     # never render as standalone prose -- it should not appear wrapped as

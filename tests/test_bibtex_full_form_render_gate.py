@@ -1290,15 +1290,15 @@ def _guarded_anchors(typ_text: str) -> list[str]:
 def _definition_marker(label: str) -> str:
     """
     Return the tail of the label-attached footnote DEFINITION form for
-    ``label``: the ``}) <label>]`` closing of ``[#footnote({...}) <label>]``.
+    ``label``: the ``})<label>]`` closing of ``[#footnote({...})<label>]``.
 
     Counting this tail rather than the whole form is what makes "exactly one
     definition per key" checkable without brace-matching: the opening
     ``[#footnote({`` carries no label, so only this tail identifies WHICH
     footnote a definition belongs to. It also cannot be confused with the reuse
-    form, which emits no ``}) <`` at all.
+    form, which emits no ``})<`` at all.
     """
-    return f"}}) <{label}>]"
+    return f"}})<{label}>]"
 
 
 def _reuse_marker(label: str) -> str:
@@ -1327,10 +1327,10 @@ def _definition_body(content_typ: str, label: str) -> str:
     assert open_at != -1, (
         f"Found the definition tail {tail!r} but no preceding {opening!r} "
         "opening, so the emitted form is not the documented bracket-wrapped "
-        "definition shape [#footnote({...}) <label>]."
+        "definition shape [#footnote({...})<label>]."
     )
     body = content_typ[open_at + len(opening) : tail_at]
-    assert "}) <" not in body, (
+    assert "})<" not in body, (
         f"The extracted definition body for {label!r} contains another label "
         "attachment, so the span crossed a neighbouring footnote and the body "
         f"assertion would be meaningless: {body!r}"
@@ -1737,7 +1737,7 @@ class TestAllFourCitingFormsAreResolved:
         tail = _definition_marker(label)
         assert text.count(tail) == 1, (
             f"The footcited key {key!r} must emit EXACTLY ONE footnote "
-            f"DEFINITION in {docname}.typ -- the [#footnote({{...}}) <label>] "
+            f"DEFINITION in {docname}.typ -- the [#footnote({{...}})<label>] "
             f"shape whose tail is {tail!r} -- but found {text.count(tail)}. "
             "Zero means footbibliography stopped routing through the footnote "
             "path; two would mean the body is emitted twice, which is the "

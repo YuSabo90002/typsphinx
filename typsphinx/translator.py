@@ -880,6 +880,8 @@ class TypstTranslator(SphinxTranslator):
         # `.. contents::` topic (bullet_list pass-through) from a generic
         # `.. topic::` (rendered as a titled clue box via _visit_admonition)
         self._topic_is_contents: bool = False
+        # Where the title of a `.. contents::` topic goes in self.body
+        self._contents_title_insert_at: int | None = None
 
         # Line block state (BLK-03/D-03/D-04): a single integer nesting-depth
         # counter -- docutils' own visitor recursion already provides the
@@ -899,6 +901,14 @@ class TypstTranslator(SphinxTranslator):
         # for EVERY document it translates (see that method), so this
         # counter is per-document without any explicit reset here.
         self._toctree_entry_occurrences: dict[str, int] = {}
+
+        # Labels and notes of content that Typst can repeat. See _open_repeated.
+        self._collected: list[tuple[str, str | None]] | None = None
+        self._collected_stack: list[list[tuple[str, str | None]] | None] = []
+        # What was collected, until the element around it can write it.
+        self._header_labels: list[tuple[str, str | None]] = []
+        self._table_caption_labels: list[tuple[str, str | None]] = []
+        self._figure_caption_labels: list[tuple[str, str | None]] = []
 
     def astext(self) -> str:
         """
@@ -921,6 +931,86 @@ class TypstTranslator(SphinxTranslator):
             text: The text to add
         """
         self.body.append(text)
+
+    # ------------------------------------------------------------------
+    # Typst lays some content out more than once: a heading again on the
+    # contents page, the header of a table again on each page, a caption again
+    # in a list of figures. A label must exist only once, and a note must be
+    # printed only once, so neither can stay in such content.
+    # ------------------------------------------------------------------
+
+    def _open_repeated(self) -> None:
+        """
+        Begin content that Typst can lay out more than once.
+
+        Until :meth:`_close_repeated` its labels and notes are collected
+        instead of written.
+        """
+        self._collected_stack.append(self._collected)
+        self._collected = []
+
+    def _close_repeated(self) -> list[tuple[str, str | None]]:
+        """
+        End the content begun by :meth:`_open_repeated`.
+
+        Returns:
+            The labels to write once next to the content, each with the body of
+            its note or ``None``. Inside other repeated content the list is
+            empty, because the outer content takes the labels over.
+        """
+        collected = self._collected or []
+        self._collected = self._collected_stack.pop()
+        if self._collected is not None:
+            self._collected.extend(collected)
+            return []
+        return collected
+
+    def _collect_label(self, label: str) -> bool:
+        """
+        Decide where a label is written.
+
+        Everything that writes a label has to ask here first, apart from the
+        labels of headings and notes themselves, which are never in repeated
+        content.
+
+        Args:
+            label: The label, as returned by ``_namespace_label``.
+
+        Returns:
+            Whether the label was collected. If not, the caller writes it.
+        """
+        if self._collected is None:
+            return False
+        self._collected.append((label, None))
+        return True
+
+    @staticmethod
+    def _collected_code(
+        collected: list[tuple[str, str | None]], *, before_table: bool = False
+    ) -> str:
+        """
+        Write collected labels and notes as code-mode statements.
+
+        The repeated content shows the mark of a note, so the mark of the note
+        itself is hidden here. Typst drops such a note without an error when
+        nothing follows it on the page. ``place()`` prevents that, but it does
+        not move to the next page together with a table that follows it.
+
+        Args:
+            collected: What :meth:`_close_repeated` returned.
+            before_table: Whether a table follows directly.
+
+        Returns:
+            One statement per line, or an empty string.
+        """
+        lines = []
+        for label, note in collected:
+            if note is None:
+                lines.append(f"[#metadata(none)<{label}>]\n")
+                continue
+            code = f"{{\nshow footnote: none\n[#footnote({{{note}}})<{label}>]\n}}"
+            lines.append(f"{code}\n" if before_table else f"place({code})\n")
+        return "".join(lines)
 
     def _emit_forced_break(self, break_token: str) -> None:
         """
@@ -1018,7 +1108,8 @@ class TypstTranslator(SphinxTranslator):
         does not (Phase 42 / TBL-03): it calls this after the table itself has
         been emitted.
         When every id is skipped the method is a no-op (list-item bookkeeping
-        is untouched), keeping output byte-for-byte identical.
+        is untouched), keeping output byte-for-byte identical. The same holds
+        in repeated content, where the labels are collected.
 
         Args:
             node: The body-element node whose ``ids`` should be anchored.
@@ -1039,7 +1130,8 @@ class TypstTranslator(SphinxTranslator):
             if label_id in seen:
                 continue
             seen.add(label_id)
-            pending.append(label_id)
+            if not self._collect_label(label_id):
+                pending.append(label_id)
         if not pending:
             return
         if self.in_list_item and self.list_item_needs_separator:
@@ -1048,6 +1140,32 @@ class TypstTranslator(SphinxTranslator):
             self.add_text(f"\n[#metadata(none) <{label_id}>]\n")
         if self.in_list_item:
             self.list_item_needs_separator = True
+
+    def _emit_inline_anchor(self, node: nodes.Element) -> None:
+        """
+        Emit the ids of an inline element as a sibling in front of it.
+
+        The entries of a ``contents`` directive are copies of the headings and
+        carry the same ids. Only the heading itself gets the anchor.
+
+        Args:
+            node: The inline element.
+        """
+        if not node.get("ids"):
+            return
+        parent = node.parent
+        while parent is not None:
+            if isinstance(parent, nodes.topic) and "contents" in parent["classes"]:
+                return
+            parent = parent.parent
+        for node_id in node["ids"]:
+            label = self._namespace_label(self._current_docname(), node_id)
+            if self._collect_label(label):
+                continue
+            self._begin_inline_leaf()
+            # Typst would print a space before the label.
+            self.add_text(f"[#metadata(none)<{label}>]")
+            self._end_inline_leaf()
 
     def visit_document(self, node: nodes.document) -> None:
         """
@@ -1174,6 +1292,7 @@ class TypstTranslator(SphinxTranslator):
             )
             self.in_list_item = True
             self.list_item_needs_separator = False
+            self._open_repeated()
             return
 
         # Pitfall-1 fix: a title's own children (Text, emphasis, strong,
@@ -1240,6 +1359,7 @@ class TypstTranslator(SphinxTranslator):
         else:
             # Use heading() function (no # prefix in code mode)
             self.add_text(f"heading(depth: {emitted_depth}, {{")
+        self._open_repeated()
 
     def depart_title(self, node: nodes.title) -> None:
         """
@@ -1264,6 +1384,7 @@ class TypstTranslator(SphinxTranslator):
 
         if isinstance(node.parent, nodes.table):
             self.table_caption = "".join(self.body).strip()
+            self._table_caption_labels = self._close_repeated()
             self.body = self._saved_body_stack.pop()
             self.in_list_item, self.list_item_needs_separator = (
                 self._table_caption_saved_state.pop()
@@ -1279,15 +1400,16 @@ class TypstTranslator(SphinxTranslator):
             self.in_list_item = self._title_was_in_list_item
             self.list_item_needs_separator = self._title_was_list_item_needs_separator
 
-            if hasattr(self, "_contents_title_insert_at"):
+            if self._contents_title_insert_at is not None:
                 # D-05: insert (not append) the bold label at the recorded
                 # index so it lands ABOVE the already-streamed bullet_list.
                 label = f"strong({{{self._pending_admonition_title}}})\n\n"
                 self.body.insert(self._contents_title_insert_at, label)
                 self._pending_admonition_title = None
-                del self._contents_title_insert_at
+                self._contents_title_insert_at = None
             return
 
+        labels = self._collected_code(self._close_repeated())
         if self._title_section_ids:
             # Close the heading() call, attach the first id as the markup
             # anchor, and close the markup bracket opened in visit_title.
@@ -1302,10 +1424,10 @@ class TypstTranslator(SphinxTranslator):
                 self.add_text(
                     f"[#metadata(none) <{self._namespace_label(docname, extra_id)}>]\n"
                 )
-            self.add_text("\n")
+            self.add_text(f"{labels}\n")
         else:
             # Close heading() function
-            self.add_text("})\n\n")
+            self.add_text(f"}})\n{labels}\n")
         self._title_section_ids = []
         self.in_list_item = self._title_was_in_list_item
         self.list_item_needs_separator = self._title_was_list_item_needs_separator
@@ -1826,6 +1948,12 @@ class TypstTranslator(SphinxTranslator):
         "_captioned_diagram": lambda: None,
         "_figure_state_stack": list,
         "in_captioned_code_block": bool,
+        "_collected": lambda: None,
+        "_in_admonition_title": bool,
+        "_topic_is_contents": bool,
+        "_contents_title_insert_at": lambda: None,
+        "_in_reference_with_target": bool,
+        "_skip_link_wrapper": bool,
         **{flag: bool for flag, _ in _CONCAT_CONTEXTS},
     }
 
@@ -1834,6 +1962,20 @@ class TypstTranslator(SphinxTranslator):
     #: written before it is read; one that is read first belongs above.
     _CONTAINER_SLOTS: tuple[str, ...] = (
         "is_first_list_item",
+        "in_definition_list",
+        "definition_list_items",
+        "current_term_buffer",
+        "current_definition_buffer",
+        "_pending_admonition_title",
+        "_custom_admonition_title",
+        "_saved_body_for_admonition_title",
+        "_title_section_ids",
+        "_header_labels",
+        "_table_caption_labels",
+        "_figure_caption_labels",
+        "_reference_own_anchor",
+        "_reference_guard_close",
+        "_reference_was_list_item_needs_separator",
         *(has_content for _, has_content in _CONCAT_CONTEXTS),
         "table_cells",
         "table_colcount",
@@ -2264,6 +2406,9 @@ class TypstTranslator(SphinxTranslator):
         Args:
             node: The literal node
         """
+        # MyST can give an inline literal an id: `text`{#id}
+        self._emit_inline_anchor(node)
+
         # Add separator if in paragraph and not first node
         self._add_paragraph_separator()
 
@@ -2995,7 +3140,12 @@ class TypstTranslator(SphinxTranslator):
 
         if node.get("ids"):
             label_id = self._namespace_label(self._current_docname(), node["ids"][0])
-            term_content = f"[#{{{term_content}}} <{label_id}>]"
+            if not self._collect_label(label_id):
+                if term_content.endswith(">]"):
+                    # A note alone would lose its own label to the one of the
+                    # term: Typst keeps only the last label of an element.
+                    term_content += " + []"
+                term_content = f"[#{{{term_content}}} <{label_id}>]"
 
         # Store term for later (will be paired with definition)
         self.current_term_buffer = term_content
@@ -3315,10 +3465,13 @@ class TypstTranslator(SphinxTranslator):
             if tokenname:
                 name = f'raw("{escape_typst_string(tokenname)}")'
                 labels: list[str] = []
+                seen_labels: set[str] = set()
                 for raw_id in ids:
                     label = self._namespace_label(docname, raw_id)
-                    if label not in labels:
-                        labels.append(label)
+                    if label not in seen_labels:
+                        seen_labels.add(label)
+                        if not self._collect_label(label):
+                            labels.append(label)
                 if labels:
                     # Markup-mode block: every further label attaches to its
                     # own zero-width metadata element before the name.
@@ -3386,6 +3539,7 @@ class TypstTranslator(SphinxTranslator):
             self._push_figure_state()
 
         self.in_figure = True
+        self._figure_caption_labels = []
         self.figure_content = []  # Store figure content (image)
         self.figure_caption = ""  # Store caption text
 
@@ -3463,6 +3617,7 @@ class TypstTranslator(SphinxTranslator):
         # depart_caption), so it must be wrapped in a {...} code block to be
         # evaluated -- not [...] markup, which would print the calls
         # literally instead of evaluating them.
+        labels = self._collected_code(self._figure_caption_labels)
         if self._captioned_diagram is not None:
             # visit_graphviz held the diagram back: its size depends on the
             # caption, so the caption has to come first.
@@ -3471,11 +3626,15 @@ class TypstTranslator(SphinxTranslator):
                     self._captioned_diagram,
                     self.figure_caption,
                     self._diagram_room(node),
+                    labels,
                 )
             )
             self._captioned_diagram = None
-        elif self.figure_caption:
-            self.add_text(f",\n  caption: {{{self.figure_caption}}}")
+        else:
+            if labels:
+                self.add_text(f" + {{\n{labels}}}")
+            if self.figure_caption:
+                self.add_text(f",\n  caption: {{{self.figure_caption}}}")
 
         # Add label if figure has ids. The trailing `]` closes the markup
         # bracket opened in visit_figure -- see that method's docstring for
@@ -3486,7 +3645,8 @@ class TypstTranslator(SphinxTranslator):
         # in either case -- see that method).
         if node.get("ids"):
             label = self._namespace_label(self._current_docname(), node["ids"][0])
-            self.add_text(f"\n) <{label}>]\n\n")
+            postfix = "" if self._collect_label(label) else f" <{label}>"
+            self.add_text(f"\n){postfix}]\n\n")
         elif self._figure_block_width is not None:
             # LEN-01: the no-ids branch normally has no markup bracket to
             # close, but the block(width: ...)[...] wrapper opened one in
@@ -3561,6 +3721,7 @@ class TypstTranslator(SphinxTranslator):
             self._caption_was_paragraph_has_content = self.paragraph_has_content
             self.in_paragraph = True
             self.paragraph_has_content = False
+            self._open_repeated()
         # For figures, start collecting caption text
         self.in_caption = True
 
@@ -3577,6 +3738,7 @@ class TypstTranslator(SphinxTranslator):
         # double-emission/juxtaposition fatal bug).
         if self.in_figure:
             self.figure_caption = "".join(self.body)
+            self._figure_caption_labels = self._close_repeated()
             if self._saved_body_for_figure_caption is not None:
                 self.body = self._saved_body_for_figure_caption
             self._saved_body_for_figure_caption = None
@@ -3687,7 +3849,10 @@ class TypstTranslator(SphinxTranslator):
         via the buffer-swap idiom (never node.astext() -- mirrors
         depart_caption above), skipping the footnote node's leading `label`
         child (D-06), and emits the bracket-wrapped, label-attached
-        definition form `[#footnote({body}) <fn-id>]`. The bracket-wrap is
+        definition form `[#footnote({body})<fn-id>]`. There is no space
+        before the label, because Typst would print it after the mark. In
+        content that Typst can repeat, only the reuse form below is written and
+        the definition is collected. The bracket-wrap is
         required because Typst's `<label>` attachment postfix is markup-mode
         syntax and is a parse error as a bare statement inside this
         translator's unified `#{ ... }` code-mode wrapper (mirrors
@@ -3751,11 +3916,16 @@ class TypstTranslator(SphinxTranslator):
             # node.astext() -- skip only the footnote node's leading
             # `label` child by position (D-06/14-RESEARCH.md Pitfall 3).
             self._emitted_footnote_ids.add(refid)
+            collected = self._collected
             with self._separate_container() as body:
                 for child in footnote_node.children[1:]:
                     child.walkabout(self)
             body_content = "".join(body)
-            self.add_text(f"[#footnote({{{body_content}}}) <{label}>]")
+            if collected is None:
+                self.add_text(f"[#footnote({{{body_content}}})<{label}>]")
+            else:
+                collected.append((label, body_content))
+                self.add_text(f"footnote(<{label}>)")
 
         self._end_inline_leaf()
 
@@ -4321,8 +4491,8 @@ class TypstTranslator(SphinxTranslator):
         # _current_docname(). No ids at all -> no attachment, per Claude's
         # Discretion in the plan (rather than emitting a malformed one).
         ids = node.get("ids") or []
-        if ids:
-            def_anchor = self._namespace_label(docname, ids[0])
+        def_anchor = self._namespace_label(docname, ids[0]) if ids else None
+        if def_anchor is not None and not self._collect_label(def_anchor):
             self.add_text(f"[#{{{label_expr}}} <{def_anchor}>], ")
         else:
             self.add_text(f"{label_expr}, ")
@@ -4397,7 +4567,8 @@ class TypstTranslator(SphinxTranslator):
         43-04: the STRUCTURAL captioned decision, which has the identical
         per-table clobber shape -- a nested captioned table's own decision
         must not overwrite the enclosing table's when the inner table's
-        depart_table finishes). The morecols/morerows pair is read via
+        depart_table finishes), and the labels collected from the header and
+        the caption. The morecols/morerows pair is read via
         ``getattr`` with a ``0`` default (ASVS V5): they are set lazily by
         the FIRST ``visit_entry`` ever called on this translator instance,
         so a malformed doctree that somehow reaches a nested table before
@@ -4417,6 +4588,8 @@ class TypstTranslator(SphinxTranslator):
                 "current_morecols": getattr(self, "current_morecols", 0),
                 "current_morerows": getattr(self, "current_morerows", 0),
                 "_table_is_captioned": self._table_is_captioned,
+                "_header_labels": self._header_labels,
+                "_table_caption_labels": self._table_caption_labels,
             }
         )
 
@@ -4444,6 +4617,8 @@ class TypstTranslator(SphinxTranslator):
         self.current_morecols = frame["current_morecols"]
         self.current_morerows = frame["current_morerows"]
         self._table_is_captioned = frame["_table_is_captioned"]
+        self._header_labels = frame["_header_labels"]
+        self._table_caption_labels = frame["_table_caption_labels"]
 
     def _push_figure_state(self) -> None:
         """
@@ -4456,9 +4631,10 @@ class TypstTranslator(SphinxTranslator):
         another ``figure`` node (docutils' second-and-later-body-block
         classification, 43-RESEARCH.md Pitfall 4). Covers ``in_figure``,
         ``figure_content``, ``figure_caption``, ``_figure_block_width``,
-        ``_figure_has_legend`` and ``_saved_body_for_figure_caption`` -- the
-        full clobber-prone scalar set touched anywhere in
-        ``visit_figure``/``depart_figure``/``visit_caption``/``depart_caption``.
+        ``_figure_has_legend``, ``_saved_body_for_figure_caption`` and
+        ``_figure_caption_labels`` -- the full clobber-prone scalar set
+        touched anywhere in ``visit_figure``/``depart_figure``/
+        ``visit_caption``/``depart_caption``.
 
         Called only from ``visit_figure`` when ``self.in_figure`` is already
         True (i.e. this figure node is nested inside another figure's
@@ -4473,6 +4649,7 @@ class TypstTranslator(SphinxTranslator):
                 "_figure_block_width": self._figure_block_width,
                 "_figure_has_legend": self._figure_has_legend,
                 "_saved_body_for_figure_caption": self._saved_body_for_figure_caption,
+                "_figure_caption_labels": self._figure_caption_labels,
             }
         )
 
@@ -4499,6 +4676,7 @@ class TypstTranslator(SphinxTranslator):
         self._figure_block_width = frame["_figure_block_width"]
         self._figure_has_legend = frame["_figure_has_legend"]
         self._saved_body_for_figure_caption = frame["_saved_body_for_figure_caption"]
+        self._figure_caption_labels = frame["_figure_caption_labels"]
 
     def visit_table(self, node: nodes.table) -> None:
         """
@@ -4568,6 +4746,8 @@ class TypstTranslator(SphinxTranslator):
             self.in_thead = False
 
         self.in_table = True
+        self._header_labels = []
+        self._table_caption_labels = []
         self.table_cells = []  # Store cells for table generation
         self.table_colcount = 0  # Track number of columns
         self.table_colwidths = []  # Per-column colwidth accumulator (D-01)
@@ -4699,7 +4879,14 @@ class TypstTranslator(SphinxTranslator):
                     node, header_cells, body_cells
                 )
 
+            # Before the table, and not in its first body row, so that they are
+            # on the page where the table starts.
+            header_labels = self._collected_code(self._header_labels, before_table=True)
+            caption_labels = self._collected_code(self._table_caption_labels)
+
             if self.table_caption:
+                if header_labels or caption_labels:
+                    table_code = f"{{\n{header_labels}{table_code}\n{caption_labels}}}"
                 # TBL-01/D-02: figure-wrap with native "Table N" numbering.
                 # kind: table is ALWAYS present. caption is a {...} code
                 # block (already-rendered code-mode content, mirrors
@@ -4717,13 +4904,14 @@ class TypstTranslator(SphinxTranslator):
                     label = self._namespace_label(
                         self._current_docname(), node["ids"][0]
                     )
+                    postfix = "" if self._collect_label(label) else f" <{label}>"
                     if converted_width is not None:
                         emission_str = (
-                            f"block(width: {converted_width})[#{figure_code} "
-                            f"<{label}>]\n\n"
+                            f"block(width: {converted_width})[#{figure_code}"
+                            f"{postfix}]\n\n"
                         )
                     else:
-                        emission_str = f"[#{figure_code} <{label}>]\n\n"
+                        emission_str = f"[#{figure_code}{postfix}]\n\n"
                 elif converted_width is not None:
                     emission_str = (
                         f"block(width: {converted_width})[#{figure_code}]\n\n"
@@ -4736,6 +4924,7 @@ class TypstTranslator(SphinxTranslator):
                     emission_str = f"block(width: {converted_width})[#{table_code}]\n\n"
                 else:
                     emission_str = f"{table_code}\n\n"
+                emission_str = header_labels + caption_labels + emission_str
 
             if has_diagram and self.table_caption:
                 emission_str = (
@@ -4877,6 +5066,7 @@ class TypstTranslator(SphinxTranslator):
         """
         # Mark that we're in the header section
         self.in_thead = True
+        self._open_repeated()
 
     def depart_thead(self, node: nodes.thead) -> None:
         """
@@ -4887,6 +5077,7 @@ class TypstTranslator(SphinxTranslator):
         """
         # Mark that we're no longer in the header section
         self.in_thead = False
+        self._header_labels = self._close_repeated()
 
     def visit_tbody(self, node: nodes.tbody) -> None:
         """
@@ -5095,6 +5286,14 @@ class TypstTranslator(SphinxTranslator):
             parent, nodes.Admonition
         )
 
+    @staticmethod
+    def _is_figure_body(node: nodes.Node) -> bool:
+        """Return whether a figure is made of ``node``, possibly inside a link."""
+        parent = node.parent
+        while isinstance(parent, nodes.reference):
+            parent = parent.parent
+        return isinstance(parent, nodes.figure)
+
     def _end_linked_standalone_image(self, node: nodes.reference) -> None:
         """
         Emit the block-level break after a linked standalone image.
@@ -5135,16 +5334,16 @@ class TypstTranslator(SphinxTranslator):
         """
         # A propagated explicit target can land its id on a standalone (block)
         # image; anchor it so a same-document link(<id>, ...) resolves (no ids
-        # -> no-op). Skipped inside a figure: the figure node owns the caption
-        # id and emits its own `[#figure(...) <label>]` anchor, and an image
-        # nested in a figure never carries a propagated block target. An image
-        # that is an operand of an inline concat context (a link() body, field
-        # body, definition term, ...) is anchored next to itself below.
+        # -> no-op). Skipped for the image that a figure is made of: the figure
+        # node owns the id and emits its own `[#figure(...) <label>]` anchor.
+        # An image in the caption or legend is an ordinary one. An image that is
+        # an operand of an inline concat context (a link() body, field body,
+        # definition term, ...) is anchored next to itself below.
         is_inline = self._is_inline(node)
         anchor_with_image = bool(node.get("ids")) and (
             self._in_link or (is_inline and self._inline_concat_context() is not None)
         )
-        if not anchor_with_image and not self.in_figure:
+        if not anchor_with_image and not self._is_figure_body(node):
             self._emit_id_anchors(node)
 
         uri = node.get("uri", "")
@@ -5250,7 +5449,7 @@ class TypstTranslator(SphinxTranslator):
             self._in_markup_mode = True
             # Output label in markup mode (with # prefix in markup mode)
             if node.get("ids"):
-                label_id = self._namespace_label(
+                reference_label = self._namespace_label(
                     self._current_docname(), node["ids"][0]
                 )
                 # FID-13 fix: no leading '\n'. The preceding content is
@@ -5261,7 +5460,8 @@ class TypstTranslator(SphinxTranslator):
                 # newline in markup content collapses to a space), which
                 # combines with the genuinely-source-present following
                 # space to produce a stray double space (D-03).
-                self.add_text(f'#label("{label_id}")')
+                if not self._collect_label(reference_label):
+                    self.add_text(f'#label("{reference_label}")')
             # Close the markup block
             self.add_text("]")
             # Clear the flags
@@ -5277,14 +5477,19 @@ class TypstTranslator(SphinxTranslator):
             # visit_reference opens the block only for a target without children
             raise nodes.SkipNode
 
+        label_id = None
+        if node.get("ids"):
+            label_id = self._namespace_label(self._current_docname(), node["ids"][0])
+            if self._collect_label(label_id):
+                if not node.children:
+                    raise nodes.SkipNode
+                return
+
         # In an inline concat context the anchor is one more operand. Typst
         # prints a space before the label, so within a line there is none.
         if self._inline_concat_context() is not None:
-            if node.get("ids"):
+            if label_id is not None:
                 self._begin_inline_leaf()
-                label_id = self._namespace_label(
-                    self._current_docname(), node["ids"][0]
-                )
                 self.add_text(f"[#metadata(none)<{label_id}>]")
                 self._end_inline_leaf()
             if not node.children:
@@ -5315,8 +5520,7 @@ class TypstTranslator(SphinxTranslator):
         # `par({...})`) -- which is required inside a `{...}` content block where
         # juxtaposed expressions need a line break between them (`]par(` and
         # `)label(` are both syntax errors otherwise).
-        if node.get("ids"):
-            label_id = self._namespace_label(self._current_docname(), node["ids"][0])
+        if label_id is not None:
             space = "" if self._is_inline(node) else " "
             self.add_text(f"\n[#metadata(none){space}<{label_id}>]\n")
 
@@ -6086,7 +6290,9 @@ class TypstTranslator(SphinxTranslator):
         # of its own; visit_citation guards its own marker emission against
         # exactly this case via the same `decision.eligible`.
         self._reference_own_anchor = None
-        if decision.eligible:
+        if decision.anchor_label is not None and not self._collect_label(
+            decision.anchor_label
+        ):
             self._reference_own_anchor = decision.anchor_label
             self.add_text("[")
             self._in_markup_mode = True
@@ -6534,7 +6740,8 @@ class TypstTranslator(SphinxTranslator):
         # Task 6.3: Add label if present
         if "ids" in node and node["ids"]:
             label = self._namespace_label(self._current_docname(), node["ids"][0])
-            self.add_text(f" <{label}>")
+            if not self._collect_label(label):
+                self.add_text(f" <{label}>")
 
         # Mark that content was added / next element needs a separator
         if not self._mark_inline_concat_content():
@@ -7028,6 +7235,8 @@ class TypstTranslator(SphinxTranslator):
         it (D-02's unboxed layout) by delegating to the proven
         `visit_emphasis` dummy-node idiom.
         """
+        # MyST can give a span an id: [text]{#id}
+        self._emit_inline_anchor(node)
         if "versionmodified" in node.get("classes", []):
             dummy_emph = nodes.emphasis()
             self.visit_emphasis(dummy_emph)
@@ -7273,7 +7482,7 @@ class TypstTranslator(SphinxTranslator):
             self._captioned_diagram = diagram
             raise nodes.SkipNode
 
-        if not self.in_figure:
+        if not self._is_figure_body(node):
             self._emit_id_anchors(node)
 
         # In a list item, and in a figure legend, which uses the same
@@ -7480,7 +7689,9 @@ class TypstTranslator(SphinxTranslator):
             return "calc.min(size.height, typsphinx-room)"
         return "size.height"
 
-    def _fitted_captioned_diagram(self, diagram: str, caption: str, room: str) -> str:
+    def _fitted_captioned_diagram(
+        self, diagram: str, caption: str, room: str, labels: str = ""
+    ) -> str:
         """
         Build the ``figure()`` arguments for a diagram with a caption.
 
@@ -7494,6 +7705,7 @@ class TypstTranslator(SphinxTranslator):
             diagram: Typst code-mode expression that draws the diagram.
             caption: Typst code-mode content of the caption.
             room: Typst expression for the height the figure may take.
+            labels: Statements for the labels and notes of the caption.
 
         Returns:
             A spread argument for the ``figure(`` call that is already open.
@@ -7506,6 +7718,8 @@ class TypstTranslator(SphinxTranslator):
                 "figure(diagram, caption: caption, placement: none)).height"
             ),
         )
+        if labels:
+            body += f" + {{\n{labels}}}"
         return (
             "  ..{\n"
             f"let caption = {{{caption}}}\n"
@@ -7822,7 +8036,8 @@ class TypstTranslator(SphinxTranslator):
             if label_id in seen_labels:
                 continue
             seen_labels.add(label_id)
-            self.add_text(f"\n[#metadata(none) <{label_id}>]")
+            if not self._collect_label(label_id):
+                self.add_text(f"\n[#metadata(none) <{label_id}>]")
         # Add extra spacing after signature
         self.add_text("\n")
 
@@ -8248,6 +8463,9 @@ class TypstTranslator(SphinxTranslator):
         list inside a bullet-list item) and confirmed non-regressing
         against tests/test_desc_bodyless_concat_render_gate.py.
         """
+        # An explicit target in front of a field list puts its id here.
+        self._emit_id_anchors(node)
+
         # Emit a leading newline separator when this field list follows a
         # sibling inside a list item, matching the block-visitor pattern
         # established in bug #4 (bullet_list/literal_block/definition_list/
