@@ -191,6 +191,22 @@ def note_role(name, rawtext, text, lineno, inliner, options=None, content=None):
     return [literal("out ", *parsed, " end")], messages
 
 
+def dissolved(node):
+    parts = []
+    for child in node.children:
+        parts += child.children if isinstance(child, nodes.paragraph) else [child]
+    return parts
+
+
+def bold(*children):
+    return nodes.strong("", "", nodes.strong("", "", *children), nodes.Text(" bold"))
+
+
+#: Class of a container -> inline node that takes the content of the container.
+INLINES = dict(linked=link, bold=bold)
+INLINES["inlined"] = lambda *children: nodes.inline("", "", *children)
+
+
 def make_nodes(app, doctree):
     for node in list(doctree.findall(nodes.container)):
         if "fill" not in node["classes"]:
@@ -202,6 +218,8 @@ def make_nodes(app, doctree):
                 paragraph.extend(child.children)
             elif isinstance(child, nodes.container) and "wrap" in child["classes"]:
                 paragraph += wrapper("", *child.children)
+            elif isinstance(child, nodes.container) and child["classes"][0] in INLINES:
+                paragraph += INLINES[child["classes"][0]](*dissolved(child))
             elif isinstance(child, nodes.paragraph):
                 paragraph.extend(child.children)
             else:
@@ -1193,6 +1211,68 @@ OTHER_CASES = [
         + filled("open\n\n.. container:: wrap\n\n   inside\n\n   * item\n\nclose"),
         [f"{LEAD}PRE", "||y", NEXT, "|open", "|inside", "|•item", "|close"],
     ),
+    *(
+        Case(
+            f"linked-diagram-{name}",
+            source
+            + "\n\n.. _dia: https://a.example/"
+            + '\n\n.. |dia| graphviz::\n\n   digraph { a [label="north"] }',
+            flow,
+            urls=["https://a.example/"],
+        )
+        for name, source, flow in [
+            ("paragraph", "see |dia|_ now", ["||see", "|north", "||now"]),
+            ("alone", "OPEN\n\n|dia|_\n\nEND", ["||OPEN", "|north", "||END"]),
+            ("item", "* see |dia|_ now", ["|•see", "|north", "|now"]),
+            (
+                "param",
+                param("see |dia|_ now"),
+                [f"{LEAD}see", "|north", "||now", NEXT],
+            ),
+            (
+                "param-with-paragraph",
+                param("see |dia|_ now\n\nlast"),
+                ["||Parameters:x--", "||see", "|north", "||now", "||last", NEXT],
+            ),
+        ]
+    ),
+    *(
+        # A block in an inline node, alone and with text beside it.
+        Case(
+            f"filled-{kind}-{name}",
+            filled(f"open\n\n.. container:: {kind}\n\n{indent(inside, '   ')}\n\nend"),
+            ["||open", *flow, *(["bold"] if kind == "bold" else []), "||end"],
+            urls=["https://a.example/"] if kind == "linked" else [],
+            images={"open": inside.count("|img|")},
+        )
+        for kind in ("linked", "inlined", "bold")
+        for name, inside, flow in [
+            ("code", ".. code-block:: c\n\n   x7", ["|x7"]),
+            ("list", "* item\n* more", ["|•item", "|•more"]),
+            ("container", ".. container:: x\n\n   one\n\n   two", ["|one", "|two"]),
+            ("rubric", ".. rubric:: Rub", ["|Rub"]),
+            (
+                "text",
+                "in |img|\n\n.. code-block:: c\n\n   x7\n\n* item\n\nout",
+                ["|in", "|x7", "|•item", "|out"],
+            ),
+        ]
+    ),
+    Case(
+        "bold-in-bold-in-second-paragraph",
+        param(f"PRE\n\n{filled('a\n\n.. container:: bold\n\n   b\n\nc')}\n\nlast"),
+        [f"{LEAD}PRE", "||abboldc", "||last", NEXT],
+    ),
+    Case(
+        "image-in-an-unknown-node",
+        param(
+            "PRE\n\n"
+            + filled("a\n\n.. container:: wrap\n\n   .. image:: dot.png\n\nb")
+            + "\n\nlast"
+        ),
+        [f"{LEAD}PRE", "||ab", "||last", NEXT],
+        images={"PRE": 1},
+    ),
     Case(
         "filled-in-places",
         "* first\n\n"
@@ -1309,6 +1389,12 @@ OTHER_CASES = [
 ]
 
 MYST_CASES = [
+    Case(
+        "myst-nested-emphasis",
+        "BODY\n\nsee **a __b__ c** and *d _e_ f*\n\n* **g __h__ i** j\n\nCLOSE",
+        ["||BODY", "||seeabcanddef", "|•ghij", "||CLOSE"],
+        suffix=".md",
+    ),
     Case(
         "myst-nested-in-link",
         "BODY\n\n[a `one` {nested}`literal` b](https://a.example/) end\n\nCLOSE",

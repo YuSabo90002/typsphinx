@@ -118,6 +118,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `:samp:`, `:file:`, `:program:` and `:command:`, types in field lists, and the captions of
   code blocks. `parsed-literal` and code blocks keep their line ends
   ([#250](https://github.com/YuSabo90002/typsphinx/issues/250)).
+- In MyST documents, bold text inside bold text and italic text inside italic text, such as
+  `**a __b__ c**`, no longer abort the PDF build with `unclosed delimiter`.
 
 Because of these footnote fixes, footnote numbers, line breaks and page breaks can change
 in documents that already built.

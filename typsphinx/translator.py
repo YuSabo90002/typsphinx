@@ -964,6 +964,10 @@ class TypstTranslator(SphinxTranslator):
         # saved by _enter_inline_concat_element and restored by
         # _exit_inline_concat_element (or None when no context was active).
         self._inline_concat_stack: list[tuple[str, str] | None] = []
+        # What emphasis and strong restore. They can hold each other and themselves.
+        self._style_stack: list[tuple[bool, bool]] = []
+        # The same for a link that holds a block, and None for any other link.
+        self._link_stack: list[tuple[bool, bool] | None] = []
         # (term, definition) pairs for the CURRENT (innermost) definition list.
         # Aliases the top of _deflist_items_stack so a nested definition list
         # cannot clobber the enclosing list's collected items.
@@ -2042,9 +2046,18 @@ class TypstTranslator(SphinxTranslator):
             if isinstance(part, nodes.raw):
                 # Typst drops blocks in par(), and raw Typst can hold some.
                 self._emit_forced_break("parbreak()")
-            elif isinstance(part, (nodes.image, nodes.reference)):
+            elif isinstance(
+                part, (nodes.image, nodes.reference)
+            ) and not self._is_block(part):
+                # A paragraph with a block would be split into the same part again.
                 part = self._paragraph_of([part], part.parent.parent)
-        part.walkabout(self)
+        if isinstance(part, nodes.inline) and not self.in_list_item:
+            # Only its children write something, and they need separators.
+            self.in_list_item, self.list_item_needs_separator = True, False
+            part.walkabout(self)
+            self.in_list_item = False
+        else:
+            part.walkabout(self)
         if not self.in_list_item and self.body and not self.body[-1].endswith("\n"):
             self.add_text("\n")
 
@@ -2378,9 +2391,6 @@ class TypstTranslator(SphinxTranslator):
         "_rubric_was_in_paragraph",
         "_rubric_was_in_list_item",
         "_rubric_was_list_item_needs_separator",
-        "_emph_was_in_paragraph",
-        "_emph_was_in_list_item",
-        "_emph_was_list_item_needs_separator",
         "_strong_was_in_paragraph",
         "_strong_was_in_list_item",
         "_strong_was_list_item_needs_separator",
@@ -2616,9 +2626,6 @@ class TypstTranslator(SphinxTranslator):
         was_in_paragraph = self.in_paragraph
         self.in_paragraph = False
 
-        # Save and reset list item separator for children (they're inside this element)
-        was_list_item_needs_separator = self.list_item_needs_separator
-
         # Since emph({}) uses content block, treat it like list_item
         # Children need newline separators, not + operators
         was_in_list_item = self.in_list_item
@@ -2632,9 +2639,7 @@ class TypstTranslator(SphinxTranslator):
         self.add_text(f"{prefix}emph({{")
 
         # Store state to restore in depart
-        self._emph_was_in_paragraph = was_in_paragraph
-        self._emph_was_in_list_item = was_in_list_item
-        self._emph_was_list_item_needs_separator = was_list_item_needs_separator
+        self._style_stack.append((was_in_paragraph, was_in_list_item))
 
     def depart_emphasis(self, node: nodes.emphasis) -> None:
         """
@@ -2648,22 +2653,10 @@ class TypstTranslator(SphinxTranslator):
         # Close emph({}) function
         self.add_text("})")
 
-        # Restore paragraph state
-        if hasattr(self, "_emph_was_in_paragraph"):
-            self.in_paragraph = self._emph_was_in_paragraph
-            delattr(self, "_emph_was_in_paragraph")
-
-        # Restore in_list_item state
-        if hasattr(self, "_emph_was_in_list_item"):
-            self.in_list_item = self._emph_was_in_list_item
-            delattr(self, "_emph_was_in_list_item")
-
-        # Restore and mark that next element needs separator
-        if hasattr(self, "_emph_was_list_item_needs_separator"):
-            # Restore previous state, then mark next element needs separator
-            if self.in_list_item:
-                self.list_item_needs_separator = True
-            delattr(self, "_emph_was_list_item_needs_separator")
+        # Restore the state, and mark that next element needs separator
+        self.in_paragraph, self.in_list_item = self._style_stack.pop()
+        if self.in_list_item:
+            self.list_item_needs_separator = True
 
         # Restore the code-mode concat context suppressed for the emph body and
         # mark this emphasis as a sibling so the next term/link/desc expression
@@ -2726,9 +2719,6 @@ class TypstTranslator(SphinxTranslator):
         was_in_paragraph = self.in_paragraph
         self.in_paragraph = False
 
-        # Save and reset list item separator for children (they're inside this element)
-        was_list_item_needs_separator = self.list_item_needs_separator
-
         # Since strong({}) uses content block, treat it like list_item
         # Children need newline separators, not + operators
         was_in_list_item = self.in_list_item
@@ -2742,9 +2732,7 @@ class TypstTranslator(SphinxTranslator):
         self.add_text(f"{prefix}strong({{")
 
         # Store state to restore in depart
-        self._strong_was_in_paragraph = was_in_paragraph
-        self._strong_was_in_list_item = was_in_list_item
-        self._strong_was_list_item_needs_separator = was_list_item_needs_separator
+        self._style_stack.append((was_in_paragraph, was_in_list_item))
 
     def depart_strong(self, node: nodes.strong) -> None:
         """
@@ -2758,22 +2746,10 @@ class TypstTranslator(SphinxTranslator):
         # Close strong({}) function
         self.add_text("})")
 
-        # Restore paragraph state
-        if hasattr(self, "_strong_was_in_paragraph"):
-            self.in_paragraph = self._strong_was_in_paragraph
-            delattr(self, "_strong_was_in_paragraph")
-
-        # Restore in_list_item state
-        if hasattr(self, "_strong_was_in_list_item"):
-            self.in_list_item = self._strong_was_in_list_item
-            delattr(self, "_strong_was_in_list_item")
-
-        # Restore and mark that next element needs separator
-        if hasattr(self, "_strong_was_list_item_needs_separator"):
-            # Restore previous state, then mark next element needs separator
-            if self.in_list_item:
-                self.list_item_needs_separator = True
-            delattr(self, "_strong_was_list_item_needs_separator")
+        # Restore the state, and mark that next element needs separator
+        self.in_paragraph, self.in_list_item = self._style_stack.pop()
+        if self.in_list_item:
+            self.list_item_needs_separator = True
 
         # Restore the code-mode concat context suppressed for the strong body
         # and mark this strong as a sibling so the next term/link/desc
@@ -6092,7 +6068,8 @@ class TypstTranslator(SphinxTranslator):
         # An image in the caption or legend is an ordinary one. An image that is
         # an operand of an inline concat context (a link() body, field body,
         # definition term, ...) is anchored next to itself below.
-        is_inline = self._is_inline(node)
+        # In a node of another extension only the state tells.
+        is_inline = self._is_inline(node) or self.in_paragraph
         anchor_with_image = bool(node.get("ids")) and (
             self._in_link or (is_inline and self._inline_concat_context() is not None)
         )
@@ -7082,8 +7059,7 @@ class TypstTranslator(SphinxTranslator):
             # returns early (mirrors the refuri branches below).
             if self._in_markup_mode:
                 self._in_markup_mode = False
-            self._in_link = True
-            self._link_has_content = False
+            self._enter_link_body(node)
             self._reference_was_list_item_needs_separator = (
                 was_list_item_needs_separator
             )
@@ -7155,12 +7131,27 @@ class TypstTranslator(SphinxTranslator):
         if self._in_markup_mode:
             self._in_markup_mode = False
 
-        # Mark that we're inside link() to use + for concatenation
-        self._in_link = True
-        self._link_has_content = False
+        self._enter_link_body(node)
 
         # Store state to restore in depart
         self._reference_was_list_item_needs_separator = was_list_item_needs_separator
+
+    def _enter_link_body(self, node: nodes.reference) -> None:
+        """
+        Begin the body of a ``link()``.
+
+        It is one argument: text is joined with ``+``, and blocks, which are
+        statements, stand in a code block.
+        """
+        if not any(self._is_block(child) for child in node.children):
+            self._link_stack.append(None)
+            self._in_link = True
+            self._link_has_content = False
+            return
+        self._link_stack.append((self.in_paragraph, self.in_list_item))
+        self.add_text("{\n")
+        self.in_paragraph = False
+        self.in_list_item = True
 
     def depart_reference(self, node: nodes.reference) -> None:
         """
@@ -7189,6 +7180,11 @@ class TypstTranslator(SphinxTranslator):
                     self.list_item_needs_separator = True
                 delattr(self, "_reference_was_list_item_needs_separator")
             return
+
+        state = self._link_stack.pop()
+        if state is not None:
+            self.in_paragraph, self.in_list_item = state
+            self.add_text("\n}")
 
         # Close the link function -- or, on the guarded cross-document
         # path, the D-07 guard's close string (`_label_existence_guard()`'s
