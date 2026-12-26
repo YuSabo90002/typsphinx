@@ -475,6 +475,35 @@ OTHER_CASES = [
         + ["Table1:inner", "behind", "4fourth", "heading", "fifth"],
     ),
     Case(
+        "footnote-with-table-in-captioned-table",
+        list_table(
+            [["headone", "headtwo"], ["apple [#cell]_ rest", "price"]],
+            header=True,
+            caption="Prices [#cap]_ today",
+        )
+        + "\n\n.. [#cap] captionnote\n"
+        ".. [#cell] cellnote\n\n   .. list-table::\n\n      * - inner\n        - other",
+        ["headone", "headtwo", "apple1rest", "price", "Table1:Prices2today"],
+        ["1cellnote", "inner", "other", "2captionnote"],
+    ),
+    Case(
+        "footnote-with-table-in-header-cell",
+        list_table(
+            [["apple [#cell]_ rest", "price"], ["bodyone", "bodytwo"]], header=True
+        )
+        + "\n\n.. [#cell] cellnote\n\n"
+        "   .. list-table::\n\n      * - inner\n      * - other",
+        ["apple1rest", "price", "bodyone", "bodytwo"],
+        ["1cellnote", "inner", "other"],
+    ),
+    Case(
+        "footnote-with-figure-in-diagram-caption",
+        ".. graphviz::\n   :caption: drawn [#fig]_ here\n\n   digraph { north }\n\n"
+        ".. [#fig] fignote\n\n   .. figure:: dot.png\n\n      shown",
+        ["north", "Figure1:drawn1here"],
+        ["1fignote", "Figure2:shown"],
+    ),
+    Case(
         "empty-targets",
         ".. _block:\n\nstart `link <https://example.org>`_ end\n\n"
         "* .. _item:\n\n  item\n\n:field: :index:`shown` rest\n\n`goto <block_>`__ done",
@@ -640,6 +669,16 @@ def test_target_anchor_prints_no_space(builds):
     text = " ".join(page.extract_text() for page in body_pages(pdf))
     for words in ("unbrokenword one two three", "undividedword four five six"):
         assert words in text, text
+
+
+def test_footnote_table_has_no_header_of_the_citing_table(builds):
+    """Rows of a table in a footnote are not header rows because of the citing cell."""
+    pdf, _ = builds["footnote-with-table-in-header-cell"]
+    code = (pdf.parent / "footnote-with-table-in-header-cell.typ").read_text(
+        encoding="utf-8"
+    )
+    assert code.count("table(") == 2, code
+    assert code.count("table.header(") == 1, code
 
 
 def test_builds_print_no_warning(builds):

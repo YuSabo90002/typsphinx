@@ -1819,24 +1819,26 @@ class TypstTranslator(SphinxTranslator):
         "_in_markup_mode": bool,
         "in_signature_text": bool,
         "in_table": bool,
+        "in_thead": bool,
+        "table_caption": lambda: None,
         "_table_state_stack": list,
         "in_figure": bool,
+        "_captioned_diagram": lambda: None,
         "_figure_state_stack": list,
         "in_captioned_code_block": bool,
         **{flag: bool for flag, _ in _CONCAT_CONTEXTS},
     }
 
     #: State in single slots that the content of a separate container can
-    #: overwrite while the element that owns it is still open.
+    #: overwrite while the element that owns it is still open. Every slot here is
+    #: written before it is read; one that is read first belongs above.
     _CONTAINER_SLOTS: tuple[str, ...] = (
         "is_first_list_item",
         *(has_content for _, has_content in _CONCAT_CONTEXTS),
         "table_cells",
         "table_colcount",
         "table_colwidths",
-        "table_caption",
         "_table_is_captioned",
-        "in_thead",
         "current_morecols",
         "current_morerows",
         "figure_content",
@@ -1844,7 +1846,6 @@ class TypstTranslator(SphinxTranslator):
         "_figure_block_width",
         "_figure_has_legend",
         "_saved_body_for_figure_caption",
-        "_captioned_diagram",
         "in_caption",
         "_caption_was_in_paragraph",
         "_caption_was_paragraph_has_content",

@@ -3,9 +3,9 @@ id: T003
 title: Fix wave 1 cycle 1 review findings in T001
 wave: 2
 deps: [T001]
-status: pending
-agent: null
-base: null
+status: done
+agent: build_T003
+base: 16b74ca590d92abfda6680b7352c6434d238012b
 worktree: null
 task_branch: null
 files:
@@ -73,3 +73,42 @@ Criterion: SC1: the gate proves for every construct listed in SC1, in body and h
 ## Log
 
 - 2026-12-26 — created by dispatch_driver.py fix-tasks from wave 1 cycle 1
+- 2026-12-26 — build_T003: implemented.
+  - Change: `_separate_container` in `typsphinx/translator.py` now starts a footnote body with `table_caption = None`, `in_thead = False` and `_captioned_diagram = None` and restores them afterwards; before, they were only saved.
+  - State audit, every attribute set in `__init__` or later:
+    - Read before it is written, so it leaked: only these three. `_captioned_diagram` showed when a graphviz caption cites a footnote that holds a figure; the build aborted with `expected comma`.
+    - Written before it is read by whatever opens in the body (saved and restored only): table cells, columns, spans, `_table_is_captioned`, the figure slots, the `*_was_*` slots, the has-content flags, `is_first_list_item`.
+    - Balanced push and pop: all other stacks, the admonition titles in an admonition's body included. `in_definition_list` and `in_caption` are never read.
+    - No effect: `_saved_is_first_list_item` (always False inside an item), `_desc_break_marker` (names its buffer), `code_block_caption` (read only together with its flag, which is reset), `_last_field_body_was_inline`, the signature flags (set when a signature starts), `section_level` and `_title_section_ids` (a footnote holds no section).
+    - Belongs to the whole document, must not be reset: footnote index and emitted ids, diagram box and toctree counters.
+    - Left alone, excluded by INTENT or a non-blocking warning of the review: `current_term_buffer` (definition list, glossary or option list in a footnote first cited from a term), `_in_admonition_title` and its saved body (admonition in a footnote cited from an admonition or topic title).
+    - Left alone, not reachable from reStructuredText: the single slots of an open reference (`_reference_*`, `_skip_link_wrapper`, `_in_reference_with_target`); docutils does not put a footnote reference inside a link.
+  - Audit by experiment, scratch only: 40 citing places x 28 footnote contents, `-b typst`, each body compared with the same footnote cited in a paragraph, and the text around it with that of a plain footnote. Before: 14 bodies differ, all from the three attributes. After: 0 of 1120. What remains is the excluded cases above: 6 bodies lost from a term, 4 titles around an admonition.
+  - Tests in `tests/test_container_markup_render_gate.py`: three documents (captioned table with a note in its caption and an uncaptioned table in a cell's note; the same kind of note cited in a header cell; a figure in the note of a graphviz caption, no `dot` needed) and a check of the emitted `.typ` that only the outer table has a `table.header(`.
+  - Against the translator at base: 4 failed, 308 passed. The first document printed `Table2:Prices2today` and `captionnote` twice; the header check found 2 headers; the third did not compile; the fourth failure is the warning check, from that same compile error. The header document itself passes there, its text is not affected.
+  - After the fix: 312 passed, 10 s. Full suite: 2456 passed, 41 skipped, 0 failed; the skips are the docs extra, which the scratch environment lacks, and one opt-in corpus measurement.
+  - `CHANGELOG.md` unchanged: its entries are still accurate.
+  - Verify (`dispatch_driver.py verify`): pass, exit 0, 520 passed.
+- 2026-12-26 — orchestrator Verify (sidecar gsd-path-verify/task-t003-verify): pass, exit 0; output tail:
+  ```
+   + sphinxcontrib-bibtex==2.7.0
+   + sphinxcontrib-devhelp==2.0.0
+   + sphinxcontrib-htmlhelp==2.1.0
+   + sphinxcontrib-jsmath==1.0.1
+   + sphinxcontrib-qthelp==2.0.0
+   + sphinxcontrib-serializinghtml==2.0.0
+   + tomli-w==1.2.0
+   + tox==4.68.3
+   + tox-uv==1.38.0
+   + tox-uv-bare==1.38.0
+   + twine==7.0.0
+   + types-docutils==0.23.0.20261122
+   + typing-extensions==4.16.0
+   + typsphinx==1.0.0 (from file:///home/yuta/.gsd-path/projects/4018706f853274cd7713143cf7ba094e230867e5ad2bfc5891d0cd69027eb98b/4b529697c911aff5766d6b9c03f122ba2ed9565d87a00e2f51ea62f3fd0642ec/verify/task-t003-verify)
+   + typst==0.15.2
+   + urllib3==2.7.0
+   + uv==0.13.6
+   + virtualenv==21.5.1
+  All done! ✨ 🍰 ✨
+  420 files would be left unchanged.
+  ```
