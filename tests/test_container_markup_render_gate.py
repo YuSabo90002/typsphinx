@@ -310,6 +310,10 @@ INLINE_CONTAINERS: dict[str, Callable[[str, int], str]] = {
     "legend": lambda text, n: (
         f".. figure:: dot.png\n\n   caption{n}\n\n   {text}\n\n   next{n}"
     ),
+    "code-caption": lambda text, n: (
+        f".. code-block:: python\n   :caption: {text}\n\n   code{n}"
+    ),
+    "parsed-literal": lambda text, n: f".. parsed-literal::\n\n   {text}\n   next{n}",
     "table-caption": lambda text, n: list_table(
         [[f"cell{n}", "x"]], header=False, caption=text
     ),

@@ -67,7 +67,7 @@ def setup(app):
     app.add_role("picture", picture)
 """
 
-#: A user template with lists of figures and tables. It lets a table with a caption
+#: A user template with lists of figures, tables and code blocks. It lets a table with a caption
 #: continue on the next page, which the bundled template does not.
 LISTS_TEMPLATE = """\
 #let project(title: "", authors: (), date: none, body, ..rest) = {
@@ -78,6 +78,7 @@ LISTS_TEMPLATE = """\
   outline()
   outline(target: figure.where(kind: image), title: "Figures")
   outline(target: figure.where(kind: table), title: "Tables")
+  outline(target: figure.where(kind: raw), title: "Code")
   pagebreak()
   body
 }
@@ -192,6 +193,9 @@ CAPTIONS: dict[str, Callable[[str], str]] = {
     ),
     "diagram-caption": lambda text: (
         f".. graphviz::\n   :caption: {text}\n\n   digraph {{ a -> b }}"
+    ),
+    "code-caption": lambda text: (
+        f".. code-block:: python\n   :caption: {text}\n\n   code = 1"
     ),
     "table-caption": lambda text: list_table([["head", "two"], ["one", "x"]], text),
     "table-caption-width": lambda text: list_table(
@@ -1104,7 +1108,7 @@ def test_captions_keep_their_text_without_a_list_of_figures(builds, place):
     pdf, _ = builds[f"all-in-{place}"]
     text = squeeze("".join(page.extract_text() for page in pypdf.PdfReader(pdf).pages))
     caption = re.findall(
-        r"(?:Figure|Table)\d:leftspot[A-Z]{2}2\[Cit[A-Z]{2}\]3right", text
+        r"(?:Figure|Table|Listing)\d:leftspot[A-Z]{2}2\[Cit[A-Z]{2}\]3right", text
     )
     assert len(caption) == 1 and text.count("leftspot") == 1, text
 
