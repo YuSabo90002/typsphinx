@@ -38,6 +38,15 @@ Review depth: full
 |------|-------|------|-------|
 | T002 | Fix wave 1 cycle 1 review findings in T001 | T001 | CHANGELOG.md, tests/test_citation_caption_dangling_label_gate.py, tests/test_codly2_output_gate.py, tests/test_container_markup_render_gate.py, tests/test_literal_markup_render_gate.py, tests/test_repeated_content_render_gate.py, tests/test_translator.py, typsphinx/translator.py |
 
+## Wave 3 — fix wave 1 cycle 2 review findings
+
+Goal: Repair the blocking findings of the wave 1 cycle 2 review without changing source task contracts.
+Review depth: full
+
+| Task | Title | Deps | Files |
+|------|-------|------|-------|
+| T003 | Fix wave 1 cycle 2 review findings in T001 | T001, T002 | CHANGELOG.md, tests/test_citation_caption_dangling_label_gate.py, tests/test_codly2_output_gate.py, tests/test_container_markup_render_gate.py, tests/test_literal_markup_render_gate.py, tests/test_repeated_content_render_gate.py, tests/test_translator.py, typsphinx/translator.py |
+
 ## Intent coverage
 
 | Criterion | Task | Acceptance |
