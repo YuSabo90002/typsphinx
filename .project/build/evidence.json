@@ -1,7 +1,7 @@
 {
   "canonical_project_dir": ".project",
   "command": "verify-landed",
-  "head": "091dfcb68dcc341fb424c5bfb256b5abb256e26b",
+  "head": "2c2a405600ed536659b1e8cbdfdb273192578833",
   "project_dir": ".project",
   "tasks": [
     {
@@ -16,7 +16,7 @@
             "valid": true
           }
         ],
-        "head": "091dfcb68dcc341fb424c5bfb256b5abb256e26b",
+        "head": "2c2a405600ed536659b1e8cbdfdb273192578833",
         "subject": "T001: Render the markup in parsed-literal blocks and code captions"
       },
       "landed_commit": "2f9c06756ed2fd89e462074e0faea3fbecef27e7",
@@ -40,7 +40,7 @@
             "valid": true
           }
         ],
-        "head": "091dfcb68dcc341fb424c5bfb256b5abb256e26b",
+        "head": "2c2a405600ed536659b1e8cbdfdb273192578833",
         "subject": "T002: Fix wave 1 cycle 1 review findings in T001"
       },
       "landed_commit": "c73f78bfadc44df0069e923f04dc8c36443ac7a8",
@@ -64,7 +64,7 @@
             "valid": true
           }
         ],
-        "head": "091dfcb68dcc341fb424c5bfb256b5abb256e26b",
+        "head": "2c2a405600ed536659b1e8cbdfdb273192578833",
         "subject": "T003: Fix wave 1 cycle 2 review findings in T001"
       },
       "landed_commit": "e84e3d8ea88a24ff9fb96e0fd923178180207913",
@@ -74,6 +74,30 @@
         "id": "T003",
         "status": "done",
         "task_file": ".project/tasks/T003-fix-wave-1-cycle-2.md"
+      }
+    },
+    {
+      "classification": "proven-landed",
+      "command": "reconcile",
+      "history": {
+        "branch": "gsd-path/M006",
+        "candidates": [
+          {
+            "base": "0b8b31a0b935e24911c4f3f7241f40527c2b382a",
+            "commit": "acf232875e6d82b9b2f43cc95bef3434f9098c5c",
+            "valid": true
+          }
+        ],
+        "head": "2c2a405600ed536659b1e8cbdfdb273192578833",
+        "subject": "T004: Print notes cited in a footnote body at every place of a page"
+      },
+      "landed_commit": "acf232875e6d82b9b2f43cc95bef3434f9098c5c",
+      "reasons": [],
+      "task": {
+        "base": "0b8b31a0b935e24911c4f3f7241f40527c2b382a",
+        "id": "T004",
+        "status": "done",
+        "task_file": ".project/tasks/T004-notes-in-footnote-bodies.md"
       }
     }
   ]
