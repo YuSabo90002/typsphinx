@@ -47,6 +47,15 @@ Review depth: full
 |------|-------|------|-------|
 | T003 | Fix wave 1 cycle 2 review findings in T001 | T001, T002 | CHANGELOG.md, tests/test_citation_caption_dangling_label_gate.py, tests/test_codly2_output_gate.py, tests/test_container_markup_render_gate.py, tests/test_literal_markup_render_gate.py, tests/test_repeated_content_render_gate.py, tests/test_translator.py, typsphinx/translator.py |
 
+## Wave 4 — notes in footnote bodies are printed at every place of a page
+
+Goal: a note cited in a footnote body, in a code block, a caption or any other content, is printed exactly once, also near the end of a page (P001 of `.project/review/PATCH-FINDINGS.md`).
+Review depth: full
+
+| Task | Title | Deps | Files |
+|------|-------|------|-------|
+| T004 | Print notes cited in a footnote body at every place of a page | T001, T002, T003 | CHANGELOG.md, tests/test_citation_caption_dangling_label_gate.py, tests/test_codly2_output_gate.py, tests/test_container_markup_render_gate.py, tests/test_footnotes.py, tests/test_literal_markup_render_gate.py, tests/test_nested_footnote_render_gate.py, tests/test_repeated_content_render_gate.py, tests/test_translator.py, typsphinx/translator.py |
+
 ## Intent coverage
 
 | Criterion | Task | Acceptance |
@@ -58,6 +67,7 @@ Review depth: full
 | SC5 | T001 | AC5 |
 | SC6 | T001 | AC6 |
 | SC7 | T001 | AC7 |
+| SC3 | T004 | AC1 |
 
 ## Held-out checks
 

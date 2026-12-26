@@ -2,7 +2,7 @@
 pipeline: gsd-path/v2
 project: typsphinx
 milestone: literal-block-markup
-phase: ship
+phase: build
                     # inspect only for brownfield; greenfield starts at define
                     # roadmap only in program flow (CHARTER.md exists)
 status: active
@@ -85,3 +85,7 @@ it on completion. If this file and the artifacts disagree, the artifacts win
 - 2026-12-26 — plan — plan approved
 - 2026-12-26 — build — build started
 - 2026-12-26 — ship — build done; final review pending
+- 2026-12-26 — ship — final review blocked: SC3 not-met, notes cited in a footnote body can be lost near a page end
+- 2026-12-26 — plan — patch plan reopened
+- 2026-12-26 — plan — patch plan approved
+- 2026-12-26 — build — build started
