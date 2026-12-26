@@ -196,3 +196,24 @@ class TestParagraphSoftNewlineRenderGate:
         with open(pdf_output, "rb") as f:
             magic = f.read(4)
             assert magic == b"%PDF", "Generated file is not a valid PDF"
+
+    def test_line_end_in_a_literal_is_a_space(self, tmp_path):
+        """A line end inside of an inline literal is no line break either."""
+        source = tmp_path / "source"
+        source.mkdir()
+        (source / "conf.py").write_text(
+            'extensions = ["typsphinx"]\n'
+            'typst_documents = [("index", "master", "Gate", "gate")]\n',
+            encoding="utf-8",
+        )
+        (source / "index.rst").write_text(
+            "Page\n====\n\n``one\ntwo`` :samp:`three\nfour` :command:`five\nsix`\n\n"
+            ".. parsed-literal::\n\n   ``seven\n   eight``\n",
+            encoding="utf-8",
+        )
+        result = _run_sphinx_build_typstpdf(source, tmp_path / "_build")
+        assert result.returncode == 0, result.stderr
+        code = (tmp_path / "_build" / "index.typ").read_text(encoding="utf-8")
+        for text in ("one two", "three four", "five six"):
+            assert f'raw("{text}")' in code, code
+        assert "seven\\neight" in code, code
