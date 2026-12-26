@@ -6,6 +6,8 @@ nodes to Typst markup.
 """
 
 import re
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from typing import Any, NamedTuple
 
 from docutils import nodes
@@ -549,23 +551,15 @@ class TypstTranslator(SphinxTranslator):
 
         # Table caption state (TBL-01/TBL-02, Phase 25): a `.. table::` (and
         # equally csv-table/list-table) caption is stored by docutils as a
-        # `title` CHILD of nodes.table -- visited WHILE self.in_table is
-        # still True. add_text() already routes to self.table_cell_content
-        # whenever in_table is True (see add_text), so the caption buffer
-        # REUSES that existing dispatch rather than a self.body swap (a
-        # self.body swap alone would not change add_text()'s routing
-        # decision, silently misrouting the caption -- see visit_title).
+        # `title` CHILD of nodes.table. visit_title buffers it by swapping
+        # self.body, and depart_table places it.
         self.table_caption: str | None = (
             None  # Rendered caption text, consumed + reset in depart_table
         )
-        self._in_table_caption: bool = (
-            False  # Track if currently buffering a table caption title
-        )
-        self._caption_saved_list_state: tuple[bool, bool] | None = (
-            None  # (in_list_item, list_item_needs_separator) saved across
-            # the caption title's buffering, mirrors the admonition-title
-            # save/restore idiom
-        )
+        # (in_list_item, list_item_needs_separator) saved while a table caption
+        # is buffered. A stack: a footnote cited in a caption can hold another
+        # captioned table.
+        self._table_caption_saved_state: list[tuple[bool, bool]] = []
 
         # TBL-05 (Phase 43): the STRUCTURAL captioned decision computed in
         # visit_table (`is_captioned`) -- whether this table's first child
@@ -686,20 +680,17 @@ class TypstTranslator(SphinxTranslator):
         # made buffer-identifying by 38-05, 38-EMISSION-CONTRACT.md section
         # 6.4, closing the folded todo
         # .planning/todos/pending/2026-08-01-desc-break-marker-stale-across-body-buffer-swaps.md):
-        # records (id(self.body), len(self.body)) immediately after a `desc`'s
+        # records (self.body, len(self.body)) immediately after a `desc`'s
         # own parbreak() was emitted, so depart_desc can tell whether anything
         # has been emitted since -- the discriminator that lets a nested
         # `desc`'s duplicate break be suppressed without a desc-nesting-depth
-        # counter. The identity half exists because self.body is reassigned
-        # at multiple sites (visit_term/visit_definition via
-        # _saved_body_stack, the admonition-title save/restore, the
-        # figure-caption save/restore, plus the table-cell routing in
-        # add_text) -- a bare position integer recorded against one buffer
-        # could otherwise spuriously match (or fail to match) a position in a
-        # DIFFERENT buffer after a swap. Comparing both halves, rather than
-        # adding a sixth per-site guard, is the fix (the existing in_table
-        # guard already demonstrates that per-site guards do not generalise).
-        self._desc_break_marker: tuple[int, int] | None = None
+        # counter. The buffer half exists because self.body is reassigned
+        # wherever output is captured (a table cell, a definition, a title, a
+        # caption, a footnote) -- a bare position recorded against one buffer
+        # could otherwise match a position in a DIFFERENT buffer. The list
+        # itself is kept, not its id(): Python reuses the id of a buffer that
+        # was thrown away.
+        self._desc_break_marker: tuple[list[str], int] | None = None
 
         # Stream-based list rendering state (Issue #61)
         self.is_first_list_item = True  # Track if current item is first in list
@@ -755,6 +746,13 @@ class TypstTranslator(SphinxTranslator):
         self._link_has_content: bool = (
             False  # Track if link has content for + separator
         )
+
+        # Concat context for the inline children of sub(...), super(...) and a
+        # field name's strong(...), which are one code-mode argument. The stack
+        # holds the in_paragraph values of the surrounding containers.
+        self._in_argument = False
+        self._argument_has_content: bool = False
+        self._argument_paragraph_stack: list[bool] = []
 
         # Block-quote / epigraph attribution code-mode concat context. An
         # attribution node holds INLINE children directly (Text/emphasis/
@@ -852,7 +850,10 @@ class TypstTranslator(SphinxTranslator):
         self._deflist_items_stack: list[list[tuple[str, str]]] = []
         self._pending_term_stack: list[str | None] = []
 
-        # Admonition title state (buffer-swap idiom, mirrors definition-list terms)
+        # Admonition title state (buffer-swap idiom, mirrors definition-list
+        # terms). The stack holds the pending and custom titles of the
+        # admonitions around the current one, which are attached only at depart.
+        self._admonition_title_stack: list[tuple[str | None, str | None]] = []
         self._pending_admonition_title: str | None = (
             None  # Rendered inline content of a dynamic (node-derived) title
         )
@@ -910,19 +911,16 @@ class TypstTranslator(SphinxTranslator):
 
     def add_text(self, text: str) -> None:
         """
-        Add text to the output body or table cell content.
+        Add text to the output body.
+
+        ``self.body`` is the only destination: whatever has to be placed later
+        (a table cell, a caption, a title, a definition, a footnote) is captured
+        by swapping it.
 
         Args:
             text: The text to add
         """
-        if (
-            hasattr(self, "in_table")
-            and self.in_table
-            and hasattr(self, "table_cell_content")
-        ):
-            self.table_cell_content.append(text)
-        else:
-            self.body.append(text)
+        self.body.append(text)
 
     def _emit_forced_break(self, break_token: str) -> None:
         """
@@ -1017,8 +1015,8 @@ class TypstTranslator(SphinxTranslator):
         content is the empty string) -- nothing else self-anchors ``ids[0]``
         for that table, so skipping it here would leave it unanchored. The
         table caller also has a firing-order constraint the figure caller
-        does not (Phase 42 / TBL-03): see the inline comments at its own
-        call site for why it must run after ``self.in_table`` is cleared.
+        does not (Phase 42 / TBL-03): it calls this after the table itself has
+        been emitted.
         When every id is skipped the method is a no-op (list-item bookkeeping
         is untouched), keeping output byte-for-byte identical.
 
@@ -1152,10 +1150,7 @@ class TypstTranslator(SphinxTranslator):
         records the insertion point for its box-less bold label. A
         `.. table::`/csv-table/list-table CAPTION (TBL-01, Phase 25) is
         ALSO a title -- docutils stores it as a `title` child of
-        nodes.table -- and is buffered here too, self-contained and
-        checked FIRST (before the admonition/topic/section paths), since
-        it must reuse `self.table_cell_content` as its buffer rather than
-        a `self.body` swap (see the docstring on the branch below).
+        nodes.table -- and is buffered here too, for `depart_table` to place.
 
         Args:
             node: The title node
@@ -1169,29 +1164,13 @@ class TypstTranslator(SphinxTranslator):
             self._visit_sidebar_heading("strong")
             return
 
-        # TBL-01/Pattern 1 (Phase 25): a table caption is visited WHILE
-        # self.in_table is still True (visit_table sets it before any
-        # child, including this title, is visited). add_text()'s dispatch
-        # rule is `self.in_table and hasattr(self, "table_cell_content")`
-        # -- it does NOT consult self.body -- so buffering via a
-        # self.body swap (the figure-caption idiom) would NOT change
-        # where add_text() routes: every inline visitor called while
-        # processing this caption (visit_Text, visit_emphasis, ...) would
-        # still misroute into table_cell_content regardless. Reusing
-        # table_cell_content as the buffer (which add_text() already
-        # targets) is therefore required, not a stylistic choice
-        # (25-RESEARCH.md Critical Pitfall 2). Checked first and
-        # self-contained (its own save/restore, not the Pitfall-1 idiom
-        # below) so it can `return` before emitting any heading() call --
-        # the bug this fixes (25-RESEARCH.md Verified Mechanism 1) is that
-        # a table-caption title previously fell through to the generic
-        # section-heading path below, emitting a stray heading().
-        if self.in_table:
-            self._in_table_caption = True
-            self.table_cell_content = []
-            self._caption_saved_list_state = (
-                self.in_list_item,
-                self.list_item_needs_separator,
+        # TBL-01 (Phase 25): a table caption. Decided by the parent: a title
+        # inside a table cell belongs to its admonition or topic.
+        if isinstance(node.parent, nodes.table):
+            self._saved_body_stack.append(self.body)
+            self.body = []
+            self._table_caption_saved_state.append(
+                (self.in_list_item, self.list_item_needs_separator)
             )
             self.in_list_item = True
             self.list_item_needs_separator = False
@@ -1273,9 +1252,8 @@ class TypstTranslator(SphinxTranslator):
         stream. A `.. contents::` topic (D-05) inserts its buffered title
         as a bold label ahead of its already-streamed bullet_list instead
         of consuming it as a box title argument. A table caption (TBL-01,
-        Phase 25) captures the buffered `table_cell_content` into
-        `self.table_caption` for `depart_table` to consume, instead of
-        emitting a heading() close.
+        Phase 25) goes into `self.table_caption` for `depart_table` to
+        consume, instead of emitting a heading() close.
 
         Args:
             node: The title node
@@ -1284,13 +1262,12 @@ class TypstTranslator(SphinxTranslator):
             self._depart_sidebar_heading()
             return
 
-        if self._in_table_caption:
-            self.table_caption = "".join(self.table_cell_content).strip()
-            self.table_cell_content = []
+        if isinstance(node.parent, nodes.table):
+            self.table_caption = "".join(self.body).strip()
+            self.body = self._saved_body_stack.pop()
             self.in_list_item, self.list_item_needs_separator = (
-                self._caption_saved_list_state
+                self._table_caption_saved_state.pop()
             )
-            self._in_table_caption = False
             return
 
         if self._in_admonition_title:
@@ -1646,11 +1623,15 @@ class TypstTranslator(SphinxTranslator):
 
         Pass through content if format is 'typst', otherwise skip.
 
+        The content is Typst code of the author. As an operand of an inline
+        concat context it is put in a code block, so that it stays one
+        expression whatever it holds; the newline ends a trailing comment.
+
         Args:
             node: The raw node
 
         Raises:
-            nodes.SkipNode: When format is not 'typst'
+            nodes.SkipNode: Always; the content is written here or not at all
         """
         format_name = node.get("format", "").lower()
 
@@ -1658,13 +1639,18 @@ class TypstTranslator(SphinxTranslator):
             # Output the raw Typst content directly
             content = node.astext()
             if content:  # Only add non-empty content
-                self.add_text(content)
-                self.add_text("\n\n")
-            raise nodes.SkipNode
+                self._begin_inline_leaf()
+                if self._inline_concat_context() is not None:
+                    self.add_text(f"{{{content}\n}}")
+                else:
+                    self.add_text(content)
+                    if not self._is_inline(node):
+                        self.add_text("\n\n")
+                self._end_inline_leaf()
         else:
             # Skip content for other formats
             logger.debug(f"Skipping raw node with format: {format_name}")
-            raise nodes.SkipNode
+        raise nodes.SkipNode
 
     def depart_raw(self, node: nodes.raw) -> None:
         """
@@ -1702,6 +1688,7 @@ class TypstTranslator(SphinxTranslator):
         ("_in_field_body", "_field_body_has_content"),
         ("_in_attribution", "_attribution_has_content"),
         ("_in_production", "_production_has_content"),
+        ("_in_argument", "_argument_has_content"),
     )
 
     def _inline_concat_context(self) -> tuple[str, str] | None:
@@ -1784,6 +1771,123 @@ class TypstTranslator(SphinxTranslator):
             return
         setattr(self, ctx[0], True)  # un-suppress the outer context flag
         setattr(self, ctx[1], True)  # this element = a sibling for the next one
+
+    def _begin_inline_leaf(self) -> None:
+        """
+        Separate an inline expression without visited children from the sibling
+        before it, in whichever protocol is active: paragraph, concat context
+        or list item. Pairs with :meth:`_end_inline_leaf`.
+        """
+        self._add_paragraph_separator()
+        if not self._emit_inline_concat_separator():
+            if self.in_list_item and self.list_item_needs_separator:
+                self.add_text("\n")
+
+    def _end_inline_leaf(self) -> None:
+        """Record the expression, so that the next sibling is separated from it."""
+        if not self._mark_inline_concat_content():
+            if self.in_list_item:
+                self.list_item_needs_separator = True
+
+    def _enter_argument(self) -> None:
+        """
+        Begin the inline children of a function call that takes them as one
+        code-mode argument, such as ``sub(...)``: they are joined with ``+``.
+        """
+        self._argument_paragraph_stack.append(self.in_paragraph)
+        self.in_paragraph = False
+        self._in_argument = True
+        self._argument_has_content = False
+
+    def _exit_argument(self) -> None:
+        """End the argument begun by :meth:`_enter_argument`."""
+        self._in_argument = False
+        self.in_paragraph = self._argument_paragraph_stack.pop()
+
+    #: State that a separate container starts with, see _separate_container.
+    #: The has-content flags of _CONCAT_CONTEXTS need no value here: they are
+    #: reset when a context is entered.
+    _CONTAINER_START: dict[str, Callable[[], Any]] = {
+        "body": list,
+        "in_paragraph": bool,
+        "paragraph_has_content": bool,
+        "in_list_item": bool,
+        "list_item_needs_separator": bool,
+        "list_stack": list,
+        "_line_block_depth": int,
+        "_field_body_unwrapped_paragraph": bool,
+        "_in_markup_mode": bool,
+        "in_signature_text": bool,
+        "in_table": bool,
+        "_table_state_stack": list,
+        "in_figure": bool,
+        "_figure_state_stack": list,
+        "in_captioned_code_block": bool,
+        **{flag: bool for flag, _ in _CONCAT_CONTEXTS},
+    }
+
+    #: State in single slots that the content of a separate container can
+    #: overwrite while the element that owns it is still open.
+    _CONTAINER_SLOTS: tuple[str, ...] = (
+        "is_first_list_item",
+        *(has_content for _, has_content in _CONCAT_CONTEXTS),
+        "table_cells",
+        "table_colcount",
+        "table_colwidths",
+        "table_caption",
+        "_table_is_captioned",
+        "in_thead",
+        "current_morecols",
+        "current_morerows",
+        "figure_content",
+        "figure_caption",
+        "_figure_block_width",
+        "_figure_has_legend",
+        "_saved_body_for_figure_caption",
+        "_captioned_diagram",
+        "in_caption",
+        "_caption_was_in_paragraph",
+        "_caption_was_paragraph_has_content",
+        "_line_block_was_in_paragraph",
+        "_line_block_was_paragraph_has_content",
+        "_title_was_in_list_item",
+        "_title_was_list_item_needs_separator",
+        "_rubric_was_in_paragraph",
+        "_rubric_was_in_list_item",
+        "_rubric_was_list_item_needs_separator",
+        "_emph_was_in_paragraph",
+        "_emph_was_in_list_item",
+        "_emph_was_list_item_needs_separator",
+        "_strong_was_in_paragraph",
+        "_strong_was_in_list_item",
+        "_strong_was_list_item_needs_separator",
+    )
+
+    @contextmanager
+    def _separate_container(self) -> Iterator[list[str]]:
+        """
+        Emit content that stands where it is cited but is laid out elsewhere.
+
+        A footnote body is written at its first reference. Whatever is open
+        there -- a list item, a term, a table cell, a figure -- does not contain
+        it, so the body starts like the document does, and everything that
+        describes the open containers is put back afterwards.
+
+        Yields:
+            The buffer that receives the content.
+        """
+        state = vars(self)
+        saved = {
+            name: state[name]
+            for name in (*self._CONTAINER_START, *self._CONTAINER_SLOTS)
+            if name in state
+        }
+        for name, start in self._CONTAINER_START.items():
+            state[name] = start()
+        try:
+            yield self.body
+        finally:
+            state.update(saved)
 
     # ------------------------------------------------------------------
     # Signature typography helpers (Phase 37, SIG-01..SIG-07,
@@ -2250,18 +2354,7 @@ class TypstTranslator(SphinxTranslator):
         Args:
             node: The subscript node
         """
-        # Add separator if in paragraph and not first node
-        self._add_paragraph_separator()
-
-        # Temporarily disable paragraph state for children
-        was_in_paragraph = self.in_paragraph
-        self.in_paragraph = False
-
-        # Use sub() function (no # prefix in code mode)
-        self.add_text("sub(")
-
-        # Store state to restore in depart
-        self._subscript_was_in_paragraph = was_in_paragraph
+        self._visit_script("sub")
 
     def depart_subscript(self, node: nodes.subscript) -> None:
         """
@@ -2272,13 +2365,7 @@ class TypstTranslator(SphinxTranslator):
         Args:
             node: The subscript node
         """
-        # Close sub() function
-        self.add_text(")")
-
-        # Restore paragraph state
-        if hasattr(self, "_subscript_was_in_paragraph"):
-            self.in_paragraph = self._subscript_was_in_paragraph
-            delattr(self, "_subscript_was_in_paragraph")
+        self._depart_script()
 
     def visit_superscript(self, node: nodes.superscript) -> None:
         """
@@ -2290,18 +2377,7 @@ class TypstTranslator(SphinxTranslator):
         Args:
             node: The superscript node
         """
-        # Add separator if in paragraph and not first node
-        self._add_paragraph_separator()
-
-        # Temporarily disable paragraph state for children
-        was_in_paragraph = self.in_paragraph
-        self.in_paragraph = False
-
-        # Use super() function (no # prefix in code mode)
-        self.add_text("super(")
-
-        # Store state to restore in depart
-        self._superscript_was_in_paragraph = was_in_paragraph
+        self._visit_script("super")
 
     def depart_superscript(self, node: nodes.superscript) -> None:
         """
@@ -2312,13 +2388,24 @@ class TypstTranslator(SphinxTranslator):
         Args:
             node: The superscript node
         """
-        # Close super() function
-        self.add_text(")")
+        self._depart_script()
 
-        # Restore paragraph state
-        if hasattr(self, "_superscript_was_in_paragraph"):
-            self.in_paragraph = self._superscript_was_in_paragraph
-            delattr(self, "_superscript_was_in_paragraph")
+    def _visit_script(self, function: str) -> None:
+        """Open a ``sub(`` or ``super(`` call around the inline children."""
+        self._add_paragraph_separator()
+        if not self._enter_inline_concat_element():
+            if self.in_list_item and self.list_item_needs_separator:
+                self.add_text("\n")
+        self.add_text(f"{function}(")
+        self._enter_argument()
+
+    def _depart_script(self) -> None:
+        """Close the call opened by :meth:`_visit_script`."""
+        self._exit_argument()
+        self.add_text(")")
+        self._exit_inline_concat_element()
+        if self.in_list_item:
+            self.list_item_needs_separator = True
 
     def visit_bullet_list(self, node: nodes.bullet_list) -> None:
         """
@@ -2343,7 +2430,6 @@ class TypstTranslator(SphinxTranslator):
         # Save parent list state and start fresh for nested list
         if len(self.list_stack) > 1:  # Nested list
             self._saved_is_first_list_item = self.is_first_list_item
-            self._saved_list_item_needs_separator = self.list_item_needs_separator
 
         self.is_first_list_item = True
 
@@ -2367,9 +2453,9 @@ class TypstTranslator(SphinxTranslator):
         if hasattr(self, "_saved_is_first_list_item"):
             self.is_first_list_item = self._saved_is_first_list_item
             delattr(self, "_saved_is_first_list_item")
-        if hasattr(self, "_saved_list_item_needs_separator"):
-            self.list_item_needs_separator = self._saved_list_item_needs_separator
-            delattr(self, "_saved_list_item_needs_separator")
+        # The items have used the flag for their own content.
+        if self.in_list_item:
+            self.list_item_needs_separator = True
 
         # Add newlines only if this is a top-level list
         if not self.list_stack:
@@ -2398,7 +2484,6 @@ class TypstTranslator(SphinxTranslator):
         # Save parent list state and start fresh for nested list
         if len(self.list_stack) > 1:  # Nested list
             self._saved_is_first_list_item = self.is_first_list_item
-            self._saved_list_item_needs_separator = self.list_item_needs_separator
 
         self.is_first_list_item = True
 
@@ -2422,9 +2507,9 @@ class TypstTranslator(SphinxTranslator):
         if hasattr(self, "_saved_is_first_list_item"):
             self.is_first_list_item = self._saved_is_first_list_item
             delattr(self, "_saved_is_first_list_item")
-        if hasattr(self, "_saved_list_item_needs_separator"):
-            self.list_item_needs_separator = self._saved_list_item_needs_separator
-            delattr(self, "_saved_list_item_needs_separator")
+        # The items have used the flag for their own content.
+        if self.in_list_item:
+            self.list_item_needs_separator = True
 
         # Add newlines only if this is a top-level list
         if not self.list_stack:
@@ -2983,10 +3068,6 @@ class TypstTranslator(SphinxTranslator):
         Walk ``children`` through this translator into a private buffer and
         return the captured output, leaving the real output stream untouched.
 
-        ``add_text`` writes to ``table_cell_content`` (not ``self.body``)
-        inside a table cell, so both destinations are swapped for the
-        duration of the walk and restored afterwards.
-
         Args:
             children: The nodes to render.
 
@@ -2995,20 +3076,12 @@ class TypstTranslator(SphinxTranslator):
         """
         buffer: list[str] = []
         saved_body = self.body
-        in_cell = getattr(self, "in_table", False) and hasattr(
-            self, "table_cell_content"
-        )
-        saved_cell = self.table_cell_content if in_cell else buffer
         self.body = buffer
-        if in_cell:
-            self.table_cell_content = buffer
         try:
             for child in children:
                 child.walkabout(self)
         finally:
             self.body = saved_body
-            if in_cell:
-                self.table_cell_content = saved_cell
         return "".join(buffer)
 
     def visit_classifier(self, node: nodes.classifier) -> None:
@@ -3437,11 +3510,7 @@ class TypstTranslator(SphinxTranslator):
         # (mirrors depart_table's was_nested branch, plan 43-01). was_nested
         # is read BEFORE popping -- _pop_figure_state() mutates the stack,
         # so "was there an enclosing frame for THIS figure" must be
-        # captured first. Unlike depart_table, depart_figure already routes
-        # every emission above through self.add_text (which only branches
-        # on self.in_table, never self.in_figure -- see add_text), so no
-        # routing-destination change is needed here: everything already
-        # streamed into self.body in document order regardless of nesting.
+        # captured first.
         was_nested = bool(self._figure_state_stack)
         self._pop_figure_state()
         if not was_nested:
@@ -3667,11 +3736,7 @@ class TypstTranslator(SphinxTranslator):
         # namespaces both consistently.
         label = self._namespace_label(self._current_docname(), f"fn-{refid}")
 
-        # Statement-separator convention every other inline child already
-        # uses (visit_emphasis/visit_strong/visit_literal all open this way).
-        self._add_paragraph_separator()
-        if self.in_list_item and self.list_item_needs_separator:
-            self.add_text("\n")
+        self._begin_inline_leaf()
 
         if refid in self._emitted_footnote_ids:
             # D-03 reuse branch: a bare code-mode call, no bracket-wrap --
@@ -3685,33 +3750,13 @@ class TypstTranslator(SphinxTranslator):
             # node.astext() -- skip only the footnote node's leading
             # `label` child by position (D-06/14-RESEARCH.md Pitfall 3).
             self._emitted_footnote_ids.add(refid)
-            saved_body = self.body
-            self.body = []
-            # Save/restore in_paragraph + paragraph_has_content around the
-            # nested walkabout (established convention: visit_emphasis/
-            # visit_strong/visit_subscript/visit_superscript all do this
-            # identically). Without this, the footnote body's own
-            # `paragraph` child unconditionally resets both flags to
-            # False/False on depart -- silently clobbering the OUTER
-            # paragraph's separator state and dropping the "\n" statement
-            # separator the next sibling (e.g. a trailing ".") needs,
-            # which is a FATAL "expected semicolon or line break" Typst
-            # compile abort (14-RESEARCH.md Pitfall 1 / t8), not a
-            # cosmetic issue. Discovered via the GATE-01 real-compile
-            # fixture (Rule 1 auto-fix).
-            was_in_paragraph = self.in_paragraph
-            was_paragraph_has_content = self.paragraph_has_content
-            self.in_paragraph = False
-            for child in footnote_node.children[1:]:
-                child.walkabout(self)
-            body_content = "".join(self.body)
-            self.body = saved_body
-            self.in_paragraph = was_in_paragraph
-            self.paragraph_has_content = was_paragraph_has_content
+            with self._separate_container() as body:
+                for child in footnote_node.children[1:]:
+                    child.walkabout(self)
+            body_content = "".join(body)
             self.add_text(f"[#footnote({{{body_content}}}) <{label}>]")
 
-        if self.in_list_item:
-            self.list_item_needs_separator = True
+        self._end_inline_leaf()
 
         # D-06: the footnote_reference's OWN child (docutils' rendered
         # marker Text, e.g. "1"/"2") must never render.
@@ -3970,7 +4015,9 @@ class TypstTranslator(SphinxTranslator):
             node_index = node.parent.index(node)
             if node_index + 1 < len(node.parent.children):
                 next_node = node.parent.children[node_index + 1]
-                if isinstance(next_node, nodes.target):
+                # The empty target that a named link with an embedded URL
+                # creates. An inline target with text is an ordinary sibling.
+                if isinstance(next_node, nodes.target) and not next_node.children:
                     next_is_target = True
 
         eligible = bool(node.get("ids")) and opens_wrapper and not next_is_target
@@ -4344,8 +4391,7 @@ class TypstTranslator(SphinxTranslator):
         original bug report named, but the larger set RESEARCH.md Pitfall 1
         measured to share the identical unconditional-write/
         unconditional-read shape: ``table_cells``, ``table_colcount``,
-        ``table_colwidths``, ``table_caption``, ``table_cell_content``
-        (existence + value), ``in_thead``, ``current_morecols``/
+        ``table_colwidths``, ``table_caption``, ``in_thead``, ``current_morecols``/
         ``current_morerows``, and ``_table_is_captioned`` (TBL-05, plan
         43-04: the STRUCTURAL captioned decision, which has the identical
         per-table clobber shape -- a nested captioned table's own decision
@@ -4366,7 +4412,6 @@ class TypstTranslator(SphinxTranslator):
                 "table_colcount": self.table_colcount,
                 "table_colwidths": self.table_colwidths,
                 "table_caption": self.table_caption,
-                "table_cell_content": getattr(self, "table_cell_content", None),
                 "in_thead": self.in_thead,
                 "current_morecols": getattr(self, "current_morecols", 0),
                 "current_morerows": getattr(self, "current_morerows", 0),
@@ -4394,11 +4439,6 @@ class TypstTranslator(SphinxTranslator):
         self.table_colcount = frame["table_colcount"]
         self.table_colwidths = frame["table_colwidths"]
         self.table_caption = frame["table_caption"]
-        if frame["table_cell_content"] is None:
-            if hasattr(self, "table_cell_content"):
-                del self.table_cell_content
-        else:
-            self.table_cell_content = frame["table_cell_content"]
         self.in_thead = frame["in_thead"]
         self.current_morecols = frame["current_morecols"]
         self.current_morerows = frame["current_morerows"]
@@ -4467,9 +4507,7 @@ class TypstTranslator(SphinxTranslator):
             node: The table node
         """
         # A propagated explicit target can land its id on this table; anchor it
-        # so a same-document link(<id>, ...) resolves (no ids -> no-op). Emitted
-        # while self.in_table is still False, so add_text routes to the real
-        # body (not a stale table_cell_content buffer).
+        # so a same-document link(<id>, ...) resolves (no ids -> no-op).
         #
         # TBL-02 (Phase 25, Critical Pitfall 3): a CAPTIONED table instead
         # self-anchors ids[0] as its own figure `<label>` postfix in
@@ -4504,14 +4542,9 @@ class TypstTranslator(SphinxTranslator):
         # against the preceding inline expression in the list-item content
         # block -- e.g. `text("Text styling commands:")table(` -- a Typst
         # parse error ("expected semicolon or line break"). table was the
-        # one block visitor omitted from that fix. Use self.body.append
-        # directly (NOT self.add_text) -- self.in_table is set True below,
-        # and add_text() would misroute this newline into a stale
-        # table_cell_content list left over from a PRIOR table on this
-        # translator instance (same pitfall depart_table's table( emission
-        # already avoids -- see the comment there).
+        # one block visitor omitted from that fix.
         if self.in_list_item and self.list_item_needs_separator:
-            self.body.append("\n")
+            self.add_text("\n")
             self.list_item_needs_separator = False
 
         # TBL-04 (Phase 43): self.in_table already True means an ENCLOSING
@@ -4520,8 +4553,8 @@ class TypstTranslator(SphinxTranslator):
         # scalar state (see _push_table_state's docstring for the full
         # set) before resetting for the inner table's own use below, or
         # the inner table's own depart_table clobbers the outer's
-        # accumulated state (the TBL-04 defect). table_cell_content,
-        # table_caption and in_thead are ALSO reset here, inside this
+        # accumulated state (the TBL-04 defect). table_caption and
+        # in_thead are ALSO reset here, inside this
         # nested branch only, so the inner table starts genuinely fresh
         # instead of inheriting a caption/header-row flag left over from
         # the outer table's own in-progress title/thead -- both the push
@@ -4530,7 +4563,6 @@ class TypstTranslator(SphinxTranslator):
         # pre-TBL-04 behavior.
         if self.in_table:
             self._push_table_state()
-            self.table_cell_content = []
             self.table_caption = None
             self.in_thead = False
 
@@ -4626,11 +4658,7 @@ class TypstTranslator(SphinxTranslator):
             node: The table node
         """
         # Generate Typst table() syntax (no # prefix in unified code mode).
-        # Built as a local string (emission_str), never appended directly
-        # here -- TBL-04 (Phase 43) needs to decide AFTER this block
-        # whether the string's destination is the enclosing cell's buffer
-        # (nested table) or self.body (top-level table); see the
-        # destination-decision block below.
+        # Built as a local string (emission_str) and appended below.
         emission_str: str | None = None
         if self.table_colcount > 0:
             # LEN-01: :width: is assigned to node["width"] by docutils'
@@ -4724,8 +4752,8 @@ class TypstTranslator(SphinxTranslator):
         # `self.table_colcount > 0` conjunct mirrors the enclosing guard
         # this call site sat inside before the move, so a degenerate
         # zero-column captioned table keeps its current (no-op) emission.
-        # Computed BEFORE the nested/top-level destination decision below,
-        # since that decision may pop-and-restore self.table_caption to an
+        # Computed BEFORE the nested/top-level branch below,
+        # since that branch may pop-and-restore self.table_caption to an
         # ENCLOSING table's value -- was_captioned must reflect THIS
         # table's own captioned status, not the outer one's.
         #
@@ -4739,7 +4767,7 @@ class TypstTranslator(SphinxTranslator):
 
         # TBL-05 (Phase 43, D-05/D-07): the STRUCTURAL captioned decision
         # from visit_table, read here -- BEFORE the nested/top-level
-        # destination decision below, for the identical reason was_captioned
+        # branch below, for the identical reason was_captioned
         # is captured here rather than after: _table_is_captioned now joins
         # _push_table_state/_pop_table_state's snapshot set (TBL-04), so a
         # NESTED table's own depart_table would otherwise read the
@@ -4749,52 +4777,27 @@ class TypstTranslator(SphinxTranslator):
         # are allowed to disagree -- see the class docstring note below.
         structural_is_captioned = self._table_is_captioned
 
-        # TBL-04 (Phase 43): decide the emission string's destination as an
-        # EXPLICIT branch, never a blanket switch to self.add_text (Pitfall
-        # 2 -- with self.in_table still True at this point, add_text would
-        # misroute a TOP-LEVEL table's own render into whatever buffer
-        # in_table's dispatch happens to point at, losing it entirely).
-        # was_nested is captured BEFORE popping: _pop_table_state() mutates
-        # the stack, so "was there an enclosing frame for THIS table" must
-        # be read first.
-        was_nested = bool(self._table_state_stack)
+        # depart_entry has restored self.body, so this is the enclosing cell of
+        # a nested table and the real output of a top-level one.
+        if emission_str is not None:
+            self.add_text(emission_str)
 
-        if was_nested:
-            # NESTED: restore the enclosing table's frame FIRST, then
-            # append this table's own rendered markup into the RESTORED
-            # enclosing cell's buffer -- never self.body. self.in_table
-            # stays True (an enclosing table is still open) and
-            # table_cell_content is NOT deleted; only the OUTERMOST
-            # table's close (the else branch below, on a future depart)
-            # does that, per the Phase 25 lifetime invariant extended
-            # below.
+        # TBL-04 (Phase 43): a nested table gives the enclosing table its state
+        # back; the outermost one resets it for the next table.
+        if self._table_state_stack:
             self._pop_table_state()
-            if emission_str is not None:
-                self.table_cell_content.append(emission_str)
         else:
-            # TOP-LEVEL: byte-for-byte identical to pre-TBL-04 behavior --
-            # self.body.append directly (never self.add_text; see Pitfall
-            # 2 above), then clear self.in_table.
-            if emission_str is not None:
-                self.body.append(emission_str)
             self.in_table = False
+            self.table_cells = []
+            self.table_colcount = 0
+            self.table_colwidths = []
+            self.table_caption = None
 
         # TBL-02/Critical Pitfall 3: ids[0] is already self-anchored above
         # as the figure's own <label> -- anchoring it again here would
         # define it TWICE (Typst "label ... occurs multiple times" compile
         # fatal). Anchor only a PROPAGATED remainder id (ids[1:]); no-op
         # when there is none.
-        #
-        # TBL-03 (Phase 42): for a TOP-LEVEL table this call must run AFTER
-        # self.in_table is cleared above -- add_text() (see that method)
-        # diverts every append into self.table_cell_content while
-        # self.in_table is set, and that buffer is `del`eted a few
-        # statements below, so an anchor emitted from the old pre-reset
-        # call site never reached self.body at all. For a NESTED table,
-        # self.in_table is still True and table_cell_content has already
-        # been restored to the ENCLOSING cell's buffer above, so add_text()
-        # correctly routes this call's markup into that same buffer,
-        # immediately after this table's own emission_str.
         #
         # TBL-05 (Phase 43, D-05): the GATE is now structural_is_captioned
         # (matches visit_table's unconditional-anchor skip above -- this
@@ -4818,40 +4821,6 @@ class TypstTranslator(SphinxTranslator):
         if structural_is_captioned:
             skip_ids = set(node.get("ids", [])[:1]) if was_captioned else set()
             self._emit_id_anchors(node, skip_ids=skip_ids)
-
-        if not was_nested:
-            # OUTERMOST close only: reset the scalar set for the next
-            # top-level table / sibling, and delete table_cell_content so
-            # hasattr() goes False for the NEXT table (Phase 25 invariant,
-            # extended by TBL-04: a NESTED table's own close never reaches
-            # this branch -- was_nested is True there -- so an inner
-            # table's departure no longer tears down the outer table's
-            # still-in-progress state).
-            self.table_cells = []
-            self.table_colcount = 0
-            self.table_colwidths = []
-            self.table_caption = None
-            # Stale-buffer root-cause fix (25-RESEARCH.md Verified Mechanism
-            # 2): table_cell_content is created by the FIRST table's
-            # visit_entry and reset to [] (not deleted) at every
-            # depart_entry, so it persists as an EXISTING attribute for the
-            # rest of the translator's lifetime. A subsequent table's
-            # caption title is visited before any of that table's OWN
-            # visit_entry calls -- if table_cell_content still exists
-            # (stale from a prior table), add_text() silently routes the
-            # caption's content into it instead of falling through to
-            # self.body, and the caption is lost entirely. Only `del` (not
-            # a reset to []) makes hasattr() False again, so the NEXT
-            # table's pre-entry add_text() calls correctly fall through.
-            # TBL-04 (Phase 43): the `del` now fires ONLY when this table
-            # was NOT nested, i.e. when the closing table is the OUTERMOST
-            # one (the stack was already empty before this depart's own
-            # pop attempt) -- an inner table's own close takes the
-            # was_nested branch above instead and never reaches here, so
-            # table_cell_content survives for the enclosing table to keep
-            # appending into.
-            if hasattr(self, "table_cell_content"):
-                del self.table_cell_content
 
         # Mark that a following sibling in the same list item must be
         # separated (block-visitor pattern, bug #4).
@@ -4962,8 +4931,9 @@ class TypstTranslator(SphinxTranslator):
         Args:
             node: The entry node
         """
-        # Start collecting cell content
-        self.table_cell_content = []
+        # Collect the cell content in a buffer of its own
+        self._saved_body_stack.append(self.body)
+        self.body = []
 
         # Read cell spanning attributes
         # morecols: number of additional columns (0 = normal cell)
@@ -4978,15 +4948,8 @@ class TypstTranslator(SphinxTranslator):
         Args:
             node: The entry node
         """
-        # Get cell content and add to table cells
-        # Extract text from the accumulated body content since visit_entry
-        cell_text = ""
-        if hasattr(self, "table_cell_content") and self.table_cell_content:
-            cell_text = "".join(self.table_cell_content).strip()
-
-        if not cell_text:
-            # If no content was captured, try to get text from the node
-            cell_text = node.astext().strip()
+        cell_text = "".join(self.body).strip()
+        self.body = self._saved_body_stack.pop()
 
         # Calculate colspan and rowspan from morecols/morerows
         # morecols=1 means 2 columns total (1 + 1 additional)
@@ -5002,7 +4965,6 @@ class TypstTranslator(SphinxTranslator):
                 "rowspan": rowspan,
             }
         )
-        self.table_cell_content = []
 
     def visit_block_quote(self, node: nodes.block_quote) -> None:
         """
@@ -5112,11 +5074,12 @@ class TypstTranslator(SphinxTranslator):
         self.add_text("}")
 
     @staticmethod
-    def _is_inline_image(node: nodes.image) -> bool:
+    def _is_inline(node: nodes.Node) -> bool:
         """
         Return whether ``node`` sits in a line of text.
 
-        Decided from the document tree: an image is inline when its nearest
+        Decided from the document tree: an image or a raw node, which can also
+        be a block of its own, is inline when its nearest
         non-``reference`` ancestor holds inline content (paragraph, title,
         caption, strong, line, ...). ``reference`` ancestors are skipped because
         a linked standalone image has one too, and ``reference`` is itself a
@@ -5144,7 +5107,7 @@ class TypstTranslator(SphinxTranslator):
             node: The reference whose output is complete
         """
         if isinstance(node.parent, nodes.figure) or not any(
-            isinstance(child, nodes.image) and not self._is_inline_image(child)
+            isinstance(child, nodes.image) and not self._is_inline(child)
             for child in node.children
         ):
             return
@@ -5176,7 +5139,7 @@ class TypstTranslator(SphinxTranslator):
         # nested in a figure never carries a propagated block target. An image
         # that is an operand of an inline concat context (a link() body, field
         # body, definition term, ...) is anchored next to itself below.
-        is_inline = self._is_inline_image(node)
+        is_inline = self._is_inline(node)
         anchor_with_image = bool(node.get("ids")) and (
             self._in_link or (is_inline and self._inline_concat_context() is not None)
         )
@@ -5246,7 +5209,7 @@ class TypstTranslator(SphinxTranslator):
         """
         # A figure lays out its own image, so no extra newlines there. An inline
         # image in its caption or legend still needs separating from the text.
-        if not self.in_figure or self._is_inline_image(node):
+        if not self.in_figure or self._is_inline(node):
             # IMG-09: the concat half of visit_image's AMENDED D-08 triad. In an
             # inline concat context the image IS the sibling expression, so record
             # it and return -- the trailing "\n\n" below is a block-level break and
@@ -5270,6 +5233,9 @@ class TypstTranslator(SphinxTranslator):
     def visit_target(self, node: nodes.target) -> None:
         """
         Visit a target node (label definition).
+
+        Emits the anchor. An inline target has text of its own, which follows
+        it: the children are visited as siblings of the anchor.
 
         Args:
             node: The target node
@@ -5307,8 +5273,22 @@ class TypstTranslator(SphinxTranslator):
             # own break had to wait until the block was closed.
             reference = node.parent[node.parent.index(node) - 1]
             self._end_linked_standalone_image(reference)
-            # Skip processing children as target is typically empty
+            # visit_reference opens the block only for a target without children
             raise nodes.SkipNode
+
+        # In an inline concat context the anchor is one more operand. Typst
+        # prints a space before the label, so within a line there is none.
+        if self._inline_concat_context() is not None:
+            if node.get("ids"):
+                self._begin_inline_leaf()
+                label_id = self._namespace_label(
+                    self._current_docname(), node["ids"][0]
+                )
+                self.add_text(f"[#metadata(none)<{label_id}>]")
+                self._end_inline_leaf()
+            if not node.children:
+                raise nodes.SkipNode
+            return
 
         # Original behavior for non-markup-wrapped targets
         # Add newline separator if in list item and not first element
@@ -5336,14 +5316,15 @@ class TypstTranslator(SphinxTranslator):
         # `)label(` are both syntax errors otherwise).
         if node.get("ids"):
             label_id = self._namespace_label(self._current_docname(), node["ids"][0])
-            self.add_text(f"\n[#metadata(none) <{label_id}>]\n")
+            space = "" if self._is_inline(node) else " "
+            self.add_text(f"\n[#metadata(none){space}<{label_id}>]\n")
 
         # Mark that next element in list item needs separator
         if self.in_list_item:
             self.list_item_needs_separator = True
 
-        # Skip processing children as target is typically empty
-        raise nodes.SkipNode
+        if not node.children:
+            raise nodes.SkipNode
 
     def depart_target(self, node: nodes.target) -> None:
         """
@@ -6295,16 +6276,6 @@ class TypstTranslator(SphinxTranslator):
     # centered and acks. Each previously fell to unknown_visit.
     # ------------------------------------------------------------------
 
-    def _current_output(self) -> list[str]:
-        """Return the list add_text() currently appends to."""
-        if (
-            hasattr(self, "in_table")
-            and self.in_table
-            and hasattr(self, "table_cell_content")
-        ):
-            return self.table_cell_content
-        return self.body
-
     def visit_hlist(self, node: addnodes.hlist) -> None:
         """
         Visit an hlist node (``.. hlist::``, a horizontally laid out list).
@@ -6346,12 +6317,13 @@ class TypstTranslator(SphinxTranslator):
             self.add_text(", ")
         if self._hlist_first_col_stack:
             self._hlist_first_col_stack[-1] = False
+        # The comma separates the columns; nothing precedes the list in its cell.
+        self.list_item_needs_separator = False
 
     def depart_hlistcol(self, node: addnodes.hlistcol) -> None:
         """Depart an hlistcol node: drop a top-level list's trailing blank line."""
-        output = self._current_output()
-        if output and output[-1] == "\n\n":
-            output.pop()
+        if self.body and self.body[-1] == "\n\n":
+            self.body.pop()
 
     def visit_sidebar(self, node: nodes.sidebar) -> None:
         """
@@ -6700,6 +6672,10 @@ class TypstTranslator(SphinxTranslator):
 
         # Reset per-admonition title state; stash the static custom title (if
         # any) for _depart_admonition to consume once the body has closed.
+        # An enclosing admonition still needs its own.
+        self._admonition_title_stack.append(
+            (self._pending_admonition_title, self._custom_admonition_title)
+        )
         self._pending_admonition_title = None
 
         # D-04/D-05: the ten real Sphinx admonition types are looked up ONCE
@@ -6764,6 +6740,9 @@ class TypstTranslator(SphinxTranslator):
 
         if title_expr:
             self.add_text(f", title: {title_expr}")
+        self._pending_admonition_title, self._custom_admonition_title = (
+            self._admonition_title_stack.pop()
+        )
 
         self.add_text(")\n\n")
 
@@ -7629,33 +7608,23 @@ class TypstTranslator(SphinxTranslator):
         paragraph-block from the next) and deliberately does not converge
         with this one.
 
-        Inside a table cell, add_text routes into table_cell_content rather
-        than self.body (see add_text), so len(self.body) would not advance
-        between two departures there and the marker-based suppression would
-        fire wrongly. The `not self.in_table` guard retains the pre-phase
-        unconditional behaviour inside tables.
-
-        Buffer-swap hazard (D-10, 38-EMISSION-CONTRACT.md section 6.4,
-        closing the folded todo
-        .planning/todos/pending/2026-08-01-desc-break-marker-stale-across-body-buffer-swaps.md):
-        self.body is reassigned at multiple sites beyond the table-cell one
-        above -- visit_term/visit_definition (via _saved_body_stack), the
-        admonition-title save/restore, and the figure-caption save/restore.
-        A marker recorded as a bare position integer could compare against a
-        DIFFERENT list after such a swap, spuriously suppressing a needed
-        break or spuriously letting a duplicate through. self._desc_break_marker
-        is therefore a (id(self.body), len(self.body)) pair, not a bare int
-        -- comparing both halves closes the hazard without adding a sixth
-        per-site guard, since the existing table-cell guard already
-        demonstrates that per-site guards do not generalise.
+        Buffer-swap hazard (D-10, 38-EMISSION-CONTRACT.md section 6.4):
+        self.body is reassigned wherever output is captured (a table cell, a
+        definition, a title, a caption). A bare position could match a
+        position in a DIFFERENT list after such a swap, so the marker holds the
+        list as well, see _desc_break_marker_matches.
         """
-        if not self.in_table and self._desc_break_marker == (
-            id(self.body),
-            len(self.body),
-        ):
+        if self._desc_break_marker_matches():
             return
         self._emit_forced_break("parbreak()")
-        self._desc_break_marker = (id(self.body), len(self.body))
+        self._desc_break_marker = (self.body, len(self.body))
+
+    def _desc_break_marker_matches(self) -> bool:
+        """Return whether nothing was emitted since the marker was recorded."""
+        if self._desc_break_marker is None:
+            return False
+        body, length = self._desc_break_marker
+        return body is self.body and length == len(self.body)
 
     def visit_desc_signature(self, node: addnodes.desc_signature) -> None:
         """
@@ -7913,9 +7882,7 @@ class TypstTranslator(SphinxTranslator):
         (visit_block_quote, above) applied to a run of code-mode body
         statements, reusing that pattern's own reasoning for why the body
         must be a ``{ ... }`` content block (bug #15). Routed through
-        self.add_text (D-12), never self.body.append: add_text routes into
-        table_cell_content when self.in_table, and the 38-01 fixture proved
-        a direct append breaks a desc inside a table cell. Nesting composes
+        self.add_text (D-12). Nesting composes
         with NO depth counter (D-01) -- each pad closes structurally when
         its own node's depart_desc_content runs, so IND-05 (depth cannot
         leak to a following sibling) is asserted by that closure, not
@@ -7978,27 +7945,12 @@ class TypstTranslator(SphinxTranslator):
         absent. depart_desc itself needs no code change under this fix
         (see its own docstring for the corrected premise).
 
-        The `not self.in_table` guard mirrors depart_desc's own: inside a
-        table cell, add_text routes into table_cell_content rather than
-        self.body, so len(self.body) does not advance there and comparing
-        against it would be meaningless (and is never read, since
-        depart_desc's own check is guarded the same way).
-
-        The marker is a (id(self.body), len(self.body)) pair, not a bare
-        position integer (D-10, 38-EMISSION-CONTRACT.md section 6.4) --
-        self.body is reassigned at several sites (visit_term/
-        visit_definition, the admonition-title and figure-caption
-        save/restores) and a bare integer could otherwise be compared
-        against a different buffer after a swap. See depart_desc's own
-        docstring for the buffer-swap hazard this closes.
+        The marker names the buffer as well as the position, see depart_desc.
         """
-        marker_was_untouched = not self.in_table and self._desc_break_marker == (
-            id(self.body),
-            len(self.body),
-        )
+        marker_was_untouched = self._desc_break_marker_matches()
         self.add_text("})\n")
         if marker_was_untouched:
-            self._desc_break_marker = (id(self.body), len(self.body))
+            self._desc_break_marker = (self.body, len(self.body))
         if self.in_list_item:
             self.list_item_needs_separator = True
 
@@ -8121,10 +8073,10 @@ class TypstTranslator(SphinxTranslator):
         """
         # Add separator before opening paren
         if self.in_list_item and self.list_item_needs_separator:
-            self.body.append("\n")
+            self.add_text("\n")
 
         # Output opening paren as raw (monospace) with + after it
-        self.body.append('raw("(") + ')
+        self.add_text('raw("(") + ')
 
         # Mark that parameterlist started
         self.in_desc_parameter = True
@@ -8136,8 +8088,8 @@ class TypstTranslator(SphinxTranslator):
         """Depart a desc_parameterlist node."""
         # Output closing paren as raw (monospace), with + before it
         if self._desc_parameter_has_content:
-            self.body.append(" + ")
-        self.body.append('raw(")")')
+            self.add_text(" + ")
+        self.add_text('raw(")")')
         self.in_desc_parameter = False
 
     def visit_desc_parameter(self, node: addnodes.desc_parameter) -> None:
@@ -8166,7 +8118,7 @@ class TypstTranslator(SphinxTranslator):
         """
         # Add comma between parameters (raw(...): SIG-05 monospace delimiter)
         if node.next_node(descend=False, siblings=True):
-            self.body.append(' + raw(", ")')
+            self.add_text(' + raw(", ")')
             self._desc_parameter_has_content = True
 
     def visit_desc_optional(self, node: addnodes.desc_optional) -> None:
@@ -8284,10 +8236,7 @@ class TypstTranslator(SphinxTranslator):
         {`` -- the SAME shared constant desc_content's body wrapper uses, so
         under that wrapper's composition (no depth counter, D-01) a field
         list nested inside a description body simply lands one further step
-        in. Emitted AFTER the existing bug #4 leading-separator guard below,
-        which is unchanged, and routed through self.add_text (D-12), never
-        self.body.append -- a field list inside a table cell misroutes
-        without it (38-EMISSION-CONTRACT.md section 3.1).
+        in. Emitted AFTER the existing bug #4 leading-separator guard below.
 
         Separator bookkeeping (D-12, decided by the fixture): this handler
         keeps the SAME leading-guard shape as visit_desc_content's own
@@ -8316,12 +8265,7 @@ class TypstTranslator(SphinxTranslator):
         Depart a field_list node.
 
         Closes the indent step opened in visit_field_list: ``})\\n``
-        (38-EMISSION-CONTRACT.md section 3), replacing the pre-phase bare
-        ``self.body.append("\\n")``. Routed through self.add_text (D-12) --
-        the pre-phase direct append bypassed table-cell routing entirely, so
-        a field list inside a table cell misroutes today regardless of the
-        wrapper (section 3.1); this conversion fixes that byte-identically
-        outside a table.
+        (38-EMISSION-CONTRACT.md section 3).
         """
         self.add_text("})\n")
 
@@ -8367,15 +8311,9 @@ class TypstTranslator(SphinxTranslator):
 
         Field names are rendered in bold with a colon (no # prefix in code mode).
         """
-        # Temporarily disable paragraph state for children
-        was_in_paragraph = self.in_paragraph
-        self.in_paragraph = False
-
         # Use strong() function (no # prefix in code mode)
         self.add_text("strong(")
-
-        # Store state to restore in depart
-        self._field_name_was_in_paragraph = was_in_paragraph
+        self._enter_argument()
 
     def depart_field_name(self, node: nodes.field_name) -> None:
         """Depart a field_name node."""
@@ -8383,12 +8321,9 @@ class TypstTranslator(SphinxTranslator):
         # (FID-09) -- the space is a real content value inside the +-joined
         # strong() expression, restoring the "Type: int" colon-space that
         # was previously emitted as a bare colon with no trailing space.
-        self.add_text(' + text(": "))\n')
-
-        # Restore paragraph state
-        if hasattr(self, "_field_name_was_in_paragraph"):
-            self.in_paragraph = self._field_name_was_in_paragraph
-            delattr(self, "_field_name_was_in_paragraph")
+        self._emit_inline_concat_separator()
+        self._exit_argument()
+        self.add_text('text(": "))\n')
 
     def visit_field_body(self, node: nodes.field_body) -> None:
         """
@@ -8562,7 +8497,7 @@ class TypstTranslator(SphinxTranslator):
         # before this guard existed.
         if not anchors_were_emitted:
             # Add newline before rubric
-            self.body.append("\n")
+            self.add_text("\n")
 
         # --- begin verbatim copy of visit_strong's body (D-01) ---
         # Add separator if in paragraph and not first node

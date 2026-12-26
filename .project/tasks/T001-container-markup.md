@@ -3,9 +3,9 @@ id: T001
 title: Keep constructs whole in table cells and inline markup valid in every container
 wave: 1
 deps: []
-status: pending
-agent: null
-base: null
+status: done
+agent: build_T001
+base: 88798083714009a9778f99375a544eac6851197d
 worktree: null
 task_branch: null
 files:
@@ -94,3 +94,43 @@ Heavy: no
 ## Log
 
 - 2026-12-26 — created by planner (quick lane)
+- 2026-12-26 — build_T001: implemented.
+  - Preflight: paths, symbols and SCs exist; no sibling exchange.
+  - `typsphinx/translator.py`:
+    - Table cells and table captions swap `self.body`; `add_text` has one destination; a title is a table caption by its parent, not by `in_table`. `table_cell_content`, `_current_output`, the `in_table` guards of the desc break marker and the `node.astext()` fallback for empty cells are gone (the fallback wrote a comment or HTML in a cell as Typst code). The marker holds the buffer, not its `id()`, which Python reuses.
+    - `:sub:`/`:sup:` and field names join their children in a new concat context; footnote references, targets and raw roles follow all three protocols on both sides. Inside a concat context raw code stands in `{...}`.
+    - Inline targets print their text behind the anchor. In a line the anchor is `[#metadata(none)<id>]`: with a space before the label Typst prints that space, which would split words. This also removes the double space before `:index:`, `:envvar:` and `:pep:`.
+    - A footnote body starts from neutral container state, which is restored afterwards (`_separate_container`).
+    - Admonition titles are stacked. Also fixed: a list item that starts with a nested list and goes on with another block aborted the build.
+  - Tests: new `tests/test_container_markup_render_gate.py`, 308 tests, about 10 s, 4 parallel builds, one document per combination: 15 constructs x 4 cell kinds, 8 markups x 24 containers x 5 positions, all markups in a row in both orders, field names, titles, E1/E3/E5. No checked-in fixtures. No existing test was changed.
+  - AC10: against the base translator 226 of 308 fail (53 cell cases, 134 inline cases, 24 rows of markups, 13 single documents, 2 other tests). `field-list` and `nested-table` in cells already passed there.
+  - Not buildable in reStructuredText: a topic in a table cell; docutils says `The "topic" directive may not be used within topics or body elements.` The gate puts the node there with a `doctree-read` handler. Sphinx drops a `:param:` whose only content is an automatically numbered footnote, so the inline cases use manual numbers.
+  - SC5, before = 41b70beb, white space aside: documentation (163 pages, both builds from the same doctrees, so docstring edits do not count), `examples/basic` and `examples/advanced` are equal. Probe project of 4005 pages, 2773 built before, all build now; 2415 equal, 358 differ: 211 only gain missing text, 111 had a wrong nested title, 12 are option lists in cells whose descriptions stood before the options, 12 are headings with `:index:`, `:envvar:` or `:pep:` where only the number of leader dots on the contents page changed because the double space is gone.
+  - Nested probes: 2955 pages (constructs in 11 containers, two levels deep; inline containers in 6 others): all build, 12 differ from the probe's expectation only (note numbers, Sphinx capitalises field names in a signature).
+  - Rendered pages viewed: all SC1 constructs in cells, footnotes in lists, rubrics in cells, nested titles. Footnotes in lists and rubrics in cells look the same as before. Unchanged from before: the number of a footnote stands on a line above its text, and a footnote mark is followed by a small gap.
+  - AC11: all assignments to `self.body` and all appends were listed; `add_text` holds the only append of output, and the only other write is the insert of a contents title into `self.body`. Every capture (cell, table and figure caption, title, term, definition, `_capture_children`, footnote, citation label) swaps `self.body`, so a cell cannot be bypassed.
+  - Full suite before Verify: 2483 passed, 7 skipped, 0 failed.
+  - Verify: first run failed in `ruff check` (C417, one line of the new gate); fixed. Second run: exit 0, 516 passed.
+- 2026-12-26 — orchestrator Verify (sidecar gsd-path-verify/task-t001-verify): pass, exit 0; output tail:
+  ```
+   + sphinxcontrib-bibtex==2.7.0
+   + sphinxcontrib-devhelp==2.0.0
+   + sphinxcontrib-htmlhelp==2.1.0
+   + sphinxcontrib-jsmath==1.0.1
+   + sphinxcontrib-qthelp==2.0.0
+   + sphinxcontrib-serializinghtml==2.0.0
+   + tomli-w==1.2.0
+   + tox==4.68.3
+   + tox-uv==1.38.0
+   + tox-uv-bare==1.38.0
+   + twine==7.0.0
+   + types-docutils==0.23.0.20261122
+   + typing-extensions==4.16.0
+   + typsphinx==1.0.0 (from file:///home/yuta/.gsd-path/projects/4018706f853274cd7713143cf7ba094e230867e5ad2bfc5891d0cd69027eb98b/4b529697c911aff5766d6b9c03f122ba2ed9565d87a00e2f51ea62f3fd0642ec/verify/task-t001-verify)
+   + typst==0.15.2
+   + urllib3==2.7.0
+   + uv==0.13.6
+   + virtualenv==21.5.1
+  All done! ✨ 🍰 ✨
+  420 files would be left unchanged.
+  ```

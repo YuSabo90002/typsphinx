@@ -27,6 +27,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An image with an id after text in a field list or a definition term, for example
   MyST's `![](icon.png){#icon}`, no longer aborts the PDF build with
   `cannot apply unary '+' to content`.
+- Tables can now hold every kind of content. In a table cell, figures and Graphviz
+  diagrams with a caption, admonitions with a title, definition lists, glossaries,
+  citations, function signatures and a table after text in a list item aborted the PDF
+  build; the text of a footnote was missing, and an option list printed its descriptions
+  before its options. A footnote in a table caption works as well. A cell that holds only
+  a comment or raw content for another format now stays empty.
+- Subscripts, superscripts, footnote references, inline targets, `:index:`, `:envvar:`,
+  `:pep:` and inline raw Typst roles can now stand anywhere in a line of text. In
+  definition terms, field and `:param:` descriptions, list items, headings, captions,
+  titles and other places they aborted the PDF build with errors such as
+  `expected semicolon or line break` or `expected comma`.
+  Emphasis, strong and literal text in a field name no longer abort it either.
+- The text of an inline target, for example ``_`this text` ``, now appears in the PDF. It
+  was silently missing everywhere. `:index:`, `:envvar:` and `:pep:` no longer leave a
+  gap in front of their text.
+- An admonition with a title inside another admonition, a note or a topic no longer
+  replaces the title of the outer one.
+- A list that begins with a nested list, followed by more text in the same item, no
+  longer aborts the PDF build.
 
 ### Planned for Future Releases
 - Index generation
