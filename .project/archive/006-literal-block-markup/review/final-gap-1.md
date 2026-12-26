@@ -1,15 +1,15 @@
 # Gap Review — 1: project Verify
 
-Reviewed HEAD: ae256961f586b0a99c8b4f7e6220d7d3d5d0f1e4
+Reviewed HEAD: 9154bfed276b7eaae8840e78d8d96f7f61a03010
 Gap verdict: pass
 Risk: project Verify
-Waves checked: 1, 2, 3
+Waves checked: 1, 2, 3, 4
 
 ## Checked evidence
 
 - **Check**: `env -u VIRTUAL_ENV -u UV_PROJECT_ENVIRONMENT uv sync --extra dev --extra docs --locked && uv run black --check . && uv run ruff check . && uv run mypy typsphinx/ && ls tests/test_*.py | LC_ALL=C xargs -P 4 -n 25 uv run pytest -q -p no:cacheprovider`
 - **Observed**: Exit 0; exact stdout and stderr are in the command/commit ledger entry.
-- **Reference**: .project/build/verify-ledger.jsonl — ae256961f586b0a99c8b4f7e6220d7d3d5d0f1e4, command above
+- **Reference**: .project/build/verify-ledger.jsonl — 9154bfed276b7eaae8840e78d8d96f7f61a03010, command above
 
 ## Finding
 
