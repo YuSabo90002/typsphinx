@@ -3,9 +3,9 @@ id: T001
 title: Print all glossary terms, the markup of acks lists and the variable part of samp and file
 wave: 1
 deps: []
-status: pending
-agent: null
-base: null
+status: done
+agent: build_T001
+base: e1ebe9f13a033f7e76bc5eef6b5e380db2799ae2
 worktree: null
 task_branch: null
 files:
@@ -100,3 +100,38 @@ Heavy: no
 ## Log
 
 - 2026-12-26 — created by plan (quick lane)
+- 2026-12-27 — build_T001: implemented, `ready`.
+  - Change (`typsphinx/translator.py`): the earlier terms of an item are kept in `_earlier_terms` and written as `terms.item` with an empty definition; a definition takes the terms with it, so a nested list or a footnote body starts without any (both slots are in `_CONTAINER_START`, because `visit_term` reads them first). A definition without a term is joined to the entry before it with `parbreak()`, which holds for inline raw Typst too. An item without a definition node, from an extension, prints its terms. `visit_acks` builds one flat list of inline nodes and renders it with `_capture_inline`; the ids of the list, items, paragraphs and targets become anchors at their place in the sentence. With more than paragraphs the bullet list is walked through a shallow copy without the empty items. `visit_literal` with markup writes one `raw()` with a local `show raw.line` rule; the pieces come from a copy, because break points, line ends and tabs (MyST) have to change in them and the doctree is shared. No change to the template, `deps.typ` or `typst_deps.py`.
+  - Checks: whole suite 3 x 4 processes, 0 failed, 7 skipped (before the last additions to the new gate, which Verify covers). New gate: 273 passed in 10 s; 239 passed and 34 skipped without `myst-parser`; also passed with `LC_ALL=C`. black, ruff, mypy clean.
+  - Base translator (9635b66f, same `typsphinx/` as the task base): 247 of the 273 tests of the new gate fail; also 14 of the container, 5 of the repeated content, 6 of the literal and 1 of the remaining nodes gate.
+  - SC6: `typst` builder with both versions over the 204 projects in `tests/fixtures`, `tests/roots`, `examples` and `docs/source`: 1003 `.typ` files each. One differs, `tests/fixtures/remaining_nodes_render_gate/acks/index.typ`: `par({text("Dave Smith, Eve.")})` is now `par({emph({text("Dave")})`, `text(" Smith, ")`, `raw("Eve")`, `text(".")})`, because the source has emphasis and a literal there. The fixtures that must fail to build stop with the same errors in both. `examples/charged-ieee/approach1` and `approach2` keep `conf.py` outside of the source folder and were built with `-c`: 7 more files, identical.
+  - SC4, rendered before and after: a document with 62 `:samp:`/`:file:` literals in every place of `SAMP_PLACES` (without acks, glossary and classifier, whose content differed before), a long literal over four lines, a narrow cell and MyST, with the default template and one that boxes, colours, sizes `raw` and justifies. With the `emph()` taken out of the new `.typ` files all 12 pages are pixel-identical to the pages of the base, so size, colour, line breaks and boxes are unchanged and only the slope differs. PDF bookmarks are equal. pypdf shows a zero-width space at the break points of italic text in a cell; it depends on the font which break points it shows, also before.
+  - E9: the gate compares lines, size, colour and font of literals with and without a variable part (text, special characters, over several lines, without spaces, term, rubric, cell, link, template rules); equal except for the oblique font.
+  - Looked at pages: an entry with three terms, one longer than a line; acks sentence with image and note; acks as list; `:samp:` in heading, captions, cells, terms, titles, parameter, footnote.
+  - Changed assertions: `TestAcks::test_single_paragraph_sentences` (the sentence above). Extended lists: container gate (`samp`, `earlier-glossary-term`, `acks-item`), repeated content gate (`glossary` has an entry with two terms, new `acks`), literal gate (`samp`).
+  - Cannot be written: a target between the terms of a reST glossary (Sphinx reads a line that begins with `..` as a comment); an entry without a definition in the middle of a glossary without a warning (`glossary terms must not be separated by empty lines`); `:term:` to a term with an automatic footnote number (the number is not known when the glossary is read; the gate uses the other terms); a directive with content on the line of an option (`-a  .. glossary::`, docutils: `Content block expected` or `Unexpected indentation`); a target at the column of the bullets in acks (it ends the list, and Sphinx rejects the directive), it has to stand inside the item before.
+  - Known limits: in a classifier and inside emphasis the variable part is upright, because Typst toggles. A `:ref:` to a heading prints the title without markup, as Sphinx gives it. A template rule that replaces `raw.line` does not apply to literals with a variable part.
+  - Verify command: 1761 passed, black, ruff and mypy clean.
+- 2026-12-26 — orchestrator Verify (sidecar gsd-path-verify/task-t001-verify): pass, exit 0; output tail:
+  ```
+   + sphinxcontrib-devhelp==2.0.0
+   + sphinxcontrib-htmlhelp==2.1.0
+   + sphinxcontrib-jsmath==1.0.1
+   + sphinxcontrib-qthelp==2.0.0
+   + sphinxcontrib-serializinghtml==2.0.0
+   + sphinxext-opengraph==0.13.0
+   + tomli-w==1.2.0
+   + tox==4.68.3
+   + tox-uv==1.38.0
+   + tox-uv-bare==1.38.0
+   + twine==7.0.0
+   + types-docutils==0.23.0.20261122
+   + typing-extensions==4.16.0
+   + typsphinx==1.0.0 (from file:///home/yuta/.gsd-path/projects/4018706f853274cd7713143cf7ba094e230867e5ad2bfc5891d0cd69027eb98b/4b529697c911aff5766d6b9c03f122ba2ed9565d87a00e2f51ea62f3fd0642ec/verify/task-t001-verify)
+   + typst==0.15.2
+   + urllib3==2.7.0
+   + uv==0.13.6
+   + virtualenv==21.5.1
+  All done! ✨ 🍰 ✨
+  424 files would be left unchanged.
+  ```

@@ -87,6 +87,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   substitution, was printed as source and now runs, as it does in a paragraph.
 - `:download:` no longer prints the warning `Reference node has empty URL`. Its text is
   in the PDF as before. The warning still appears for other references without a URL.
+- A glossary entry with several terms now shows all of them, each on its own line above the
+  definition. Only the last term was in the PDF, without a warning, and a `:term:`
+  reference to one of the others aborted the build with `label ... does not exist`
+  ([#245](https://github.com/YuSabo90002/typsphinx/issues/245)).
+- In MyST documents, a term with several definitions now shows all of them. Only the first
+  one was in the PDF, without a warning.
+- The names in an `acks` list now keep their markup. Images, the text of footnotes, links
+  and bold or italic text were missing without a warning, formulas were printed as source,
+  comments were printed, and a reference to a target in the list aborted the PDF build. The
+  list is still printed as one sentence; if an entry holds more than paragraphs, for
+  example a nested list, it is now printed as a bullet list. Raw Typst in a name was
+  printed as source and now runs, as it does in a paragraph
+  ([#246](https://github.com/YuSabo90002/typsphinx/issues/246)).
+- The variable part of `:samp:` and `:file:`, for example `name` in ``:samp:`print {name}` ``,
+  is now in italics. Nothing in the PDF showed which part to replace
+  ([#247](https://github.com/YuSabo90002/typsphinx/issues/247)).
 
 Because of these footnote fixes, footnote numbers, line breaks and page breaks can change
 in documents that already built.
