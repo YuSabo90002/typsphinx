@@ -1405,9 +1405,8 @@ def test_literal_block_all_fields_in_contract_order(simple_document, mock_builde
     )
 
 
-def test_parsed_literal_children_are_flattened(simple_document, mock_builder):
-    """A parsed-literal's inline children are never visited: the block is
-    emitted from node.astext(), so no Typst code lands inside the string."""
+def test_parsed_literal_children_are_rendered(simple_document, mock_builder):
+    """The markup of a parsed-literal stands behind a placeholder in raw()."""
     from typsphinx.translator import TypstTranslator
 
     literal_block = nodes.literal_block()
@@ -1419,8 +1418,17 @@ def test_parsed_literal_children_are_flattened(simple_document, mock_builder):
     simple_document.walkabout(translator)
     output = translator.astext()
 
-    assert 'codly.new(raw("bold text", block: true), number-enabled: false)' in output
-    assert "strong(" not in output
+    assert (
+        "let markup = (\n"
+        '{strong({text("bold")})\n},\n'
+        ")\n"
+        'show regex("[\\u{100000}-\\u{100000}]"): '
+        "it => markup.at(it.text.to-unicode() - 1048576)\n"
+        'codly.new(raw("\\u{100000} text", block: true), number-enabled: false)\n'
+        "}\n"
+    ) in output
+    assert literal_block.astext() == "bold text"
+    assert len(literal_block.children) == 2
 
 
 def test_definition_list_conversion(simple_document, mock_builder):

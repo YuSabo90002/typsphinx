@@ -3,9 +3,9 @@ id: T001
 title: Render the markup in parsed-literal blocks and code captions
 wave: 1
 deps: []
-status: pending
-agent: null
-base: null
+status: done
+agent: build_T001
+base: e629daf220f13bbf313cb5c085d9374f5ce4d8c4
 worktree: null
 task_branch: null
 files:
@@ -100,3 +100,36 @@ Heavy: no
 ## Log
 
 - 2026-12-26 — created by planner (quick lane)
+- 2026-12-26 — build_T001: implemented.
+  - Translator: `_code_with_markup` puts one private-use character per run of markup into `raw()` and one show rule in front of the block; `_split_lines` works on copies (one element per line, ids on the first, the explanation of an abbreviation on the last, math and raw code stay whole); `_code_figure` renders captions with `_open_repeated`/`_close_repeated`, after the block, so that notes are numbered in the order of the page. Literal, `:command:` and signature leaves use `text()` inside a block. `:download:` is excluded from the "empty URL" warning by node class. State: `_code_caption` and `_in_code_text` are in `_CONTAINER_START`. `_is_single_content_block` is gone: a definition is now always wrapped, because a definition with two marked blocks also begins with `{` and ends with `}`.
+  - Placeholders start behind every character of the block and its markup from U+100000 on, `\u{...}` escapes in raw Typst included.
+  - Checks: Verify passed; new gate 248 passed in 11 s; against the base translator 207 of 248 fail. Whole suite passed: 3167 passed, 7 skipped. black, ruff and mypy are clean.
+  - SC5: 203 projects under `tests/fixtures`, `examples` and `docs/source`, built with 2ede8b1b and with this change: 999 `.typ` files, 1 differs, `tests/fixtures/citation_caption_dangling_label_gate/index.typ` (a caption with a citation, now a link with an anchor). Exit codes and warnings are equal; the projects that fail do so on purpose, before and after. `examples/charged-ieee` (built with `-c`) is identical too. Extracted PDF text is equal: documentation 163 pages, basic 4, advanced 9.
+  - SC4: `test_block_with_markup_looks_like_one_without` compares pages with and without inline targets pixel by pixel (background, stripes, border, numbers, offset, highlighted line, badge, colours, wrapped lines). Also looked at rendered pages: the same text with and without bold, plain and with language, numbers and highlighted line; bold over three lines; an image taller than a line; a header cell in a nested list; MyST. Only the markup differs, wrapped lines break and indent the same.
+  - Limit of the placeholder method: the highlighter does not see text inside markup. That text takes the colour of its surroundings (`def **f**` gives a black bold `f`, not a blue one), and markup that contains only one of two quotes (`**"abc** d" + 1`) changes the colours behind it on that line. `CHANGELOG.md` names the first.
+  - AC16: 300 blocks of 8 lines, median of 3: without markup 5.09 s before, 5.11 s after (identical `.typ`); with 7200 pieces of markup 5.04 s before, 5.35 s after (+6 %).
+  - Changed assertions: `test_translator.py` `test_parsed_literal_children_are_flattened` replaced by `test_parsed_literal_children_are_rendered` (pins the emitted code). `test_repeated_content_render_gate.py`: `code-caption` added to `CAPTIONS`, a list of code blocks to the template, `Listing` to the caption pattern. `test_container_markup_render_gate.py`: `code-caption` and `parsed-literal` added to `INLINE_CONTAINERS`. `test_citation_caption_dangling_label_gate.py`: docstrings only.
+  - Cannot be written in reStructuredText: an auto-numbered footnote or a citation inside a substitution ("References to auto-numbered and auto-symbol footnotes are not supported in a substitution definition", "Targets (names and identifiers) are not supported in a substitution definition"), and markup inside markup except through a substitution; the MyST case `linked-image-in-bold-text-over-lines` covers nesting. An unknown substitution (`problematic`) additionally prints "unknown node type", as in a paragraph.
+- 2026-12-26 — orchestrator Verify (sidecar gsd-path-verify/task-t001-verify): pass, exit 0; output tail:
+  ```
+   + sphinxcontrib-devhelp==2.0.0
+   + sphinxcontrib-htmlhelp==2.1.0
+   + sphinxcontrib-jsmath==1.0.1
+   + sphinxcontrib-qthelp==2.0.0
+   + sphinxcontrib-serializinghtml==2.0.0
+   + sphinxext-opengraph==0.13.0
+   + tomli-w==1.2.0
+   + tox==4.68.3
+   + tox-uv==1.38.0
+   + tox-uv-bare==1.38.0
+   + twine==7.0.0
+   + types-docutils==0.23.0.20261122
+   + typing-extensions==4.16.0
+   + typsphinx==1.0.0 (from file:///home/yuta/.gsd-path/projects/4018706f853274cd7713143cf7ba094e230867e5ad2bfc5891d0cd69027eb98b/4b529697c911aff5766d6b9c03f122ba2ed9565d87a00e2f51ea62f3fd0642ec/verify/task-t001-verify)
+   + typst==0.15.2
+   + urllib3==2.7.0
+   + uv==0.13.6
+   + virtualenv==21.5.1
+  All done! ✨ 🍰 ✨
+  422 files would be left unchanged.
+  ```

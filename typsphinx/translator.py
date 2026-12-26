@@ -8,6 +8,7 @@ nodes to Typst markup.
 import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from itertools import groupby
 from typing import Any, NamedTuple
 
 from docutils import nodes
@@ -623,7 +624,9 @@ class TypstTranslator(SphinxTranslator):
 
         # Code block container state (Issue #20)
         self.in_captioned_code_block = False
-        self.code_block_caption = ""
+        self._code_caption: nodes.caption | None = None
+        # Inside the markup of a code block, see _code_text_function.
+        self._in_code_text = False
 
         # Unified code mode state
         self.in_paragraph = False
@@ -1136,8 +1139,10 @@ class TypstTranslator(SphinxTranslator):
             return
         if self.in_list_item and self.list_item_needs_separator:
             self.add_text("\n")
+        # Typst prints the space, which would move the code behind an image.
+        space = "" if self._in_code_text else " "
         for label_id in pending:
-            self.add_text(f"\n[#metadata(none) <{label_id}>]\n")
+            self.add_text(f"\n[#metadata(none){space}<{label_id}>]\n")
         if self.in_list_item:
             self.list_item_needs_separator = True
 
@@ -1553,11 +1558,11 @@ class TypstTranslator(SphinxTranslator):
         # Check if this is a literal-block-wrapper (captioned code block)
         if "literal-block-wrapper" in node.get("classes", []):
             self.in_captioned_code_block = True
-            # Caption and literal_block children will be processed separately
-            # We need to extract caption text first
+            # The figure around the code block writes the caption, so
+            # visit_literal_block renders it and visit_caption skips it.
             for child in node.children:
                 if isinstance(child, nodes.caption):
-                    self.code_block_caption = child.astext()
+                    self._code_caption = child
         # Other container types: just process children
         pass
 
@@ -1571,7 +1576,7 @@ class TypstTranslator(SphinxTranslator):
         # Reset state after literal-block-wrapper
         if "literal-block-wrapper" in node.get("classes", []):
             self.in_captioned_code_block = False
-            self.code_block_caption = ""
+            self._code_caption = None
 
     def visit_paragraph(self, node: nodes.paragraph) -> None:
         """
@@ -1948,6 +1953,8 @@ class TypstTranslator(SphinxTranslator):
         "_captioned_diagram": lambda: None,
         "_figure_state_stack": list,
         "in_captioned_code_block": bool,
+        "_code_caption": lambda: None,
+        "_in_code_text": bool,
         "_collected": lambda: None,
         "_in_admonition_title": bool,
         "_topic_is_contents": bool,
@@ -2094,7 +2101,8 @@ class TypstTranslator(SphinxTranslator):
 
         escaped = self._escape_signature_text(node.astext())
         prefix = "#" if self._in_markup_mode else ""
-        self.add_text(f'{prefix}{wrapper}(raw("{escaped}"))')
+        function = self._code_text_function()
+        self.add_text(f'{prefix}{wrapper}({function}("{escaped}"))')
 
         if not self._mark_inline_concat_content():
             if self.in_list_item:
@@ -2107,9 +2115,9 @@ class TypstTranslator(SphinxTranslator):
         Visit a text node.
 
         Wraps text in text() function for unified code mode.
-        Uses string escaping (not markup escaping). A code block's text
-        never reaches here: ``visit_literal_block`` emits ``node.astext()``
-        itself and skips its children.
+        Uses string escaping (not markup escaping). Of a code block, only text
+        inside markup reaches here, and never with a line end: see
+        ``_code_with_markup``.
 
         Args:
             node: The text node
@@ -2163,8 +2171,8 @@ class TypstTranslator(SphinxTranslator):
         # conventionally use for a soft wrap. Collapse to a single space
         # here, strictly BEFORE escaping (D-Disc-1, Pattern 2), so this does
         # not bypass or weaken escape_typst_string's own escaping. The
-        # guard set is safe: a code block's Text children are never visited
-        # (visit_literal_block raises SkipNode); line_block/line content uses a structural linebreak() via
+        # guard set is safe: the markup of a code block arrives here split at
+        # its line ends; line_block/line content uses a structural linebreak() via
         # depart_line, never an embedded '\n' in a line's own Text child;
         # inline raw()/literal content never routes through visit_Text at
         # all (visit_literal escapes node.astext() directly).
@@ -2438,7 +2446,7 @@ class TypstTranslator(SphinxTranslator):
             code_content = code_content.replace(".", "." + zwsp).replace(
                 "_", "_" + zwsp
             )
-        elif code_content and code_content[0] in ":;,)]}!?":
+        elif code_content and code_content[0] in ":;,)]}!?" and not self._in_code_text:
             # FID-10: a long run of colon-leading inline literal role tokens
             # (e.g. ``:cpp:any:`` ``:cpp:class:`` ...) overflows the page's
             # right margin instead of wrapping at the space between tokens.
@@ -2469,7 +2477,7 @@ class TypstTranslator(SphinxTranslator):
 
         # Generate raw() function with string parameter (no # prefix in code mode)
         # Using string instead of backtick raw literal for compatibility with + operator
-        self.add_text(f'raw("{escaped_code}")')
+        self.add_text(f'{self._code_text_function()}("{escaped_code}")')
 
         # Mark that content was added / next element needs a separator
         if not self._mark_inline_concat_content():
@@ -2759,13 +2767,14 @@ class TypstTranslator(SphinxTranslator):
           so it still renders as one codly row instead of a hairline.
 
         A captioned block (literal-block-wrapper container) is wrapped as
-        ``figure(EXPR, caption: text("ESC_CAPTION"), kind: raw)``. The
-        figure carries no label (codly would then emit a hidden per-line
-        figure for every code line); a ``:name:`` is anchored by the
-        metadata anchor ``visit_container`` emits before the figure.
+        ``figure(EXPR, caption: text("ESC_CAPTION"), kind: raw)``, see
+        ``_code_figure``. The figure carries no label (codly would then emit a
+        hidden per-line figure for every code line); a ``:name:`` is anchored by
+        the metadata anchor ``visit_container`` emits before the figure.
 
-        Children are never visited (``SkipNode``): a parsed-literal's inline
-        markup is flattened to its text, which is all ``raw()`` can carry.
+        The inline markup of a parsed-literal is rendered by
+        ``_code_with_markup``, which adds a show rule in front of the
+        expression.
 
         Known limitation: a form feed, vertical tab, NEL or U+2028 in the
         code is passed through unchanged and Typst's raw splits the line
@@ -2808,8 +2817,13 @@ class TypstTranslator(SphinxTranslator):
         if language in ("none", "default"):
             language = ""
 
-        text = node.astext()
-        raw_args = f'"{escape_typst_string(text)}", block: true'
+        rules = ""
+        if self._has_markup(node):
+            text, code, rules = self._code_with_markup(node)
+        else:
+            text = node.astext()
+            code = escape_typst_string(text)
+        raw_args = f'"{code}", block: true'
         if language:
             raw_args += f', lang: "{escape_typst_string(language)}"'
 
@@ -2831,12 +2845,11 @@ class TypstTranslator(SphinxTranslator):
             args.append("skip-last-empty: false")
 
         expression = f"codly.new({', '.join(args)})"
+        if rules:
+            expression = f"{{\n{rules}{expression}\n}}"
 
-        if self.in_captioned_code_block and self.code_block_caption:
-            escaped_caption = escape_typst_string(self.code_block_caption)
-            expression = (
-                f'figure({expression}, caption: text("{escaped_caption}"), kind: raw)'
-            )
+        if self.in_captioned_code_block and self._code_caption is not None:
+            expression = self._code_figure(expression, self._code_caption)
 
         self.add_text(f"{expression}\n")
 
@@ -2845,6 +2858,224 @@ class TypstTranslator(SphinxTranslator):
             self.list_item_needs_separator = True
 
         raise nodes.SkipNode
+
+    # ------------------------------------------------------------------
+    # Inline markup in code blocks and in their captions
+    # ------------------------------------------------------------------
+
+    #: First character of Private Use Area-B. Icon fonts use the areas below it.
+    _PLACEHOLDER_START = 0x100000
+
+    #: Elements that stay whole although their text can hold a line end. The
+    #: text is source code, or is not what is printed.
+    _UNSPLITTABLE = (nodes.math, nodes.raw, nodes.image)
+
+    @staticmethod
+    def _is_plain_inline(node: nodes.Node) -> bool:
+        """
+        Return whether ``node`` only groups text, which prints like the text alone.
+
+        This holds for the tokens of a highlighted ``code`` directive and for
+        roles that have only a class. MyST can give a span an id.
+        """
+        # Subclasses print in a style of their own.
+        return (
+            isinstance(node, nodes.inline)
+            and not node["ids"]
+            and type(node) is nodes.inline
+        )
+
+    def _has_markup(self, node: nodes.Element) -> bool:
+        """Return whether ``node.astext()`` is not all that ``node`` prints."""
+        return any(
+            child is not node
+            and not isinstance(child, nodes.Text)
+            and not self._is_plain_inline(child)
+            for child in node.findall()
+        )
+
+    def _code_text_function(self) -> str:
+        """
+        Return the Typst function for code in a line.
+
+        The markup of a code block is printed inside ``raw()``, where a second
+        ``raw()`` would make the text smaller again.
+        """
+        return "text" if self._in_code_text else "raw"
+
+    def _capture_inline(
+        self, children: list[nodes.Node], *, in_code: bool = False
+    ) -> str:
+        """
+        Render inline nodes as code-mode statements, one per line.
+
+        The result stands on its own: whatever is open around it has no effect
+        on the separators. Labels and notes are still collected where the
+        surrounding content is repeated.
+
+        Args:
+            children: The nodes to render.
+            in_code: Whether the result is printed inside a code block.
+        """
+        collected, in_table = self._collected, self.in_table
+        with self._separate_container() as body:
+            self._collected = collected
+            self._in_code_text = in_code
+            # Long names can break in a cell, as in the caption of a figure.
+            self.in_table = in_table and not in_code
+            self.in_paragraph = True
+            for child in children:
+                child.walkabout(self)
+        return "".join(body).strip()
+
+    def _code_figure(self, expression: str, caption: nodes.caption) -> str:
+        """
+        Wrap a code block in a figure with its caption.
+
+        Labels and notes of the caption are written behind the code block,
+        because a list of code blocks repeats the caption.
+        """
+        if self._has_markup(caption):
+            self._open_repeated()
+            content = f"{{{self._capture_inline(caption.children)}\n}}"
+            labels = self._collected_code(self._close_repeated())
+            if labels:
+                expression = f"{{\n{expression}\n{labels}}}"
+        elif text := caption.astext():
+            content = f'text("{escape_typst_string(text)}")'
+        else:
+            return expression
+        return f"figure({expression}, caption: {content}, kind: raw)"
+
+    def _split_lines(self, node: nodes.Node) -> list[list[nodes.Node]]:
+        """
+        Copy a child of a code block, split at the line ends in its text.
+
+        Markup that goes over several lines becomes one element per line. The
+        indentation of the lines stays outside of it, so that codly finds it.
+        The ids stay on the first element, and the explanation of an
+        abbreviation, which is printed behind it, on the last one.
+
+        Returns:
+            The nodes of each line.
+        """
+        if isinstance(node, nodes.Text):
+            return [[nodes.Text(t)] if t else [] for t in node.astext().split("\n")]
+        assert isinstance(node, nodes.Element)
+        plain = self._is_plain_inline(node)
+        if not plain and (
+            isinstance(node, self._UNSPLITTABLE) or "\n" not in node.astext()
+        ):
+            return [[node.deepcopy()]]
+        inner: list[list[nodes.Node]] = [[]]
+        for child in node.children:
+            first, *rest = self._split_lines(child)
+            inner[-1].extend(first)
+            inner.extend(rest)
+        if plain:
+            return inner
+
+        lines: list[list[nodes.Node]] = []
+        parts: list[nodes.Element] = []
+        for number, content in enumerate(inner):
+            line: list[nodes.Node] = []
+            lines.append(line)
+            while number and content and isinstance(content[0], nodes.Text):
+                text = content[0].astext()
+                code = text.lstrip(" ")
+                if code == text:
+                    break
+                line.append(nodes.Text(text[: len(text) - len(code)]))
+                content = [*([nodes.Text(code)] if code else []), *content[1:]]
+            if content or (not number and node["ids"]):
+                part = node.copy()
+                part.extend(content)
+                line.append(part)
+                parts.append(part)
+        for part in parts[1:]:
+            part["ids"] = []
+        for part in parts[:-1]:
+            part.attributes.pop("explanation", None)
+        return lines
+
+    def _code_with_markup(self, node: nodes.Element) -> tuple[str, str, str]:
+        """
+        Render a code block that holds inline markup.
+
+        ``raw()`` takes only text. Each run of markup is therefore one
+        private-use character in it, and a show rule prints the rendered markup
+        in its place::
+
+            let markup = (
+            {strong({text("bold")})
+            },
+            )
+            show regex("[\\u{100000}-\\u{100000}]"): it => markup.at(...)
+            codly.new(raw("some \\u{100000} text", block: true), ...)
+
+        Everything else about the block stays with codly. Markup nodes without
+        text between them are one run, because some of them are written
+        together: a reference with a target behind it, for example.
+
+        Returns:
+            The text for ``raw()``, the same text escaped for a string, and the
+            statements that have to stand in front of the block in a scope of
+            its own. Without any visible markup there are no statements.
+        """
+        # The visitors look at the parent and the siblings of a node. The lines
+        # go into a copy, because other builders use the same document tree.
+        block = node.copy()
+        block.parent = node.parent
+        for child in node.children:
+            for number, line in enumerate(self._split_lines(child)):
+                if number:
+                    block.append(nodes.Text("\n"))
+                block.extend(line)
+
+        parts: list[str | int] = []
+        pieces: list[str] = []
+        for is_text, run in groupby(
+            block.children, lambda child: isinstance(child, nodes.Text)
+        ):
+            if is_text:
+                parts.append("".join(child.astext() for child in run))
+            elif piece := self._capture_inline(list(run), in_code=True):
+                parts.append(len(pieces))
+                pieces.append(piece)
+
+        # Take characters that occur neither in the text nor in the markup,
+        # where raw Typst code can also write them as an escape sequence.
+        strings = [*pieces, *(part for part in parts if isinstance(part, str))]
+        used = {ord(c) for string in strings for c in string}
+        for string in pieces:
+            used.update(
+                int(c, 16) for c in re.findall(r"\\u\{([0-9a-fA-F]+)\}", string)
+            )
+        start = self._PLACEHOLDER_START
+        while clash := [c for c in used if start <= c < start + len(pieces)]:
+            start = max(clash) + 1
+
+        text = "".join(
+            part if isinstance(part, str) else chr(start + part) for part in parts
+        )
+        escaped = "".join(
+            (
+                escape_typst_string(part)
+                if isinstance(part, str)
+                else f"\\u{{{start + part:x}}}"
+            )
+            for part in parts
+        )
+        if not pieces:
+            return text, escaped, ""
+        items = "".join(f"{{{piece}\n}},\n" for piece in pieces)
+        last = start + len(pieces) - 1
+        rules = (
+            f"let markup = (\n{items})\n"
+            f'show regex("[\\u{{{start:x}}}-\\u{{{last:x}}}]"): '
+            f"it => markup.at(it.text.to-unicode() - {start})\n"
+        )
+        return text, escaped, rules
 
     def depart_literal_block(
         self, node: nodes.literal_block | nodes.doctest_block
@@ -2995,51 +3226,6 @@ class TypstTranslator(SphinxTranslator):
         if self.in_list_item:
             self.list_item_needs_separator = True
 
-    @staticmethod
-    def _is_single_content_block(text: str) -> bool:
-        """
-        Return True if ``text`` is exactly one balanced ``{ ... }`` content
-        block (its opening brace matches the final character), ignoring braces
-        inside Typst double-quoted string literals.
-
-        Used by :meth:`_wrap_definition_arg` to avoid double-wrapping a
-        definition buffer that is already a single content value. No current
-        translator emission produces such a buffer (definition children all
-        start with a function name), so this is a defensive
-        guard, but it keeps the wrap idempotent.
-
-        Args:
-            text: The assembled definition buffer.
-
-        Returns:
-            True if ``text`` is a single ``{...}`` content block.
-        """
-        if len(text) < 2 or text[0] != "{" or text[-1] != "}":
-            return False
-        depth = 0
-        in_string = False
-        escaped = False
-        for i, ch in enumerate(text):
-            if in_string:
-                if escaped:
-                    escaped = False
-                elif ch == "\\":
-                    escaped = True
-                elif ch == '"':
-                    in_string = False
-                continue
-            if ch == '"':
-                in_string = True
-            elif ch == "{":
-                depth += 1
-            elif ch == "}":
-                depth -= 1
-                # A close returning to depth 0 before the last char means the
-                # buffer holds more than one top-level block -> must wrap.
-                if depth == 0 and i != len(text) - 1:
-                    return False
-        return depth == 0
-
     def _wrap_definition_arg(self, definition: str) -> str:
         """
         Wrap a definition buffer so it is a single valid ``terms.item`` 2nd
@@ -3050,8 +3236,8 @@ class TypstTranslator(SphinxTranslator):
         level. Enclosing them in a ``{ ... }`` content block makes Typst
         auto-join them into one content value. A single-block definition (a
         lone ``par({...})``) wraps to ``{par({...})}`` and renders identically.
-        An empty definition becomes ``{}`` (valid empty content). Already
-        single-``{...}`` buffers are returned unchanged to avoid double-wrapping.
+        An empty definition becomes ``{}`` (valid empty content). A code block
+        with markup is a ``{...}`` block already, but another one can follow it.
 
         Args:
             definition: The assembled definition buffer.
@@ -3059,10 +3245,6 @@ class TypstTranslator(SphinxTranslator):
         Returns:
             The definition as a single ``{ ... }``-wrapped argument.
         """
-        if not definition:
-            return "{}"
-        if self._is_single_content_block(definition):
-            return definition
         return f"{{{definition}}}"
 
     def visit_definition_list_item(self, node: nodes.definition_list_item) -> None:
@@ -3695,8 +3877,7 @@ class TypstTranslator(SphinxTranslator):
         Args:
             node: The caption node
         """
-        # For captioned code blocks, caption is already extracted in visit_container
-        # We should skip output to avoid duplicate caption text
+        # visit_literal_block writes the caption of a code block.
         if self.in_captioned_code_block:
             raise nodes.SkipNode
         # For figures, buffer-swap the body so the caption's inline children
@@ -4458,9 +4639,9 @@ class TypstTranslator(SphinxTranslator):
         # are included wholesale -- but a citation back-reference target is
         # NOT guaranteed to exist even though it is same-document: its
         # presence depends on visit_reference having actually RUN on the
-        # citing node, and visit_caption's SkipNode (translator.py, the
-        # captioned-code-block route) can prune the walker from ever
-        # reaching it while _find_citing_reference's document.findall scan
+        # citing node, and visit_acks, which prints plain text, keeps the
+        # walker from ever reaching it while _find_citing_reference's
+        # document.findall scan
         # still structurally finds the node and judges it eligible. Unlike
         # an ordinary same-document target, this one can be judged eligible
         # with no anchor ever attached -- so it is guarded here even though
@@ -6340,12 +6521,15 @@ class TypstTranslator(SphinxTranslator):
         # This can occur with unresolved references, broken cross-references,
         # or malformed reStructuredText. Instead of generating invalid link("", ...),
         # we skip the link wrapper and render content as plain text.
+        # A download has no URL in a PDF, and the author cannot do anything
+        # about it.
         if not refuri:
-            logger.warning(
-                f"Reference node has empty URL. "
-                f"Link will be rendered as plain text. "
-                f"Check for broken references in source: {node.astext()}"
-            )
+            if not isinstance(node, addnodes.download_reference):
+                logger.warning(
+                    f"Reference node has empty URL. "
+                    f"Link will be rendered as plain text. "
+                    f"Check for broken references in source: {node.astext()}"
+                )
             self._skip_link_wrapper = True
             return
 
@@ -7379,6 +7563,9 @@ class TypstTranslator(SphinxTranslator):
         (D-Disc-3).
         """
         explanation = node.get("explanation", "")
+        if self._in_code_text:
+            # The role keeps the line ends and the indentation of the source.
+            explanation = " ".join(explanation.split())
         if explanation and node.astext() not in ("*", "/"):
             dummy_text = nodes.Text(f" ({explanation})")
             self.visit_Text(dummy_text)
@@ -9034,7 +9221,8 @@ class TypstTranslator(SphinxTranslator):
 
         escaped = escape_typst_string(node.astext())
         prefix = "#" if self._in_markup_mode else ""
-        self.add_text(f'{prefix}{wrapper}(raw("{escaped}"))')
+        function = self._code_text_function()
+        self.add_text(f'{prefix}{wrapper}({function}("{escaped}"))')
 
         if not self._mark_inline_concat_content():
             if self.in_list_item:
