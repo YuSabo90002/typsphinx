@@ -288,10 +288,15 @@ def _expected_own_id_anchors(env, builder, docname: str) -> set[str]:
     ``reference`` carrying a non-empty ``ids`` (citation-derived, per
     RESEARCH's real doctree evidence), the namespaced anchor Sphinx's own
     docutils resolution assigned it.
+
+    A citation of an undefined key ends up as a ``nodes.inline`` that keeps the
+    id of the citing site, and the ids of inline elements are anchored too.
     """
     doctree = env.get_and_resolve_doctree(docname, builder, tags=builder.tags)
     expected = set()
-    for ref in doctree.findall(docutils_nodes.reference):
+    for ref in doctree.findall(docutils_nodes.Element):
+        if not isinstance(ref, (docutils_nodes.reference, docutils_nodes.inline)):
+            continue
         ids = ref.get("ids", [])
         if ids:
             expected.add(_expected_namespace_label(docname, ids[0]))
@@ -564,7 +569,7 @@ class TestCitationRenderGateStructural:
         expected_own_ids_index = _expected_own_id_anchors(env, builder, "index")
         actual_own_ids_index = _own_id_anchor_tokens(index_typ)
         assert expected_own_ids_index == actual_own_ids_index, (
-            "D-14: every citation-derived reference in index.typ must "
+            "D-14: every citing site in index.typ must "
             "carry its own <docname:idN> attached anchor (so the "
             "definition's back-reference marker has a target). Expected "
             f"(from the resolved doctree): {sorted(expected_own_ids_index)}; "

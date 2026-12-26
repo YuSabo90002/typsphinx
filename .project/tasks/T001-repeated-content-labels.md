@@ -3,9 +3,9 @@ id: T001
 title: Write every label and note once, also in content that Typst repeats
 wave: 1
 deps: []
-status: pending
-agent: null
-base: null
+status: done
+agent: build_T001
+base: 29854f407477decd2456568f09c56dc9784f69a6
 worktree: null
 task_branch: null
 files:
@@ -104,3 +104,37 @@ Heavy: no
 ## Log
 
 - 2026-12-26 — created by planner (quick lane)
+- 2026-12-26 — coder: implementation finished, uncommitted in the primary worktree.
+  - Changed: `translator.py` collects labels and notes while a repeated body (heading, long-table header, caption) is open and writes them once: after the heading, before the table (inside the figure when captioned), at the end of a figure body. Notes there are hidden with `show footnote: none`; the marks are references. Also: ids of images in captions and legends, MyST span and literal ids, footnote-body state (definition lists, admonitions, topics, contents title, links), no space after a mark, a label for a target before a field list (had none anywhere). New gate `tests/test_repeated_content_render_gate.py`, generated content, no fixture directory. CHANGELOG: new Fixed bullets, limits for #243 and #235.
+  - Checks: whole suite 2879 passed, 7 skipped, 0 failed (run in parts, `LC_ALL=C`); new gate 389 passed, and 368 passed, 21 skipped with myst-parser hidden; black, ruff, mypy clean; driver `verify` pass, 909 passed. Not run on Windows.
+  - New gate on the base translator (`2515f869`): 323 of 389 fail; 230 of 389 with the static check of emitted code switched off.
+  - SC7, base against new, extracted PDF text and page count: `docs/source` (163 pages), `examples/basic` (4), `examples/advanced` (9) equal; same docs build warnings. Of the gate documents that build on the base, 457 equal and 24 differ: notes the base printed several times with shifted numbers, glossary entries lost or Typst source printed because of footnote-body state, and two documents (`image-in-heading`, `image-in-table-caption-listed`) by one leader dot in the contents list. Text after a mark: base `' , next'`, new `', next'`.
+  - Changed assertions in existing tests: `test_container_markup_render_gate.py` heading special cases removed in `inline_case` and `chain_case` (4 of its cases now fail on the base); `test_bibtex_footcite_render_gate.py` and `test_bibtex_full_form_render_gate.py` definition marker is `}})<label>]` and `"})<"` is absent from the body; `test_ref_target_nested_list_render_gate.py` label `<index:plantuml>` expected once, in the figure body; `test_citation_render_gate.py` own-id anchors include `inline` ids; `test_footnotes.py` definition `})<fn-f1>]`. `test_translator.py` unchanged.
+  - AC16: read every place in `translator.py` that writes a label (`<{label}>`, `#label(`, `metadata(none)`). Each goes through `_collect_label` except the document's own anchor, a heading's own ids, and the note definition and reference, which cannot stand in a repeated body. The gate also checks emitted heading, header and caption code for attached labels.
+  - AC17, 300 headings and 100 long tables with notes: compile 2.75-2.85 s before, 2.29-2.32 s after; Sphinx run 2.49 s before, 2.22 s after; 259 pages before, 242 after.
+  - Cannot be written in reStructuredText: `topic` and `sidebar` in a table cell or other body element (`The "topic" directive may not be used within topics or body elements.`, same for `sidebar`); a footnote reference to a note in another document.
+  - Note position: a heading's note follows the heading, so near a page end it can land on the next page (7-11 of 55 swept positions; a plain Typst footnote 7-8), a table's in 7 of 55, a figure's in none. With the bundled template a captioned table taller than a page still does not break, and its header note is on the next page, as before.
+  - Left alone, already so on the base: an explicit target before `centered`, `versionadded`, `only` or `raw` gets no label, so a reference to it stops the PDF build; a figure's own image with its own id (MyST `figure-md`) gets no anchor; #243; #235.
+- 2026-12-26 — orchestrator Verify (sidecar gsd-path-verify/task-t001-verify): pass, exit 0; output tail:
+  ```
+   + sphinxcontrib-devhelp==2.0.0
+   + sphinxcontrib-htmlhelp==2.1.0
+   + sphinxcontrib-jsmath==1.0.1
+   + sphinxcontrib-qthelp==2.0.0
+   + sphinxcontrib-serializinghtml==2.0.0
+   + sphinxext-opengraph==0.13.0
+   + tomli-w==1.2.0
+   + tox==4.68.3
+   + tox-uv==1.38.0
+   + tox-uv-bare==1.38.0
+   + twine==7.0.0
+   + types-docutils==0.23.0.20261122
+   + typing-extensions==4.16.0
+   + typsphinx==1.0.0 (from file:///home/yuta/.gsd-path/projects/4018706f853274cd7713143cf7ba094e230867e5ad2bfc5891d0cd69027eb98b/4b529697c911aff5766d6b9c03f122ba2ed9565d87a00e2f51ea62f3fd0642ec/verify/task-t001-verify)
+   + typst==0.15.2
+   + urllib3==2.7.0
+   + uv==0.13.6
+   + virtualenv==21.5.1
+  All done! ✨ 🍰 ✨
+  421 files would be left unchanged.
+  ```

@@ -340,9 +340,6 @@ def inline_case(
 ) -> Case:
     """Put a markup in every position of a container, one container after the other."""
     pieces = [markups[markup](n) for n in range(1, 7)]
-    if markup == "footnote" and container == "heading":
-        # The contents page repeats the notes and takes the first six numbers.
-        pieces = [(source, str(int(number) + 6)) for source, number in pieces]
     # Neighbours without text between them; the third has the markup on both sides.
     left, right = (r"*le*\ ", r"\ **ri**")
     positions = [
@@ -362,18 +359,15 @@ def inline_case(
         flow += [printed, f"gap{n}"]
     notes: list[str] = []
     links = 0
-    # The contents page repeats a heading, and with it the labels in the heading.
-    refers = container != "heading"
-    if markup == "target" and refers:
+    if markup == "target":
         for n in range(1, 7):
             blocks.append(f"`goto{n} <spot{n}_>`__ done{n}")
             flow.append(f"goto{n}done{n}")
         links = 6
     if markup == "footnote":
-        if refers:
-            for n in range(1, 7):
-                blocks.append(f"again{n} [{n}]_ done{n}")
-                flow.append(f"again{n}{n}done{n}")
+        for n in range(1, 7):
+            blocks.append(f"again{n} [{n}]_ done{n}")
+            flow.append(f"again{n}{n}done{n}")
         blocks.append("\n".join(f".. [{n}] notetext{n}" for n in range(1, 7)))
         notes = [f"{pieces[n - 1][1]}notetext{n}" for n in range(1, 7)]
     return Case(f"inline-{markup}-{container}", "\n\n".join(blocks), flow, notes, links)
@@ -383,10 +377,9 @@ def chain_case(container: str) -> Case:
     """Put all markups next to each other, in both orders."""
     pieces = [make(n) for n, make in enumerate(INLINE_MARKUPS.values(), start=1)]
     backwards = [make(n) for n, make in enumerate(INLINE_MARKUPS.values(), start=11)]
-    # The footnote is the third markup; a heading is also on the contents page.
-    first, second = ("3", "4") if container == "heading" else ("1", "2")
-    pieces[2] = ("[1]_", first)
-    backwards[2] = ("[2]_", second)
+    # The footnote is the third markup.
+    pieces[2] = ("[1]_", "1")
+    backwards[2] = ("[2]_", "2")
     blocks = []
     flow = []
     for n, row in enumerate([pieces, backwards[::-1]], start=1):
@@ -394,7 +387,7 @@ def chain_case(container: str) -> Case:
         blocks += [INLINE_CONTAINERS[container](text, n), f"gap{n}"]
         flow += ["".join(printed for _, printed in row), f"gap{n}"]
     blocks.append(".. [1] notetexta\n.. [2] notetextb")
-    notes = [f"{first}notetexta", f"{second}notetextb"]
+    notes = ["1notetexta", "2notetextb"]
     return Case(f"chain-{container}", "\n\n".join(blocks), flow, notes)
 
 
