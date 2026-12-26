@@ -29,6 +29,15 @@ Walkthrough:
 5. Build a titled admonition inside a `.. warning::` and inside another titled admonition; every level shows its own title.
 6. Build `docs/source` and `examples/basic` with the code before and after the change; the extracted text is equal.
 
+## Wave 2 — fix wave 1 cycle 1 review findings
+
+Goal: Repair the blocking findings of the wave 1 cycle 1 review without changing source task contracts.
+Review depth: full
+
+| Task | Title | Deps | Files |
+|------|-------|------|-------|
+| T003 | Fix wave 1 cycle 1 review findings in T001 | T001 | CHANGELOG.md, tests/fixtures/container_markup_render_gate, tests/test_captioned_table_propagated_target_render_gate.py, tests/test_container_markup_render_gate.py, tests/test_desc_break_marker_buffer_swap_gate.py, tests/test_footnotes.py, tests/test_inline_image_separator_render_gate.py, tests/test_nested_table_render_gate.py, tests/test_table_in_list_item_render_gate.py, tests/test_translator.py, typsphinx/translator.py |
+
 ## Intent coverage
 
 | Criterion | Task | Acceptance |
