@@ -262,6 +262,7 @@ INLINE_MARKUPS: dict[str, Callable[[int], tuple[str, str]]] = {
     "envvar": lambda n: (f":envvar:`VAR{n}`", f"VAR{n}"),
     "pep": lambda n: (f":pep:`800{n}`", f"PEP800{n}"),
     "raw-typst": lambda n: (f":typ:`emph[raw{n}]`", f"raw{n}"),
+    "samp": lambda n: (f":samp:`run{n} {{file{n}}}.x`", f"run{n}file{n}.x"),
 }
 
 #: Only these can be written in a field name without escaping its colon.
@@ -292,6 +293,10 @@ INLINE_CONTAINERS: dict[str, Callable[[str, int], str]] = {
     "glossary-term": lambda text, n: (
         f".. glossary::\n\n   {text}\n      meaning{n}\n\n   last@@{n}\n      other{n}"
     ),
+    "earlier-glossary-term": lambda text, n: (
+        f".. glossary::\n\n   {text}\n   last@@{n}\n      meaning{n}"
+    ),
+    "acks-item": lambda text, n: f".. acks::\n\n   * {text}\n   * next{n}",
     "field-body": lambda text, n: f":name{n}: {text}\n:last@@{n}: next{n}",
     "field-body-in-list-item": lambda text, n: (
         f"* item{n}\n\n  :name{n}: {text}\n  :last@@{n}: next{n}"

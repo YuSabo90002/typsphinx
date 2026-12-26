@@ -978,7 +978,9 @@ class TypstTranslator(SphinxTranslator):
         # _inline_concat_stack (bug #5) stack idiom.
         self._saved_body_stack: list[list[Any]] = []
         self._deflist_items_stack: list[list[tuple[str, str]]] = []
-        self._pending_term_stack: list[str | None] = []
+        self._pending_term_stack: list[list[str]] = []
+        # The terms of the open item in front of the current one.
+        self._earlier_terms: list[str] = []
 
         # Admonition title state (buffer-swap idiom, mirrors definition-list
         # terms). The stack holds the pending and custom titles of the
@@ -2119,6 +2121,8 @@ class TypstTranslator(SphinxTranslator):
         "_contents_title_insert_at": lambda: None,
         "_in_reference_with_target": bool,
         "_skip_link_wrapper": bool,
+        "current_term_buffer": lambda: None,
+        "_earlier_terms": list,
         **{flag: bool for flag, _ in _CONCAT_CONTEXTS},
     }
 
@@ -2129,7 +2133,6 @@ class TypstTranslator(SphinxTranslator):
         "is_first_list_item",
         "in_definition_list",
         "definition_list_items",
-        "current_term_buffer",
         "current_definition_buffer",
         "_pending_admonition_title",
         "_custom_admonition_title",
@@ -2591,43 +2594,12 @@ class TypstTranslator(SphinxTranslator):
             if self.in_list_item and self.list_item_needs_separator:
                 self.add_text("\n")
 
-        # Get code content directly
-        code_content = node.astext()
+        if self._has_markup(node):
+            self._add_literal_with_markup(node)
+            raise nodes.SkipNode
 
-        if self.in_table:
-            # Zero-width space (U+200B) at natural break points so Typst's
-            # line-breaker can wrap long unbroken dotted/underscored
-            # identifiers inside a narrow fr-column table cell -- fr
-            # columns alone do not wrap a single unbroken token (FID-01a
-            # "Critical Finding", 18-RESEARCH.md). Gated on self.in_table
-            # so prose/code-block literals stay byte-unchanged (F6 out of
-            # scope). Inserted BEFORE escape_typst_string() -- U+200B is
-            # not a character that helper treats specially.
-            zwsp = chr(0x200B)  # zero-width space
-            code_content = code_content.replace(".", "." + zwsp).replace(
-                "_", "_" + zwsp
-            )
-        elif code_content and code_content[0] in ":;,)]}!?" and self._code_text is None:
-            # FID-10: a long run of colon-leading inline literal role tokens
-            # (e.g. ``:cpp:any:`` ``:cpp:class:`` ...) overflows the page's
-            # right margin instead of wrapping at the space between tokens.
-            # Typst's line-breaker honors Unicode UAX14 rule LB13 ("do not
-            # break before class CL/CP/EX/IS/SY, even after a space") for a
-            # token starting with one of these no-break-before characters --
-            # suppressing the break opportunity that would otherwise exist
-            # right before the token, even though the preceding text(" ")
-            # is real, breakable content (21-RESEARCH.md Pattern 1 /
-            # Pitfall 1). A leading zero-width space gives the line-breaker
-            # an explicit break opportunity at the token boundary without
-            # touching a single visible glyph (D-04 -- boundary-only, never
-            # break inside a token). Gated to this narrow character class so
-            # the many existing exact-match raw("...") assertions elsewhere
-            # (none of which start a literal with one of these characters)
-            # stay byte-unchanged (Pitfall 1 / Assumption A1). This is a
-            # NEW, independent elif sibling -- the self.in_table primitive
-            # above stays completely isolated (D-05).
-            zwsp = chr(0x200B)  # zero-width space
-            code_content = zwsp + code_content
+        # Get code content directly
+        code_content = self._with_break_points(node.astext())
 
         # Escape code content for string parameter via the shared helper.
         # Must escape newline/CR/tab too (not just backslash+quote): an inline
@@ -2647,6 +2619,77 @@ class TypstTranslator(SphinxTranslator):
 
         # Skip processing child text nodes (we already got the content)
         raise nodes.SkipNode
+
+    def _with_break_points(self, code: str, *, first: bool = True) -> str:
+        """
+        Add zero-width spaces where the text of an inline literal can wrap.
+
+        Args:
+            code: The text, or a piece of it.
+            first: Whether the literal begins with ``code``.
+        """
+        if self.in_table:
+            # Zero-width space (U+200B) at natural break points so Typst's
+            # line-breaker can wrap long unbroken dotted/underscored
+            # identifiers inside a narrow fr-column table cell -- fr
+            # columns alone do not wrap a single unbroken token (FID-01a
+            # "Critical Finding", 18-RESEARCH.md). Gated on self.in_table
+            # so prose/code-block literals stay byte-unchanged (F6 out of
+            # scope). Inserted BEFORE escape_typst_string() -- U+200B is
+            # not a character that helper treats specially.
+            zwsp = chr(0x200B)  # zero-width space
+            return code.replace(".", "." + zwsp).replace("_", "_" + zwsp)
+        if first and code and code[0] in ":;,)]}!?" and self._code_text is None:
+            # FID-10: a long run of colon-leading inline literal role tokens
+            # (e.g. ``:cpp:any:`` ``:cpp:class:`` ...) overflows the page's
+            # right margin instead of wrapping at the space between tokens.
+            # Typst's line-breaker honors Unicode UAX14 rule LB13 ("do not
+            # break before class CL/CP/EX/IS/SY, even after a space") for a
+            # token starting with one of these no-break-before characters --
+            # suppressing the break opportunity that would otherwise exist
+            # right before the token, even though the preceding text(" ")
+            # is real, breakable content (21-RESEARCH.md Pattern 1 /
+            # Pitfall 1). A leading zero-width space gives the line-breaker
+            # an explicit break opportunity at the token boundary without
+            # touching a single visible glyph (D-04 -- boundary-only, never
+            # break inside a token). Gated to this narrow character class so
+            # the many existing exact-match raw("...") assertions elsewhere
+            # (none of which start a literal with one of these characters)
+            # stay byte-unchanged (Pitfall 1 / Assumption A1). This is a
+            # NEW, independent branch -- the self.in_table primitive
+            # above stays completely isolated (D-05).
+            zwsp = chr(0x200B)  # zero-width space
+            return zwsp + code
+        return code
+
+    def _add_literal_with_markup(self, node: nodes.literal) -> None:
+        """
+        Write an inline literal that holds markup: the variable part of ``:samp:``.
+
+        ``raw()`` takes only text. The rule prints the pieces with their markup in
+        the place of the line, so that the literal stays one ``raw`` element and a
+        template that boxes inline code draws one box. The rule applies to each line
+        of the code, so there must be only one. In the markup of a code block the
+        pieces are slices of its line.
+        """
+        content: str
+        if self._code_text is not None:
+            content = self._capture_inline(node.children, self._code_text)
+        else:
+            # The break points go into a copy, because other builders use the same
+            # document tree. The visitors look at the parent of a node.
+            pieces = node.copy()
+            pieces.parent = node.parent
+            pieces.extend(self._expand_tabs(node.deepcopy().children))
+            for number, text in enumerate(list(pieces.findall(nodes.Text))):
+                line = self._LINE_END.sub(" ", text.astext())
+                line = self._with_break_points(line, first=number == 0)
+                text.parent.replace(text, nodes.Text(line))
+            content = self._capture_inline(pieces.children)
+            code = escape_typst_string(pieces.astext())
+            content = f'show raw.line: _ => {{\n{content}\n}}\nraw("{code}")'
+        self.add_text(f"{{\n{content}\n}}")
+        self._end_inline_leaf()
 
     def depart_literal(self, node: nodes.literal) -> None:
         """
@@ -3196,8 +3239,8 @@ class TypstTranslator(SphinxTranslator):
         """
         Replace the tabs in a line, as ``raw()`` does by default, in copied nodes.
 
-        The positions of the markup count the text without tabs. Only MyST keeps
-        tabs in a block.
+        The positions of the markup in a code block count the text without tabs, and
+        ``text()`` prints none. Only MyST keeps tabs in the source.
         """
         column = 0
         result: list[nodes.Node] = []
@@ -3476,8 +3519,40 @@ class TypstTranslator(SphinxTranslator):
         Args:
             node: The definition list item node
         """
-        # Definition list items don't need closing
-        pass
+        # Another extension can leave out the definition.
+        self._add_definition(self._take_terms(), "")
+
+    def _take_terms(self) -> list[str]:
+        """Return the terms of the open item that have no definition yet."""
+        terms = self._earlier_terms
+        if isinstance(self.current_term_buffer, str):
+            terms = [*terms, self.current_term_buffer]
+        self._earlier_terms = []
+        self.current_term_buffer = None
+        return terms
+
+    def _add_definition(self, terms: list[str], definition: str) -> None:
+        """
+        Add an entry to the current definition list.
+
+        Each term is an item of its own, because a line break inside a term would
+        indent the next line like the definition.
+
+        Args:
+            terms: The terms of the definition. A glossary entry can have several.
+                In MyST a term can have several definitions, and the second one
+                comes without terms.
+            definition: The definition as code-mode statements.
+        """
+        items = self.definition_list_items
+        if terms:
+            items.extend((term, "") for term in terms[:-1])
+            items.append((terms[-1], definition))
+        elif definition and items:
+            term, earlier = items.pop()
+            if earlier:
+                definition = f"{earlier}\nparbreak()\n{definition}"
+            items.append((term, definition))
 
     def visit_term(self, node: nodes.term) -> None:
         """
@@ -3488,6 +3563,10 @@ class TypstTranslator(SphinxTranslator):
         Args:
             node: The term node
         """
+        # An item can have several terms.
+        if isinstance(self.current_term_buffer, str):
+            self._earlier_terms.append(self.current_term_buffer)
+
         # Start buffering term content. Push the current body onto the stack
         # (not a single saved_body slot) so a definition list nested inside this
         # list's definition restores its own level without orphaning this one
@@ -3554,17 +3633,12 @@ class TypstTranslator(SphinxTranslator):
             node: The definition node
         """
         # Start buffering definition content. Push the current body AND capture
-        # the pending term string: a definition list nested inside this
+        # the pending terms: a definition list nested inside this
         # definition would otherwise overwrite the single saved_body /
         # current_term_buffer slots, dropping THIS definition's content and its
-        # term when it departs (bug #18). The term was set to a str by
-        # depart_term; anything else means no term to pair.
+        # terms when it departs (bug #18), or take over its terms.
         self._saved_body_stack.append(self.body)
-        self._pending_term_stack.append(
-            self.current_term_buffer
-            if isinstance(self.current_term_buffer, str)
-            else None
-        )
+        self._pending_term_stack.append(self._take_terms())
         self.current_definition_buffer = []
         self.body = self.current_definition_buffer
 
@@ -3588,13 +3662,10 @@ class TypstTranslator(SphinxTranslator):
         # Restore the body saved on entry (stack pop, not single slot).
         self.body = self._saved_body_stack.pop()
 
-        # Pair the pending term (captured on entry, before any nested list could
+        # Pair the pending terms (captured on entry, before any nested list could
         # clobber current_term_buffer) with this definition's content.
-        term = self._pending_term_stack.pop()
-        if term is not None:
-            self.definition_list_items.append((term, definition_content))
+        self._add_definition(self._pending_term_stack.pop(), definition_content)
 
-        self.current_term_buffer = None
         self.current_definition_buffer = None
 
     # ------------------------------------------------------------------
@@ -7030,30 +7101,111 @@ class TypstTranslator(SphinxTranslator):
         """
         Visit an acks node (``.. acks::``): one comma-separated sentence.
 
-        Mirrors Sphinx's LaTeX writer: every list item's plain text
-        (``astext()``, so inline markup is dropped and its text kept),
-        joined by ``, `` in source order, with a trailing ``.``; the
-        children are skipped.
+        The items stand in source order, joined by ``, ``, with a trailing ``.``,
+        as in Sphinx's LaTeX writer, but with their markup. If an item holds
+        something that does not fit in a sentence, such as a list, the items are
+        printed as a bullet list, as in HTML. Items that print nothing are left out.
         """
         self._emit_id_anchors(node)
-        bullet_list = next(
-            (child for child in node.children if isinstance(child, nodes.bullet_list)),
-            None,
-        )
-        if bullet_list is not None:
-            names = [item.astext() for item in bullet_list.children]
-            sentence = ", ".join(names) + "."
+        bullet_list = node[0] if len(node) == 1 else None
+        if isinstance(bullet_list, nodes.bullet_list):
+            items = [item for item in bullet_list if not self._prints_nothing(item)]
+            sentence = self._acks_sentence(bullet_list) if items else []
+            if not sentence:
+                for item in bullet_list:
+                    if item not in items:
+                        for element in item.findall(nodes.Element):
+                            self._emit_id_anchors(element)
+                # The items keep their parent, and the document tree stays as it is
+                # for other builders.
+                printed = bullet_list.copy()
+                printed.parent = node
+                printed.children = items
+                if items:
+                    printed.walkabout(self)
+                else:
+                    self._emit_id_anchors(printed)
+                raise nodes.SkipNode
+        elif isinstance(node.next_node(), (nodes.Text, nodes.Inline)):
+            # Only another extension leaves out the list.
+            sentence = node.children
         else:
-            sentence = node.astext()
-        sentence = escape_typst_string(" ".join(sentence.split()))
+            return
         if self.in_list_item and self.list_item_needs_separator:
             self.add_text("\n")
-        self.add_text(f'par({{text("{sentence}")}})')
+        self.add_text(f"par({{{self._capture_inline(sentence)}}})")
         if self.in_list_item:
             self.list_item_needs_separator = True
         else:
             self.add_text("\n\n")
         raise nodes.SkipNode
+
+    def _acks_sentence(self, bullet_list: nodes.bullet_list) -> list[nodes.Node]:
+        """
+        Join the items of an acks list.
+
+        Returns:
+            Inline nodes, with an empty one for the ids of a list, an item or a
+            paragraph. Empty if an item holds more than paragraphs.
+        """
+        sentence: list[nodes.Node] = []
+
+        def add_text(text: str) -> None:
+            if not text:
+                return
+            if sentence and isinstance(sentence[-1], nodes.Text):
+                text = sentence.pop().astext() + text
+            sentence.append(nodes.Text(text))
+
+        def add_ids(element: nodes.Element) -> None:
+            if element["ids"]:
+                sentence.append(nodes.inline(ids=element["ids"]))
+
+        add_ids(bullet_list)
+        separator = ""
+        for item in bullet_list:
+            if not self._prints_nothing(item):
+                add_text(separator)
+                separator = ""
+            add_ids(item)
+            for block in item.children:
+                if self._prints_nothing(block):
+                    for element in block.findall(nodes.Element):
+                        add_ids(element)
+                    continue
+                if not isinstance(block, nodes.paragraph):
+                    return []
+                add_text(separator)
+                separator = " "
+                add_ids(block)
+                if self._has_markup(block):
+                    for child in block.children:
+                        if isinstance(child, nodes.Text):
+                            add_text(child.astext())
+                        else:
+                            sentence.append(child)
+                else:
+                    add_text(" ".join(block.astext().split()))
+            if separator:
+                separator = ", "
+        add_text(".")
+        return sentence
+
+    def _prints_nothing(self, node: nodes.Node) -> bool:
+        """Return whether a node, such as a comment, leaves nothing on the page."""
+        if isinstance(node, nodes.Text):
+            return not node.astext().strip()
+        if isinstance(node, nodes.raw):
+            return node.get("format", "").lower() != "typst"
+        if isinstance(node, (nodes.comment, nodes.substitution_definition)):
+            return True
+        return isinstance(
+            node, (nodes.list_item, nodes.paragraph, nodes.inline, nodes.Invisible)
+        ) and all(self._prints_nothing(child) for child in node.children)
+
+    def depart_acks(self, node: addnodes.acks) -> None:
+        """Depart an acks node whose children were visited."""
+        pass
 
     def unknown_visit(self, node: nodes.Node) -> None:
         """

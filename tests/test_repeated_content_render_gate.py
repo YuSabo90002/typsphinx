@@ -434,11 +434,12 @@ BLOCKS: dict[str, Markup] = {
     ),
     "definition-list": targeted("term@@\n   meaning", ["term@@", "meaning"]),
     "glossary": Markup(
-        ".. glossary::\n\n   word@@\n      meaning\n\n   xword@@\n      other",
-        ["word@@", "meaning", "xword@@", "other"],
-        [":term:`word@@`", ":term:`xword@@`"],
-        [":term:`xword@@`"],
+        ".. glossary::\n\n   word@@\n      meaning\n\n   first@@\n   xword@@\n      other",
+        ["word@@", "meaning", "first@@", "xword@@", "other"],
+        [":term:`word@@`", ":term:`first@@`", ":term:`xword@@`"],
+        [":term:`first@@`", ":term:`xword@@`"],
     ),
+    "acks": targeted(".. acks::\n\n   * item@@\n   * *other*", ["item@@,other."]),
     "productionlist": Markup(
         ".. productionlist::\n   token@@: word",
         ["token@@"],

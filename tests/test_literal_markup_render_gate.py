@@ -228,6 +228,7 @@ KINDS: dict[str, Markup] = {
     "strong": Markup("**bold**", "bold", code="strong({"),
     "emphasis": Markup("*slant*", "slant", code="emph({"),
     "literal": Markup("``code``", "code"),
+    "samp": Markup(":samp:`cp {src} dst`", "cpsrcdst", code="emph({"),
     "subscript": Markup(":sub:`low`", "low", code="sub("),
     "superscript": Markup(":sup:`high`", "high", code="super("),
     "link": Markup("`site <https://a.example/>`_", "site", urls=["https://a.example/"]),
