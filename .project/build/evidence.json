@@ -1,0 +1,32 @@
+{
+  "canonical_project_dir": ".project",
+  "command": "verify-landed",
+  "head": "21013c0777db68da6cd2dd11c1bc292f97cd3bfd",
+  "project_dir": ".project",
+  "tasks": [
+    {
+      "classification": "proven-landed",
+      "command": "reconcile",
+      "history": {
+        "branch": "gsd-path/M007",
+        "candidates": [
+          {
+            "base": "e1ebe9f13a033f7e76bc5eef6b5e380db2799ae2",
+            "commit": "e2f94b300169484ea1fc940697d65ce2b51f2d06",
+            "valid": true
+          }
+        ],
+        "head": "21013c0777db68da6cd2dd11c1bc292f97cd3bfd",
+        "subject": "T001: Print all glossary terms, the markup of acks lists and the variable part of samp and file"
+      },
+      "landed_commit": "e2f94b300169484ea1fc940697d65ce2b51f2d06",
+      "reasons": [],
+      "task": {
+        "base": "e1ebe9f13a033f7e76bc5eef6b5e380db2799ae2",
+        "id": "T001",
+        "status": "done",
+        "task_file": ".project/tasks/T001-terms-acks-samp.md"
+      }
+    }
+  ]
+}
