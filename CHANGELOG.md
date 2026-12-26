@@ -77,8 +77,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the explanations of abbreviations were missing without a warning, links, bold and
   italic text had no effect, and formulas were printed as source. A reference to a target
   in them aborted the PDF build with `label ... does not exist`. The background, line
-  numbers, highlighted lines and language badge of the blocks stay as they were; only
-  text with markup gets no syntax colors. Code blocks without markup do not change.
+  numbers, highlighted lines, syntax colors and language badge of the blocks stay as they
+  were. Code blocks without markup do not change.
   Documents that have images or footnotes in these places can get other page breaks and
   footnote numbers. Raw Typst in these places, for example from a role or a
   substitution, was printed as source and now runs, as it does in a paragraph.

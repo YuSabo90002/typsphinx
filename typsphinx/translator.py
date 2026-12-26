@@ -513,6 +513,131 @@ def render_include_guard(edge_key: str, include_relpath: str) -> str:
     )
 
 
+#: Typst function for a code block with inline markup, see _code_with_markup. It is
+#: written into the content files that need it: a function in deps.typ would be
+#: missing where a project replaces that file.
+#:
+#: The highlighter gets the code as plain text, because hidden text would change
+#: the colors behind it. The rule then changes the lines that codly has drawn. It
+#: gets them after codly, so everything else about the block is codly's own.
+#:
+#: ``markup`` has one entry for each line with markup: its number and its pieces. A
+#: piece has two positions in the line, in bytes, whether it takes the color of the
+#: code next to it, and a function that gets ``slice(from, to)``, the highlighted
+#: code between two positions of the piece, and returns the content to print.
+_CODE_WITH_MARKUP = """\
+let typsphinx-code(code, markup, ..options) = {
+  let offset = options.named().at("offset", default: 0)
+  let source = code.text.split("\\n")
+  // The text also finds a line whose number a set rule for codly has changed.
+  // Lines without markup are in the list if their text is that of another one.
+  let marked = (:)
+  for (number, ..) in markup { marked.insert(source.at(number - 1), ()) }
+  let next = 0
+  for (index, line) in source.enumerate() {
+    let pieces = ()
+    if next < markup.len() and markup.at(next).first() == index + 1 {
+      pieces = markup.at(next).slice(1)
+      next += 1
+    }
+    if line in marked { marked.at(line).push((index + 1 + offset, pieces)) }
+  }
+  // Highlighted text is text in elements that set its style.
+  let inner(it) = if it.has("child") { it.child } else if it.func() in (
+    strong, emph, underline
+  ) { it.body }
+  let wrap(it, body) = if it.has("child") { (it.func())(body, it.styles) } else {
+    let fields = it.fields()
+    let _ = fields.remove("body")
+    (it.func())(body, ..fields)
+  }
+  // Pairs of an element with one text, or without any, and the length of the text.
+  let split(it) = if it.has("text") { ((it, it.text.len()),) } else if it.has(
+    "children"
+  ) { for child in it.children { split(child) } } else {
+    let body = inner(it)
+    if body == none { ((it, 0),) } else if body.has("text") {
+      ((it, body.text.len()),)
+    } else { split(body).map(((part, size)) => (wrap(it, part), size)) }
+  }
+  let slice(it, from, to) = if it.has("text") { text(it.text.slice(from, to)) } else {
+    wrap(it, slice(inner(it), from, to))
+  }
+  let color(it, body) = if it.has("child") {
+    (it.func())(color(it.child, body), it.styles)
+  } else if inner(it) != none { color(inner(it), body) } else { body }
+  let render(it, pieces, length) = {
+    // What is around the whole line, such as its hanging indent, stays there.
+    if it.has("children") {
+      let filled = ()
+      for (index, child) in it.children.enumerate() {
+        if split(child).any(((_, size)) => size > 0) { filled.push(index) }
+        if filled.len() == 2 { break }
+      }
+      if filled.len() == 1 {
+        let children = it.children
+        let index = filled.first()
+        children.at(index) = render(children.at(index), pieces, length)
+        return children.join()
+      }
+    } else if not it.has("text") { return wrap(it, render(inner(it), pieces, length)) }
+    let parts = split(it)
+    // Character highlights of codly hide their text. Do without them.
+    if parts.map(array.last).sum() != length { return none }
+    let cut(from, to) = if it.has("text") { slice(it, from, to) } else {
+      let start = 0
+      for (part, size) in parts {
+        if start > to { break }
+        let end = start + size
+        if from < end and start < to {
+          if from <= start and end <= to { part } else {
+            slice(part, calc.max(from - start, 0), calc.min(to, end) - start)
+          }
+        } else if size == 0 and from < start { part }
+        start = end
+      }
+    }
+    for (part, size) in parts {
+      if size > 0 { break }
+      part
+    }
+    let position = 0
+    for (from, to, colored, piece) in pieces {
+      if position < from { cut(position, from) }
+      let body = piece((start, end) => cut(from + start, from + end))
+      if colored {
+        let end = 0
+        for (part, size) in parts {
+          end += size
+          if size > 0 and end >= to {
+            body = color(part, body)
+            break
+          }
+        }
+      }
+      body
+      position = to
+    }
+    if position < length { cut(position, length) }
+  }
+  show raw.line: it => {
+    let found = marked.at(it.text, default: ())
+    if found == () or it.at("label", default: none) == <typsphinx-code> { return it }
+    let same = found.filter(((number, _)) => number == it.number)
+    let (_, pieces) = (..same, ..found).first()
+    if pieces == () { return it }
+    let length = it.text.len()
+    let body = render(it.body, pieces, length)
+    if body == none { body = render(text(it.text), pieces, length) }
+    // A note in the line is laid out outside of it, where the rule has no effect.
+    // The label keeps the rule from changing its own result again.
+    [#raw.line(it.number, it.count, it.text, body)<typsphinx-code>]
+  }
+  codly.new(code, ..options)
+}
+"""
+
+
 class TypstTranslator(SphinxTranslator):
     """
     Translator class that converts docutils nodes to Typst markup.
@@ -625,8 +750,9 @@ class TypstTranslator(SphinxTranslator):
         # Code block container state (Issue #20)
         self.in_captioned_code_block = False
         self._code_caption: nodes.caption | None = None
-        # Inside the markup of a code block, see _code_text_function.
-        self._in_code_text = False
+        # The code in the current markup of a code block, see _code_expression.
+        self._code_text: list[str] | None = None
+        self._has_code_with_markup = False
 
         # Unified code mode state
         self.in_paragraph = False
@@ -1140,7 +1266,7 @@ class TypstTranslator(SphinxTranslator):
         if self.in_list_item and self.list_item_needs_separator:
             self.add_text("\n")
         # Typst prints the space, which would move the code behind an image.
-        space = "" if self._in_code_text else " "
+        space = " " if self._code_text is None else ""
         for label_id in pending:
             self.add_text(f"\n[#metadata(none){space}<{label_id}>]\n")
         if self.in_list_item:
@@ -1235,6 +1361,9 @@ class TypstTranslator(SphinxTranslator):
         """
         # Close code block for unified code mode
         self.add_text("}\n")
+        if self._has_code_with_markup:
+            # Behind the opening brace.
+            self.body.insert(1, _CODE_WITH_MARKUP)
 
     def visit_section(self, node: nodes.section) -> None:
         """
@@ -1954,7 +2083,7 @@ class TypstTranslator(SphinxTranslator):
         "_figure_state_stack": list,
         "in_captioned_code_block": bool,
         "_code_caption": lambda: None,
-        "_in_code_text": bool,
+        "_code_text": lambda: None,
         "_collected": lambda: None,
         "_in_admonition_title": bool,
         "_topic_is_contents": bool,
@@ -2101,8 +2230,8 @@ class TypstTranslator(SphinxTranslator):
 
         escaped = self._escape_signature_text(node.astext())
         prefix = "#" if self._in_markup_mode else ""
-        function = self._code_text_function()
-        self.add_text(f'{prefix}{wrapper}({function}("{escaped}"))')
+        code = self._code_expression(node.astext(), escaped)
+        self.add_text(f"{prefix}{wrapper}({code})")
 
         if not self._mark_inline_concat_content():
             if self.in_list_item:
@@ -2153,7 +2282,8 @@ class TypstTranslator(SphinxTranslator):
                     self.add_text("\n")
 
             sig_prefix = "#" if self._in_markup_mode else ""
-            self.add_text(f'{sig_prefix}raw("{sig_text_content}")')
+            code = self._code_expression(text_content, sig_text_content)
+            self.add_text(f"{sig_prefix}{code}")
 
             if not self._mark_inline_concat_content():
                 if self.in_list_item:
@@ -2179,7 +2309,9 @@ class TypstTranslator(SphinxTranslator):
         text_content = text_content.replace("\n", " ")
 
         # Escape string content via the shared helper (order-safe, full set)
-        text_content = escape_typst_string(text_content)
+        expression = f'text("{escape_typst_string(text_content)}")'
+        if self._code_text is not None:
+            expression = self._code_expression(text_content, "")
 
         # Add separator if in paragraph and not first node
         self._add_paragraph_separator()
@@ -2197,7 +2329,7 @@ class TypstTranslator(SphinxTranslator):
         prefix = "#" if self._in_markup_mode else ""
 
         # Wrap in text() function (# prefix needed in markup mode)
-        self.add_text(f'{prefix}text("{text_content}")')
+        self.add_text(f"{prefix}{expression}")
 
         # Mark that content was added (so the next sibling is + / newline
         # separated).
@@ -2446,7 +2578,7 @@ class TypstTranslator(SphinxTranslator):
             code_content = code_content.replace(".", "." + zwsp).replace(
                 "_", "_" + zwsp
             )
-        elif code_content and code_content[0] in ":;,)]}!?" and not self._in_code_text:
+        elif code_content and code_content[0] in ":;,)]}!?" and self._code_text is None:
             # FID-10: a long run of colon-leading inline literal role tokens
             # (e.g. ``:cpp:any:`` ``:cpp:class:`` ...) overflows the page's
             # right margin instead of wrapping at the space between tokens.
@@ -2477,7 +2609,7 @@ class TypstTranslator(SphinxTranslator):
 
         # Generate raw() function with string parameter (no # prefix in code mode)
         # Using string instead of backtick raw literal for compatibility with + operator
-        self.add_text(f'{self._code_text_function()}("{escaped_code}")')
+        self.add_text(self._code_expression(code_content, escaped_code))
 
         # Mark that content was added / next element needs a separator
         if not self._mark_inline_concat_content():
@@ -2773,8 +2905,7 @@ class TypstTranslator(SphinxTranslator):
         the metadata anchor ``visit_container`` emits before the figure.
 
         The inline markup of a parsed-literal is rendered by
-        ``_code_with_markup``, which adds a show rule in front of the
-        expression.
+        ``_code_with_markup``, and the function is ``typsphinx-code``.
 
         Known limitation: a form feed, vertical tab, NEL or U+2028 in the
         code is passed through unchanged and Typst's raw splits the line
@@ -2817,13 +2948,11 @@ class TypstTranslator(SphinxTranslator):
         if language in ("none", "default"):
             language = ""
 
-        rules = ""
+        text = node.astext()
+        markup = ""
         if self._has_markup(node):
-            text, code, rules = self._code_with_markup(node)
-        else:
-            text = node.astext()
-            code = escape_typst_string(text)
-        raw_args = f'"{code}", block: true'
+            text, markup = self._code_with_markup(node)
+        raw_args = f'"{escape_typst_string(text)}", block: true'
         if language:
             raw_args += f', lang: "{escape_typst_string(language)}"'
 
@@ -2844,9 +2973,12 @@ class TypstTranslator(SphinxTranslator):
         if text.strip() == "":
             args.append("skip-last-empty: false")
 
-        expression = f"codly.new({', '.join(args)})"
-        if rules:
-            expression = f"{{\n{rules}{expression}\n}}"
+        function = "codly.new"
+        if markup:
+            function = "typsphinx-code"
+            args.insert(1, f"(\n{markup})")
+            self._has_code_with_markup = True
+        expression = f"{function}({', '.join(args)})"
 
         if self.in_captioned_code_block and self._code_caption is not None:
             expression = self._code_figure(expression, self._code_caption)
@@ -2863,8 +2995,19 @@ class TypstTranslator(SphinxTranslator):
     # Inline markup in code blocks and in their captions
     # ------------------------------------------------------------------
 
-    #: First character of Private Use Area-B. Icon fonts use the areas below it.
-    _PLACEHOLDER_START = 0x100000
+    #: First character of Private Use Area-B, see _code_with_markup.
+    _FILLER_START = 0x100000
+
+    #: Where ``raw()`` ends a line.
+    _LINE_END = re.compile("\r\n|[\n\v\f\r\x85\u2028\u2029]")
+
+    #: Markup that prints something that is not in the code.
+    _MORE_THAN_CODE = (
+        nodes.footnote_reference,
+        nodes.abbreviation,
+        nodes.math,
+        nodes.raw,
+    )
 
     #: Elements that stay whole although their text can hold a line end. The
     #: text is source code, or is not what is printed.
@@ -2894,17 +3037,30 @@ class TypstTranslator(SphinxTranslator):
             for child in node.findall()
         )
 
-    def _code_text_function(self) -> str:
+    def _code_expression(self, code: str, escaped: str) -> str:
         """
-        Return the Typst function for code in a line.
+        Return the Typst expression that prints code in a line.
 
-        The markup of a code block is printed inside ``raw()``, where a second
-        ``raw()`` would make the text smaller again.
+        In the markup of a code block it takes the code out of the highlighted
+        line, and ``_code_text`` notes the code.
+
+        Args:
+            code: The code.
+            escaped: The code as it stands in a Typst string elsewhere.
         """
-        return "text" if self._in_code_text else "raw"
+        if self._code_text is None:
+            return f'raw("{escaped}")'
+        start = self._typst_length("".join(self._code_text))
+        self._code_text.append(code)
+        return f"typsphinx-slice({start}, {start + self._typst_length(code)})"
+
+    @staticmethod
+    def _typst_length(text: str) -> int:
+        """Return the length that Typst counts, which is in bytes."""
+        return len(text.encode("utf-8"))
 
     def _capture_inline(
-        self, children: list[nodes.Node], *, in_code: bool = False
+        self, children: list[nodes.Node], code_text: list[str] | None = None
     ) -> str:
         """
         Render inline nodes as code-mode statements, one per line.
@@ -2915,14 +3071,14 @@ class TypstTranslator(SphinxTranslator):
 
         Args:
             children: The nodes to render.
-            in_code: Whether the result is printed inside a code block.
+            code_text: Receives the code, if the result is for a code block.
         """
         collected, in_table = self._collected, self.in_table
         with self._separate_container() as body:
             self._collected = collected
-            self._in_code_text = in_code
+            self._code_text = code_text
             # Long names can break in a cell, as in the caption of a figure.
-            self.in_table = in_table and not in_code
+            self.in_table = in_table and code_text is None
             self.in_paragraph = True
             for child in children:
                 child.walkabout(self)
@@ -2960,11 +3116,13 @@ class TypstTranslator(SphinxTranslator):
             The nodes of each line.
         """
         if isinstance(node, nodes.Text):
-            return [[nodes.Text(t)] if t else [] for t in node.astext().split("\n")]
+            texts = self._LINE_END.split(node.astext())
+            return [[nodes.Text(text)] if text else [] for text in texts]
         assert isinstance(node, nodes.Element)
         plain = self._is_plain_inline(node)
         if not plain and (
-            isinstance(node, self._UNSPLITTABLE) or "\n" not in node.astext()
+            isinstance(node, self._UNSPLITTABLE)
+            or not self._LINE_END.search(node.astext())
         ):
             return [[node.deepcopy()]]
         inner: list[list[nodes.Node]] = [[]]
@@ -2998,84 +3156,108 @@ class TypstTranslator(SphinxTranslator):
             part.attributes.pop("explanation", None)
         return lines
 
-    def _code_with_markup(self, node: nodes.Element) -> tuple[str, str, str]:
+    @staticmethod
+    def _expand_tabs(line: list[nodes.Node]) -> list[nodes.Node]:
+        """
+        Replace the tabs in a line, as ``raw()`` does by default, in copied nodes.
+
+        The positions of the markup count the text without tabs. Only MyST keeps
+        tabs in a block.
+        """
+        column = 0
+        result: list[nodes.Node] = []
+        for child in line:
+            # A text node cannot be changed, and one on its own has no parent.
+            holder = nodes.inline("", "", child)
+            for text in list(holder.findall(nodes.Text)):
+                parts = []
+                for part in re.split("(\t)", text.astext()):
+                    parts.append(" " * (2 - column % 2) if part == "\t" else part)
+                    column += len(parts[-1])
+                text.parent.replace(text, nodes.Text("".join(parts)))
+            result.extend(holder.children)
+        return result
+
+    def _code_with_markup(self, node: nodes.Element) -> tuple[str, str]:
         """
         Render a code block that holds inline markup.
 
-        ``raw()`` takes only text. Each run of markup is therefore one
-        private-use character in it, and a show rule prints the rendered markup
-        in its place::
+        The highlighter has to see all of the code, so ``raw()`` gets the whole
+        text, and the markup stands next to it::
 
-            let markup = (
-            {strong({text("bold")})
-            },
-            )
-            show regex("[\\u{100000}-\\u{100000}]"): it => markup.at(...)
-            codly.new(raw("some \\u{100000} text", block: true), ...)
+            typsphinx-code(raw("some bold text", block: true), (
+            (1, (5, 9, false, typsphinx-slice => {strong({typsphinx-slice(0, 4)})
+            }),),
+            ), ...)
 
-        Everything else about the block stays with codly. Markup nodes without
-        text between them are one run, because some of them are written
-        together: a reference with a target behind it, for example.
+        ``_CODE_WITH_MARKUP`` puts the two together. Images, notes and other
+        things that are not code have a place in the line but no text. If a line
+        would be empty or begin with a space without them, a character that is not
+        printed stands in, because codly reads the indentation from the text.
+
+        Markup nodes without text between them are one piece, because some of them
+        are written together: a reference with a target behind it, for example.
 
         Returns:
-            The text for ``raw()``, the same text escaped for a string, and the
-            statements that have to stand in front of the block in a scope of
-            its own. Without any visible markup there are no statements.
+            The text for ``raw()`` and the entries for the lines with markup, which
+            are empty if no markup is visible.
         """
         # The visitors look at the parent and the siblings of a node. The lines
         # go into a copy, because other builders use the same document tree.
         block = node.copy()
         block.parent = node.parent
+        lines: list[list[nodes.Node]] = [[]]
         for child in node.children:
-            for number, line in enumerate(self._split_lines(child)):
-                if number:
-                    block.append(nodes.Text("\n"))
-                block.extend(line)
+            first, *rest = self._split_lines(child)
+            lines[-1].extend(first)
+            lines.extend(rest)
 
-        parts: list[str | int] = []
-        pieces: list[str] = []
-        for is_text, run in groupby(
-            block.children, lambda child: isinstance(child, nodes.Text)
-        ):
-            if is_text:
-                parts.append("".join(child.astext() for child in run))
-            elif piece := self._capture_inline(list(run), in_code=True):
-                parts.append(len(pieces))
-                pieces.append(piece)
+        texts: list[str] = []
+        entries: list[str] = []
+        for number, line in enumerate(lines, 1):
+            if any("\t" in child.astext() for child in line):
+                line = self._expand_tabs(line)
+            block.children = []
+            block.extend(line)
+            # Code, and the markup around it or None.
+            parts: list[tuple[str, str | None]] = []
+            for is_text, group in groupby(
+                line, lambda child: isinstance(child, nodes.Text)
+            ):
+                run = list(group)
+                if is_text:
+                    parts.append(("".join(child.astext() for child in run), None))
+                    continue
+                code_text: list[str] = []
+                piece = self._capture_inline(run, code_text)
+                if piece:
+                    more = any(
+                        isinstance(inner, self._MORE_THAN_CODE)
+                        for child in run
+                        for inner in child.findall()
+                    )
+                    piece = f"{str(more).lower()}, typsphinx-slice => {{{piece}\n}}"
+                    parts.append(("".join(code_text), piece))
 
-        # Take characters that occur neither in the text nor in the markup,
-        # where raw Typst code can also write them as an escape sequence.
-        strings = [*pieces, *(part for part in parts if isinstance(part, str))]
-        used = {ord(c) for string in strings for c in string}
-        for string in pieces:
-            used.update(
-                int(c, 16) for c in re.findall(r"\\u\{([0-9a-fA-F]+)\}", string)
-            )
-        start = self._PLACEHOLDER_START
-        while clash := [c for c in used if start <= c < start + len(pieces)]:
-            start = max(clash) + 1
-
-        text = "".join(
-            part if isinstance(part, str) else chr(start + part) for part in parts
-        )
-        escaped = "".join(
-            (
-                escape_typst_string(part)
-                if isinstance(part, str)
-                else f"\\u{{{start + part:x}}}"
-            )
-            for part in parts
-        )
-        if not pieces:
-            return text, escaped, ""
-        items = "".join(f"{{{piece}\n}},\n" for piece in pieces)
-        last = start + len(pieces) - 1
-        rules = (
-            f"let markup = (\n{items})\n"
-            f'show regex("[\\u{{{start:x}}}-\\u{{{last:x}}}]"): '
-            f"it => markup.at(it.text.to-unicode() - {start})\n"
-        )
-        return text, escaped, rules
+            text = ""
+            pieces = ""
+            for index, (code, piece_code) in enumerate(parts):
+                if piece_code is not None:
+                    behind = "".join(part[0] for part in parts[index:])
+                    if not text.strip(" ") and behind[:1] in ("", " "):
+                        start = self._typst_length(text)
+                        # Another one in each line tells the lines apart.
+                        text += chr(self._FILLER_START + number % 0xFFFE)
+                        end = self._typst_length(text)
+                        pieces += f" ({start}, {end}, false, _ => none),"
+                    start = self._typst_length(text)
+                    end = start + self._typst_length(code)
+                    pieces += f" ({start}, {end}, {piece_code}),"
+                text += code
+            texts.append(text)
+            if pieces:
+                entries.append(f"({number},{pieces}),\n")
+        return "\n".join(texts), "".join(entries)
 
     def depart_literal_block(
         self, node: nodes.literal_block | nodes.doctest_block
@@ -3236,8 +3418,7 @@ class TypstTranslator(SphinxTranslator):
         level. Enclosing them in a ``{ ... }`` content block makes Typst
         auto-join them into one content value. A single-block definition (a
         lone ``par({...})``) wraps to ``{par({...})}`` and renders identically.
-        An empty definition becomes ``{}`` (valid empty content). A code block
-        with markup is a ``{...}`` block already, but another one can follow it.
+        An empty definition becomes ``{}`` (valid empty content).
 
         Args:
             definition: The assembled definition buffer.
@@ -7563,12 +7744,15 @@ class TypstTranslator(SphinxTranslator):
         (D-Disc-3).
         """
         explanation = node.get("explanation", "")
-        if self._in_code_text:
+        if self._code_text is not None:
             # The role keeps the line ends and the indentation of the source.
             explanation = " ".join(explanation.split())
         if explanation and node.astext() not in ("*", "/"):
             dummy_text = nodes.Text(f" ({explanation})")
+            # The explanation is not in the code of a code block.
+            code_text, self._code_text = self._code_text, None
             self.visit_Text(dummy_text)
+            self._code_text = code_text
 
     # Graceful-degrade net for out-of-scope graphical nodes (Issue #114,
     # DEG-01/DEG-02): unlike visit_index's silent skip, these nodes must
@@ -9221,8 +9405,8 @@ class TypstTranslator(SphinxTranslator):
 
         escaped = escape_typst_string(node.astext())
         prefix = "#" if self._in_markup_mode else ""
-        function = self._code_text_function()
-        self.add_text(f'{prefix}{wrapper}({function}("{escaped}"))')
+        code = self._code_expression(node.astext(), escaped)
+        self.add_text(f"{prefix}{wrapper}({code})")
 
         if not self._mark_inline_concat_content():
             if self.in_list_item:

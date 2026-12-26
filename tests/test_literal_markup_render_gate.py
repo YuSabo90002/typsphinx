@@ -9,6 +9,8 @@ gate builds the product of its lists:
 * ``KINDS`` x ``HOLDERS``
 * ``PLACES`` x ``parsed-literal`` and code captions, with several kinds at once
 * ``MYST_KINDS`` x ``MYST_HOLDERS``
+* ``SNIPPETS`` of several languages x ``COLORED_KINDS``, which compares the colors of
+  each character with those of the same block without markup
 
 Every combination is a document of its own, so that a failure names it. The checks
 read the PDF: the text in order, the number of images on each page, how often a note
@@ -72,6 +74,8 @@ typst_document_templates = {{"lists": {{"template": "_lists/lists.typ"}}}}
 def set_options(app, doctree):
     # parsed-literal has no options for these.
     for node in doctree.findall(nodes.literal_block):
+        if "python" in node["classes"]:
+            node["language"] = "python"
         if "options" in node["classes"]:
             node["language"] = "python"
             node["linenos"] = True
@@ -252,6 +256,13 @@ CODE = "code = 1"
 HOLDERS: dict[str, tuple[Callable[[str], str], bool, str]] = {
     "parsed-literal": (
         lambda text: f".. parsed-literal::\n\n   {text}\n   next line",
+        False,
+        "typst",
+    ),
+    "parsed-literal-python": (
+        lambda text: (
+            f".. parsed-literal::\n   :class: python\n\n   {text}\n   next line"
+        ),
         False,
         "typst",
     ),
@@ -504,6 +515,13 @@ MYST_HOLDERS: dict[str, tuple[Callable[[str], str], bool, str]] = {
         False,
         "typst",
     ),
+    "parsed-literal-python": (
+        lambda text: (
+            f"```{{parsed-literal}}\n:class: python\n\n{text}\nnext line\n```"
+        ),
+        False,
+        "typst",
+    ),
     "code-block": (
         lambda text: (
             f"```{{code-block}} python\n---\ncaption: '{text}'\n---\n{CODE}\n```"
@@ -559,11 +577,11 @@ def parsed(text: str, options: str = "") -> str:
 #: What the text of a PDF can hold for a private-use character, as a regex class.
 PRIVATE_USE = "\0\ue0a0\U00100000-\U0010fffd"
 
-#: Private-use characters: the first placeholders, and one of an icon font.
+#: Private-use characters: the first ones that hold a place in a line, and one of
+#: an icon font.
 PRIVATE = "\U00100000\U00100001\ue0a0"
 
 #: Code with inline targets, which print their text without a style of its own.
-#: The words in them have no colour either: the highlighter does not see them.
 LOOK = """\
 import os
 def f(_`first`, other):
@@ -573,6 +591,83 @@ def f(_`first`, other):
 
 text = 'string'
 last = _`x`"""
+
+#: Code with ``«`` and ``»`` around the parts that get markup. The parts begin or end
+#: in a token, or hold only one end of a string or a comment.
+SNIPPETS = {
+    "python": """\
+«class» Foo(Bar):
+    «\"\"\"» doc text
+    more
+    \"\"\"
+    «# note» more words «é漢字»
+    x = «"abc» d" + 1; y = f«"{x!r:>10} e\u0301»" + '«s»'
+    «def» «f»(self, «*args», k: «int» = «0x1F») -> None:
+        return «first(»value, "«\\n» z")  # long «comment that goes on, and on, and» \
+on until the line «is too long for the page and wraps»
+@«decorator».name
+«async def g(): pass»""",
+    "html": """\
+<«p» class="a">te«xt &amp;» <!«-- com» ment --></p>
+<«script»>var «x» = 1; // c«om»</script>""",
+    "bash": """\
+$ «sudo» apt install "«$HOME»/x" && echo «'a» b' | grep -v «$(»ls)
+cat <<«EOF»
+text $X
+EOF
+echo «done»  «#» comment""",
+    "json": """\
+{«"key"»: [1, «2.5e3», true, "va«lue é»"],
+ "o": {«"n"»: null}«}»""",
+    "c": """\
+«/*» open
+ comment «*/» int x = «42»;
+#include «<stdio.h>»
+«static» char *s = «"a» %d b\\n"; // «rest»""",
+}
+
+
+def wrapped(start: str, end: str) -> Callable[[str], str]:
+    return lambda text: f"{start}{escaped(text)}{end}"
+
+
+def escaped(text: str) -> str:
+    """Return text without a meaning for docutils."""
+    return re.sub(r"([\\*`|_<>])", r"\\\1", text)
+
+
+COLORED_KINDS: dict[str, Callable[[str], str]] = {
+    "strong": wrapped("**", "**"),
+    "emphasis": wrapped("*", "*"),
+    "literal": lambda text: f"``{text}``",
+    "link": wrapped("`", " <https://a.example/>`__"),
+    "superscript": wrapped(":sup:`", "`"),
+    "target": wrapped("_`", "`"),
+    # The code next to an image is not in the markup.
+    "between-images": wrapped("|img|\\ ", "\\ |img|"),
+}
+
+
+def colored_case(language: str, kind: str, options: str = "") -> Case:
+    """Put a block without markup and the same one with markup in a document."""
+    parts = re.split("[«»]", SNIPPETS[language])
+    marked = ""
+    for number, part in enumerate(parts):
+        if number % 2 == 0:
+            marked += escaped(part)
+            continue
+        marked += rf"\ {COLORED_KINDS[kind](part)}"
+        if parts[number + 1][:1] not in ("", "\n"):
+            marked += "\\ "
+    return Case(
+        f"colors-{language}-{kind}{'-numbered' if options else ''}",
+        f".. highlight:: {language}\n\nBODY\n\n{parsed(escaped(''.join(parts)), options)}"
+        f"\n\nMIDDLE\n\n{parsed(marked, options)}\n\nCLOSE",
+        ["BODY", "MIDDLE", "CLOSE"],
+        images={"BODY": 2 * (len(parts) // 2) if kind == "between-images" else 0},
+        urls=["https://a.example/"] if kind == "link" else [],
+    )
+
 
 OTHER_CASES = [
     Case(
@@ -677,6 +772,44 @@ OTHER_CASES = [
         notes={"1notetext": "BODY", "2secondtext": "BODY"},
     ),
     Case(
+        "same-text",
+        "BODY\n\n"
+        + parsed("word x\n**word** x\nword x\n**word**\\ [#one]_ x")
+        + "\n\n.. [#one] notetext\n\n"
+        + indent(parsed("word x\nword x |img|"), "   "),
+        ["BODY", "wordx" * 3 + "word1x", "1notetext", "wordx" * 2],
+        images={"BODY": 1},
+        notes={"1notetext": "BODY"},
+    ),
+    Case(
+        "codly-settings",
+        # A project can change these for all blocks. The numbers are not those of the
+        # source then, and codly changes the lines before the markup is in them.
+        "BODY\n\n.. raw:: typst\n\n"
+        "   show: codly.set_(offset: 7, wrap-marker: [>], rainbow: (enabled: true),\n"
+        "     highlights: ((line: 9, start: 1, end: 4),))\n"
+        "   show raw.line: it => { it.body; [!] }\n\n"
+        ".. highlight:: python\n\n"
+        + parsed(
+            f"def f(**a**): |img| # {'many words ' * 9}**{'many words ' * 9}bold**\n"
+            "x = (**y**, |img| [#one]_)"
+        )
+        + "\n\n.. [#one] notetext",
+        ["BODY", "deff(a)", "manywordsbold!", "x=(y,1)!"],
+        images={"BODY": 2},
+        notes={"1notetext": "BODY"},
+    ),
+    Case(
+        "tabs-and-line-ends",
+        # MyST keeps a tab, and Typst ends a line at some other characters.
+        "BODY\n\n```{parsed-literal}\n:class: python\n\nif x:\n\ty\tz **bold**\t*x* |\n"
+        "a&#x2028;b *c&#x2028;d* ![](dot.png)\n```",
+        ["BODY", "ifx:", "yzboldx|", "a", "bc", "d"],
+        images={"BODY": 1},
+        code="(2, (6, 10, false, typsphinx-slice => {strong(",
+        suffix=".md",
+    ),
+    Case(
         "downloads",
         f"BODY :download:`dot.png` end\n\n{parsed('see :download:`the *file <dot.png>`')}",
         ["BODYdot.pngend", "seethe*file"],
@@ -739,13 +872,20 @@ CASES = {
             *(
                 place_case(place, holder)
                 for place in PLACES
-                for holder in ("parsed-literal", "code-block")
+                for holder in ("parsed-literal", "parsed-literal-python", "code-block")
             ),
             *(
                 myst_case(kind, holder)
                 for kind in MYST_KINDS
                 for holder in MYST_HOLDERS
             ),
+            *(
+                colored_case(language, kind)
+                for language in SNIPPETS
+                for kind in COLORED_KINDS
+            ),
+            colored_case("python", "strong", ":class: options"),
+            colored_case("python", "between-images", ":class: options"),
             *OTHER_CASES,
         ]
     )
@@ -914,8 +1054,8 @@ def test_markup_is_in_the_pdf(builds, name):
         found = text.find(words, position)
         assert found >= 0, f"{name}: {words!r} is missing or out of order\n{pages}"
         position = found + len(words)
-    for code in ("metadata", "text(", "emph[", "markup", "|"):
-        assert code not in text, f"{name}: {code!r} printed\n{pages}"
+    for code in ("metadata", r"text\(", r"emph\[", "markup", "typsphinx", r"\|\w+\|"):
+        assert not re.search(code, text), f"{name}: {code!r} printed\n{pages}"
 
     assert case.code in content(builds, name), f"{name}: no {case.code!r}"
 
@@ -953,6 +1093,9 @@ def test_markup_is_in_the_pdf(builds, name):
         page = page_with(name, pages, words)
         found, _ = page_links(reader, reader.pages[page])
         expected = [page_with(name, pages, target) for target in targets]
+        if name.endswith("python"):
+            # A link has one area for each color.
+            found, expected = sorted(set(found)), sorted(set(expected))
         assert sorted(found) == sorted(expected), f"{name}: links at {words!r}\n{pages}"
 
 
@@ -966,34 +1109,46 @@ def test_note_at_the_end_of_a_page_is_printed_once(builds, name):
 
 
 def test_emitted_code_of_a_block_with_options(builds):
+    code = content(builds, "options")
     assert """
-{
-let markup = (
-{strong({text("bold")})
-},
-{box(image("dot.png"))
-},
-)
-show regex("[\\u{100000}-\\u{100001}]"): it => markup.at(it.text.to-unicode() - 1048576)
-codly.new(raw("def f():  # \\u{100000}\\n    \\u{100001} return 1\\nlast", block: true, \
-lang: "python"), offset: 4, highlighted: (6,))
-}
-""" in content(builds, "options")
+typsphinx-code(raw("def f():  # bold\\n    \U00100002 return 1\\nlast", block: true, \
+lang: "python"), (
+(1, (12, 16, false, typsphinx-slice => {strong({typsphinx-slice(0, 4)})
+}),),
+(2, (4, 8, false, _ => none), (8, 8, false, typsphinx-slice => {box(image("dot.png"))
+}),),
+), offset: 4, highlighted: (6,))
+""" in code, code
+
+
+def test_only_files_with_markup_in_code_have_the_function(builds):
+    definition = "let typsphinx-code("
+    assert content(builds, "options").count(definition) == 1
+    assert content(builds, "neighbours").count(definition) == 1
+    for name in ("look-without-markup", "strong-in-code-block"):
+        assert "typsphinx-code" not in content(builds, name)
 
 
 def test_emitted_code_of_markup_over_lines(builds):
     """One element for each line, the label only once, and the indentation outside."""
     code = content(builds, "markup-over-lines")
-    for line in ("bold one", "bold two", "bold three"):
-        assert f'{{strong({{text("{line}")}})\n}},\n' in code, code
+    for entry in (
+        "(1, (6, 14, false, typsphinx-slice => {strong({typsphinx-slice(0, 8)})\n}),),",
+        "(2, (4, 12, false, typsphinx-slice => {strong({typsphinx-slice(0, 8)})\n}),),",
+        "(4, (2, 12, false, typsphinx-slice => {strong({typsphinx-slice(0, 10)})\n}),),",
+    ):
+        assert f"\n{entry}\n" in code, code
     assert re.search(
-        r"\{\[#metadata\(none\)<[\w:.-]+>\]\n"
-        r'text\("spot[A-Z]{2}"\)\n\},\n\{text\("more"\)\n\},',
+        r"\n\(5, \(0, 6, false, "
+        r"typsphinx-slice => \{\[#metadata\(none\)<[\w:.-]+>\]\n"
+        r"typsphinx-slice\(0, 6\)\n\}\),\),\n"
+        r"\(6, \(3, 7, false, typsphinx-slice => \{typsphinx-slice\(0, 4\)\n",
         code,
     ), code
-    assert (
-        r'raw("start \u{100000}\n    \u{100001}\n\n  \u{100002} end\n'
-        r"\u{100003}\n   \u{100004} \u{100005}\n   \u{100006}\n" in code
+    assert re.search(
+        r'raw\("start bold one\\n    bold two\\n\\n  bold three end\\n'
+        r"spot[A-Z]{2}\\n   more site one\\n   site two\\nAB\\n  CD lit\\n  eral ",
+        code,
     ), code
 
 
@@ -1002,7 +1157,7 @@ def test_left_out_content_leaves_an_empty_block(builds):
     empty = (
         'codly.new(raw("", block: true), number-enabled: false, skip-last-empty: false)'
     )
-    assert f"\n{empty}\n" in code and "let markup" not in code, code
+    assert f"\n{empty}\n" in code and "typsphinx-code" not in code, code
 
 
 def png_bytes(data: bytes) -> bytes:
@@ -1049,11 +1204,91 @@ def test_block_with_markup_looks_like_one_without(builds, tmp_path):
         source = str(folder / f"{name}-out.typ")
         typst.compile(source, output=output, root=str(folder), ppi=48)
         pages.append(png_bytes((tmp_path / f"{name}-3.png").read_bytes()))
-    assert content(builds, "look-with-markup").count("let markup") == 2
+    assert content(builds, "look-with-markup").count("typsphinx-code(raw(") == 2
     assert len(set(pages[0])) > 50, "the page is empty"
     # The position of a letter can differ by a rounding error.
     differences = [abs(a - b) for a, b in zip(*pages, strict=True)]
     assert max(differences) <= 8
+
+
+def font_characters(font: pypdf.generic.DictionaryObject) -> dict[int, str]:
+    """Return the text of each glyph of a font."""
+    table = font["/ToUnicode"].get_data().decode("latin-1")
+    code = r"<([0-9A-Fa-f]+)>\s*"
+
+    def text(digits: str) -> str:
+        return bytes.fromhex(digits).decode("utf-16-be", "replace")
+
+    result = {}
+    for block in re.findall("beginbfchar(.*?)endbfchar", table, re.S):
+        for glyph, digits in re.findall(code * 2, block):
+            result[int(glyph, 16)] = text(digits)
+    for block in re.findall("beginbfrange(.*?)endbfrange", table, re.S):
+        for first, last, digits in re.findall(code * 3, block):
+            for step in range(int(last, 16) - int(first, 16) + 1):
+                result[int(first, 16) + step] = chr(ord(text(digits)) + step)
+    return result
+
+
+def styled_text(page: pypdf.PageObject) -> list[tuple[str, tuple[str, ...], bool]]:
+    """Return the characters of a page, each with its color and whether it is bold."""
+    fonts = {
+        name: (font_characters(font.get_object()), "Bold" in font["/BaseFont"])
+        for name, font in page["/Resources"]["/Font"].items()
+    }
+    result = []
+    characters, bold, color, saved = {}, False, (), []
+    for operands, operator in page.get_contents().operations:
+        if operator in (b"scn", b"sc", b"rg", b"g", b"k"):
+            color = tuple(str(operand) for operand in operands)
+        elif operator == b"q":
+            saved.append(color)
+        elif operator == b"Q":
+            color = saved.pop()
+        elif operator == b"Tf":
+            characters, bold = fonts[operands[0]]
+        elif operator in (b"Tj", b"TJ"):
+            for item in operands[0] if operator == b"TJ" else operands:
+                if not isinstance(item, (str, bytes)):
+                    continue
+                data = item if isinstance(item, bytes) else item.original_bytes
+                for place in range(0, len(data), 2):
+                    glyph = int.from_bytes(data[place : place + 2], "big")
+                    # A system can lack a font for some characters.
+                    for character in characters.get(glyph, "?"):
+                        if not character.isspace():
+                            result.append((character, color, bold))
+    return result
+
+
+@pytest.mark.parametrize("name", [n for n in CASES if n.startswith("colors-")])
+def test_markup_changes_no_color(builds, name):
+    """Neither the markup nor the code around it."""
+    pages = pypdf.PdfReader(builds[name][0]).pages
+    characters = [entry[:2] for page in pages for entry in styled_text(page)]
+    text = "".join(character for character, _ in characters)
+    start, middle, end = (text.index(w) for w in ("BODY", "MIDDLE", "CLOSE"))
+    plain = characters[start + len("BODY") : middle]
+    marked = characters[middle + len("MIDDLE") : end]
+    assert len({color for _, color in plain}) >= 4, f"{name}: no colors"
+    different = [
+        (place, one, other)
+        for place, (one, other) in enumerate(zip(plain, marked, strict=False))
+        if one != other
+    ]
+    assert not different and len(plain) == len(marked), f"{name}: {different}\n{text}"
+    assert content(builds, name).count("typsphinx-code(raw(") == 1
+
+
+def test_lines_with_the_same_text_keep_their_own_markup(builds):
+    code = content(builds, "same-text")
+    assert code.count("strong({typsphinx-slice") == 2
+    text = "".join(
+        character.upper() if bold else character.lower()
+        for page in pypdf.PdfReader(builds["same-text"][0]).pages[2:]
+        for character, _, bold in styled_text(page)
+    )
+    assert "bodywordxWORDxwordxWORD1x1notetextwordxwordx" in text, text
 
 
 def test_neighbours_have_no_space_between_them(builds):
@@ -1158,11 +1393,11 @@ def test_other_builders_see_the_same_document_tree(tmp_path):
 
 
 def test_private_use_characters_are_kept(builds):
-    """They are also not mistaken for the placeholder of some markup."""
+    """Only the one that holds the place of an image or a note is not printed."""
     pdf, _ = builds["special-characters"]
     code = content(builds, "special-characters")
-    assert f'raw("{PRIVATE} ' in code and f'strong({{text("{PRIVATE} ' in code, code
-    assert 'regex("[\\u{100004}-\\u{100007}]")' in code, code
+    assert f'raw("{PRIVATE} ' in code, code
+    assert "(2, (0, 4, false, _ => none), (4, 4, true," in code, code
     text = "".join(page.extract_text() for page in pypdf.PdfReader(pdf).pages)
     # Three in each of four places, and one in the raw Typst code.
     assert len(re.findall(f"[{PRIVATE_USE}]", text)) == 13, text
