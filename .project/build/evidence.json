@@ -1,0 +1,80 @@
+{
+  "canonical_project_dir": ".project",
+  "command": "verify-landed",
+  "head": "ad36a53e683988891b12ddfff8de487788c39229",
+  "project_dir": ".project",
+  "tasks": [
+    {
+      "classification": "proven-landed",
+      "command": "reconcile",
+      "history": {
+        "branch": "gsd-path/M008",
+        "candidates": [
+          {
+            "base": "017336b952658bf63cd744de8346faf9e60f53a4",
+            "commit": "c8cf728267f3fe4e6ecd92418f999906c8a2d65a",
+            "valid": true
+          }
+        ],
+        "head": "ad36a53e683988891b12ddfff8de487788c39229",
+        "subject": "T001: Print blocks in single fields, wrapped inline literals and nested literals"
+      },
+      "landed_commit": "c8cf728267f3fe4e6ecd92418f999906c8a2d65a",
+      "reasons": [],
+      "task": {
+        "base": "017336b952658bf63cd744de8346faf9e60f53a4",
+        "id": "T001",
+        "status": "done",
+        "task_file": ".project/tasks/T001-field-blocks-literals.md"
+      }
+    },
+    {
+      "classification": "proven-landed",
+      "command": "reconcile",
+      "history": {
+        "branch": "gsd-path/M008",
+        "candidates": [
+          {
+            "base": "75725374dd3df14d17e3a1627985fbd2a3c032ba",
+            "commit": "578b75e6f534f1ec30f849363b41bada2b8b5c00",
+            "valid": true
+          }
+        ],
+        "head": "ad36a53e683988891b12ddfff8de487788c39229",
+        "subject": "T002: Fix wave 1 cycle 1 review findings in T001"
+      },
+      "landed_commit": "578b75e6f534f1ec30f849363b41bada2b8b5c00",
+      "reasons": [],
+      "task": {
+        "base": "75725374dd3df14d17e3a1627985fbd2a3c032ba",
+        "id": "T002",
+        "status": "done",
+        "task_file": ".project/tasks/T002-fix-wave-1-cycle-1.md"
+      }
+    },
+    {
+      "classification": "proven-landed",
+      "command": "reconcile",
+      "history": {
+        "branch": "gsd-path/M008",
+        "candidates": [
+          {
+            "base": "ed782b7d32ff0bbc68d177ffbadc437f4122bdf3",
+            "commit": "e400dbc6d237ee43dd327cafc509f3e94cea3e42",
+            "valid": true
+          }
+        ],
+        "head": "ad36a53e683988891b12ddfff8de487788c39229",
+        "subject": "T003: Fix wave 1 cycle 2 review findings in T001"
+      },
+      "landed_commit": "e400dbc6d237ee43dd327cafc509f3e94cea3e42",
+      "reasons": [],
+      "task": {
+        "base": "ed782b7d32ff0bbc68d177ffbadc437f4122bdf3",
+        "id": "T003",
+        "status": "done",
+        "task_file": ".project/tasks/T003-fix-wave-1-cycle-2.md"
+      }
+    }
+  ]
+}
