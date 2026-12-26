@@ -3,9 +3,9 @@ id: T001
 title: Print blocks in single fields, wrapped inline literals and nested literals
 wave: 1
 deps: []
-status: pending
-agent: null
-base: null
+status: done
+agent: build_T001
+base: 017336b952658bf63cd744de8346faf9e60f53a4
 worktree: null
 task_branch: null
 files:
@@ -101,3 +101,45 @@ Heavy: no
 ## Log
 
 - 2026-12-27 — created by plan (quick lane)
+- 2026-12-27 — implemented by coder. Uncommitted in the primary worktree.
+  - Changed, `typsphinx/translator.py`:
+    - `visit_paragraph` splits a paragraph that holds blocks (`_paragraph_parts`). In the body of a lone field, `_add_field_parts` writes the text in front and the first paragraph on the line of the label and the rest below it as statements. Elsewhere (several parameters, paragraphs filled by extensions) every part is a statement of its own. The document tree is not changed. Hidden nodes stay in source order.
+    - A class counts as a block if typsphinx itself prints it as one. Nodes of other extensions stay in the line unless they hold a block.
+    - Line ends in inline literals, `:program:`/`:command:`/`:mimetype:`, wrapped types and plain code captions are one space.
+    - A literal in a literal prints its code with `text()` in the outer `raw`. If raw Typst or an extension node is inside, a `show raw` rule in the literal does the same.
+  - Changed, tests: new `tests/test_field_blocks_literals_render_gate.py` (1429 cases, 42 s). Additions to three existing gates: place `single-param` (literal markup), three field containers (container markup), one method (soft newline). No existing assertion was changed. `test_translator.py` and `test_terms_acks_samp_render_gate.py` are not edited; the latter picks up `single-param`. `CHANGELOG.md` has two entries.
+  - Fails on the base translator: 1287 of the 1429 new cases. With the whole list in one project one aborted compile affects only its own document. In the extended gates 39 cases fail on base (container 31, literal 4, terms 3, soft newline 1).
+  - Checks on the final code: full suite (LC_ALL=C) 5214 passed, 7 skipped, 0 failed; the new and three extended gates without myst-parser 2194 passed, 88 skipped; no `dot` on this machine; `black --check .`, `ruff check .`, `mypy typsphinx/` clean. 960 random nested documents: 5 with a lost word, each has an `admonition` without content, which docutils refuses (source error).
+  - SC7, base against new, all 204 `conf.py` projects of tests, examples and docs: 180 build in both, 24 (config-error fixtures and the like) fail in both; 1003 `.typ` files each. Six files differ: fixtures `desc_signature_siblings_render_gate`, `duplicate_include_label_render_gate`, `figure_length_render_gate`, `nested_figure_render_gate`, `params_exclusivity_gate/zero_params_default` (one literal each: line end -> space) and `docs/source/api/index` (literals: line end -> space; the other lines are the changed docstrings of the translator, which autodoc prints). Examples: none.
+  - 1114 generated documents (two parameters, one-paragraph fields, literals without a line end), base against new: differences only where the base aborted, in code captions with a line end, and where an `image` directive or raw Typst follows text in one of several parameters. The latter now stands on its own line; before it was glued to the text.
+  - Pages looked at: the first paragraph is beside the label; list, code, table, image, rubric and later paragraphs are below it at the left edge; two parameters look as before; three paragraphs are separate; wrapped literals run on in one line, `parsed-literal` keeps its lines; nested literals have one box and one size.
+  - Limits, all outside typsphinx or as before:
+    - Sphinx drops the description of a lone `:param:` that has no text at all (only an image or diagram) before any builder sees it.
+    - A description of only raw Typst or an image cannot be told from a role in a paragraph and stays on the label line.
+    - Raw Typst between words of a paragraph without any block belongs to the line; Typst's `par()` drops block content such as `rect` in it.
+    - Napoleon itself joins a `Raises:` description with blocks into one paragraph (same in HTML), so autodoc has no such cases in the gate.
+    - Docutils refuses `topic` in a description, and a glossary term cannot go over a line end in reST (covered through a substitution).
+    - typsphinx ignores `app.add_node(..., typst=...)`; the test extension sets its visitors on `TypstTranslator`.
+- 2026-12-26 — orchestrator Verify (sidecar gsd-path-verify/task-t001-verify): pass, exit 0; output tail:
+  ```
+   + sphinxcontrib-devhelp==2.0.0
+   + sphinxcontrib-htmlhelp==2.1.0
+   + sphinxcontrib-jsmath==1.0.1
+   + sphinxcontrib-qthelp==2.0.0
+   + sphinxcontrib-serializinghtml==2.0.0
+   + sphinxext-opengraph==0.13.0
+   + tomli-w==1.2.0
+   + tox==4.68.3
+   + tox-uv==1.38.0
+   + tox-uv-bare==1.38.0
+   + twine==7.0.0
+   + types-docutils==0.23.0.20261122
+   + typing-extensions==4.16.0
+   + typsphinx==1.0.0 (from file:///home/yuta/.gsd-path/projects/4018706f853274cd7713143cf7ba094e230867e5ad2bfc5891d0cd69027eb98b/4b529697c911aff5766d6b9c03f122ba2ed9565d87a00e2f51ea62f3fd0642ec/verify/task-t001-verify)
+   + typst==0.15.2
+   + urllib3==2.7.0
+   + uv==0.13.6
+   + virtualenv==21.5.1
+  All done! ✨ 🍰 ✨
+  425 files would be left unchanged.
+  ```

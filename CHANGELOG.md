@@ -103,6 +103,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The variable part of `:samp:` and `:file:`, for example `name` in ``:samp:`print {name}` ``,
   is now in italics. Nothing in the PDF showed which part to replace
   ([#247](https://github.com/YuSabo90002/typsphinx/issues/247)).
+- The description of a single `:param:`, `:returns:`, `:raises:` or similar field can now
+  hold lists, code blocks, tables, images, admonitions and every other block. A list or
+  another block in it aborted the PDF build with errors such as
+  `expected semicolon or line break`, also in docstrings read by autodoc. Several
+  paragraphs in such a description were joined without a space between them; they are now
+  separate paragraphs. The first one stays on the line of the field name, and everything
+  else stands below it. Documents with such descriptions get longer, so page breaks can
+  change. With several parameters, an `image` directive or a raw Typst block behind text now
+  stands on its own line. Paragraphs in which another extension puts blocks work as well
+  ([#249](https://github.com/YuSabo90002/typsphinx/issues/249)).
+- Inline code that goes over a line end in the source is no longer broken at that place in
+  the PDF. The line end is now printed as a space, as in HTML. This includes roles such as
+  `:samp:`, `:file:`, `:program:` and `:command:`, types in field lists, and the captions of
+  code blocks. `parsed-literal` and code blocks keep their line ends
+  ([#250](https://github.com/YuSabo90002/typsphinx/issues/250)).
 
 Because of these footnote fixes, footnote numbers, line breaks and page breaks can change
 in documents that already built.

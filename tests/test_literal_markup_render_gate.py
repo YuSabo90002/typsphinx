@@ -410,6 +410,12 @@ PLACES: dict[str, Place] = {
         ),
         ["pyfn@@(arg)", None, "text"],
     ),
+    "single-param": Place(
+        lambda block: (
+            f".. py:function:: pyfn@@(z)\n\n   :param z: open\n\n{indent(block, '      ')}"
+        ),
+        ["pyfn@@(z)", "Parameters:z--open", None],
+    ),
     "figure-legend": Place(
         lambda block: (
             f".. figure:: dot.png\n\n   figcaption\n\n   open\n\n{indent(block, '   ')}"

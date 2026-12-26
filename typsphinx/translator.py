@@ -8,7 +8,7 @@ nodes to Typst markup.
 import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from itertools import groupby
+from itertools import groupby, takewhile
 from typing import Any, NamedTuple
 
 from docutils import nodes
@@ -754,6 +754,8 @@ class TypstTranslator(SphinxTranslator):
         # The code in the current markup of a code block, see _code_expression.
         self._code_text: list[str] | None = None
         self._has_code_with_markup = False
+        # Whether the content of a literal is printed in its one raw().
+        self._in_literal = False
 
         # Unified code mode state
         self.in_paragraph = False
@@ -1773,8 +1775,13 @@ class TypstTranslator(SphinxTranslator):
         leaves it in place by design; its exact shape is pinned by
         tests/test_inline_math_after_text_render_gate.py:291.
 
+        A paragraph that holds blocks is split, see :meth:`_paragraph_parts`.
+
         Args:
             node: The paragraph node
+
+        Raises:
+            nodes.SkipNode: If the paragraph was split; its parts are written here.
         """
         # A propagated explicit target (docutils PropagateTargets) moves its id
         # onto the FOLLOWING paragraph's node["ids"]; emit the matching Typst
@@ -1792,9 +1799,18 @@ class TypstTranslator(SphinxTranslator):
         # visit_field_body activated (_in_field_body /
         # _field_body_has_content) -- no par() to open, so in_paragraph
         # stays False and nothing else is emitted here.
+        parts = self._paragraph_parts(node)
         if self._field_body_unwrapped_paragraph:
             self.in_paragraph = False
+            if parts:
+                self._add_field_parts(node, parts)
+                raise nodes.SkipNode
             return
+
+        if parts:
+            for part in parts:
+                self._add_part(part)
+            raise nodes.SkipNode
 
         # Skip par() wrapping inside list items; emit a real parbreak()
         # between the 2nd+ paragraph and its predecessor (FID-02). This is a
@@ -1851,6 +1867,170 @@ class TypstTranslator(SphinxTranslator):
         self.in_paragraph = False
         self.paragraph_has_content = False
         self.add_text("})\n\n")
+
+    # ------------------------------------------------------------------
+    # Paragraphs that hold blocks
+    # ------------------------------------------------------------------
+
+    #: Diagrams are inline by class, but typsphinx prints them as blocks.
+    _BLOCKS_OF_INLINE_CLASS = ("graphviz", "inheritance_diagram")
+
+    def _known_class(self, node: nodes.Node) -> str | None:
+        """
+        Return the name of the class whose visitor prints ``node``.
+
+        Sphinx looks for a visitor along the base classes. The result is ``None``
+        if there is none, or if another extension added it, because then typsphinx
+        cannot know what it prints.
+        """
+        for base in type(node).__mro__:
+            if hasattr(self, f"visit_{base.__name__}"):
+                known = f"visit_{base.__name__}" in _VISITORS
+                return base.__name__ if known else None
+        return None
+
+    def _is_block(self, node: nodes.Node) -> bool:
+        """
+        Return whether a child of a paragraph has to stand on its own lines.
+
+        The base classes do not decide for a node of another extension: icons
+        often have those of a block. It stays in the line unless it holds a block.
+        """
+        if any(self._is_block(child) for child in node.children):
+            return True
+        name = self._known_class(node)
+        return name in self._BLOCKS_OF_INLINE_CLASS or (
+            name is not None
+            and not isinstance(node, (nodes.Text, nodes.Inline, nodes.Invisible))
+        )
+
+    def _stands_alone(self, node: nodes.Node) -> bool:
+        """
+        Return whether ``node`` is what an ``image`` or ``raw`` directive makes.
+
+        Images and raw nodes are inline by class, so only the place tells: between
+        blocks there is no line that they could belong to. Nodes that print nothing
+        count as well.
+        """
+        while isinstance(node, nodes.reference) and len(node) == 1:
+            node = node[0]
+        return isinstance(node, (nodes.image, nodes.raw)) or self._prints_nothing(node)
+
+    def _paragraph_parts(self, node: nodes.paragraph) -> list[nodes.Node]:
+        """
+        Split a paragraph that holds blocks.
+
+        Neither reST nor MyST has such paragraphs, but Sphinx puts everything in the
+        description of a lone ``:param:`` into one, behind the name.
+
+        Returns:
+            Paragraphs and other blocks in source order, and between them nodes that
+            print nothing. Empty if the paragraph holds only text.
+        """
+        if not any(self._is_block(child) for child in node.children):
+            return []
+        parts: list[nodes.Node] = []
+
+        def add_paragraph(children: list[nodes.Node]) -> None:
+            # The children keep their parent, and the document tree stays as it is
+            # for other builders.
+            paragraph = nodes.paragraph()
+            paragraph.parent = node.parent
+            paragraph.children = children
+            parts.append(paragraph)
+
+        for is_block, group in groupby(node.children, self._is_block):
+            run = list(group)
+            if is_block:
+                parts += run
+                continue
+            alone = list(takewhile(self._stands_alone, reversed(run)))[::-1]
+            text = run[: len(run) - len(alone)]
+            if text and (parts or not self._field_body_unwrapped_paragraph):
+                # An image behind text is a part of the line. Behind the name in a
+                # field it begins the description.
+                text, alone = run, []
+            if text:
+                add_paragraph(text)
+            for child in alone:
+                if isinstance(child, nodes.Text):
+                    continue
+                if isinstance(child, nodes.raw) or self._prints_nothing(child):
+                    # Typst drops blocks in par(), and raw Typst can hold some.
+                    parts.append(child)
+                else:
+                    add_paragraph([child])
+        return parts
+
+    def _add_field_parts(self, node: nodes.paragraph, parts: list[nodes.Node]) -> None:
+        """
+        Write the only paragraph of a field body, which holds blocks.
+
+        The text in front, such as the name of a parameter, and the first paragraph
+        follow the label of the field on its line. The rest stands below.
+
+        Args:
+            node: The paragraph.
+            parts: What :meth:`_paragraph_parts` returned for it.
+        """
+        rest = list(parts)
+        line_is_open = True
+        while rest and (
+            self._prints_nothing(rest[0])
+            or (
+                line_is_open
+                and isinstance(rest[0], nodes.paragraph)
+                and not any(self._is_block(child) for child in rest[0].children)
+            )
+        ):
+            part = rest.pop(0)
+            if isinstance(part, nodes.paragraph):
+                self._emit_inline_anchor(part)
+                for child in part.children:
+                    child.walkabout(self)
+                # The first paragraph closes the line. The text in front of it is
+                # not a child of ``node`` itself, and ends with a dash and a space.
+                line_is_open = self._prints_nothing(part) or (
+                    part not in node.children and part.astext().endswith(" ")
+                )
+            else:
+                part.walkabout(self)
+        if not rest:
+            return
+        self.add_text("\n")
+        # The line is one expression, joined with "+". Blocks are statements.
+        self._in_field_body = self._field_body_unwrapped_paragraph = False
+        try:
+            for part in rest:
+                if self._begins_with_text(part):
+                    self._emit_forced_break("parbreak()")
+                self._add_part(part)
+        finally:
+            # depart_field_body has to know what kind of body this is.
+            self._in_field_body = self._field_body_unwrapped_paragraph = True
+
+    def _add_part(self, part: nodes.Node) -> None:
+        """Write a part of a split paragraph as statements of its own."""
+        if isinstance(part, nodes.raw) and not self._prints_nothing(part):
+            self._emit_forced_break("parbreak()")
+        part.walkabout(self)
+        if not self.in_list_item and self.body and not self.body[-1].endswith("\n"):
+            self.add_text("\n")
+
+    def _begins_with_text(self, node: nodes.Node) -> bool:
+        """
+        Return whether Typst would set the start of a block into the line before it.
+
+        Paragraphs and everything that is a block for Typst begin a line themselves.
+        """
+        for element in node.findall(nodes.Element):
+            if not self._prints_nothing(element) and not isinstance(
+                element, (nodes.container, nodes.compound)
+            ):
+                return isinstance(element, nodes.rubric) or (
+                    isinstance(element, nodes.raw) and element is not node
+                )
+        return False
 
     def visit_comment(self, node: nodes.comment) -> None:
         """
@@ -2114,6 +2294,7 @@ class TypstTranslator(SphinxTranslator):
         "in_captioned_code_block": bool,
         "_code_caption": lambda: None,
         "_code_text": lambda: None,
+        "_in_literal": bool,
         "_collected": lambda: None,
         "_inner_notes": lambda: None,
         "_in_admonition_title": bool,
@@ -2599,13 +2780,13 @@ class TypstTranslator(SphinxTranslator):
             raise nodes.SkipNode
 
         # Get code content directly
-        code_content = self._with_break_points(node.astext())
+        # raw() starts a new line at a line end in the source.
+        code_content = self._LINE_END.sub(" ", node.astext())
+        if not self._in_literal:
+            # The outer literal has them already.
+            code_content = self._with_break_points(code_content)
 
         # Escape code content for string parameter via the shared helper.
-        # Must escape newline/CR/tab too (not just backslash+quote): an inline
-        # literal whose source wraps across lines carries an embedded newline,
-        # which would otherwise break the single-line Typst "..." string literal
-        # ("expected semicolon or line break").
         escaped_code = escape_typst_string(code_content)
 
         # Generate raw() function with string parameter (no # prefix in code mode)
@@ -2671,10 +2852,16 @@ class TypstTranslator(SphinxTranslator):
         template that boxes inline code draws one box. The rule applies to each line
         of the code, so there must be only one. In the markup of a code block the
         pieces are slices of its line.
+
+        A literal in the literal prints its code as text in the same ``raw``. Typst
+        would set another one smaller, and apply the rule to it without end.
         """
         content: str
         if self._code_text is not None:
             content = self._capture_inline(node.children, self._code_text)
+            content = self._with_code_as_text(node, content)
+        elif self._in_literal:
+            content = self._capture_inline(node.children, in_literal=True)
         else:
             # The break points go into a copy, because other builders use the same
             # document tree. The visitors look at the parent of a node.
@@ -2685,11 +2872,31 @@ class TypstTranslator(SphinxTranslator):
                 line = self._LINE_END.sub(" ", text.astext())
                 line = self._with_break_points(line, first=number == 0)
                 text.parent.replace(text, nodes.Text(line))
-            content = self._capture_inline(pieces.children)
+            content = self._capture_inline(pieces.children, in_literal=True)
+            content = self._with_code_as_text(node, content)
             code = escape_typst_string(pieces.astext())
             content = f'show raw.line: _ => {{\n{content}\n}}\nraw("{code}")'
         self.add_text(f"{{\n{content}\n}}")
         self._end_inline_leaf()
+
+    def _with_code_as_text(self, literal: nodes.literal, content: str) -> str:
+        """
+        Print ``raw()`` calls in a literal as text of the size around them.
+
+        Only raw Typst and the visitors of other extensions can bring such calls.
+        """
+        if not any(
+            isinstance(piece, nodes.raw) or self._known_class(piece) is None
+            for piece in literal.findall()
+        ):
+            return content
+        return (
+            "context {\n"
+            "let typsphinx-size = text.size\n"
+            "show raw: set text(size: typsphinx-size)\n"
+            "show raw: it => it.lines.map(line => line.body).join(linebreak())\n"
+            f"{content}\n}}"
+        )
 
     def depart_literal(self, node: nodes.literal) -> None:
         """
@@ -3106,14 +3313,16 @@ class TypstTranslator(SphinxTranslator):
         Return the Typst expression that prints code in a line.
 
         In the markup of a code block it takes the code out of the highlighted
-        line, and ``_code_text`` notes the code.
+        line, and ``_code_text`` notes the code. In a literal it is text, see
+        :meth:`_add_literal_with_markup`.
 
         Args:
             code: The code.
             escaped: The code as it stands in a Typst string elsewhere.
         """
         if self._code_text is None:
-            return f'raw("{escaped}")'
+            function = "text" if self._in_literal else "raw"
+            return f'{function}("{escaped}")'
         start = self._typst_length("".join(self._code_text))
         self._code_text.append(code)
         return f"typsphinx-slice({start}, {start + self._typst_length(code)})"
@@ -3136,7 +3345,11 @@ class TypstTranslator(SphinxTranslator):
         return len(text.encode("utf-8"))
 
     def _capture_inline(
-        self, children: list[nodes.Node], code_text: list[str] | None = None
+        self,
+        children: list[nodes.Node],
+        code_text: list[str] | None = None,
+        *,
+        in_literal: bool = False,
     ) -> str:
         """
         Render inline nodes as code-mode statements, one per line.
@@ -3148,6 +3361,7 @@ class TypstTranslator(SphinxTranslator):
         Args:
             children: The nodes to render.
             code_text: Receives the code, if the result is for a code block.
+            in_literal: Whether the result is for an inline literal.
         """
         collected, in_table = self._collected, self.in_table
         inner_notes = self._inner_notes
@@ -3155,6 +3369,7 @@ class TypstTranslator(SphinxTranslator):
             self._collected = collected
             self._inner_notes = inner_notes
             self._code_text = code_text
+            self._in_literal = in_literal
             # Long names can break in a cell, as in the caption of a figure.
             self.in_table = in_table and code_text is None
             self.in_paragraph = True
@@ -3175,7 +3390,7 @@ class TypstTranslator(SphinxTranslator):
             labels = self._collected_code(self._close_repeated())
             if labels:
                 expression = f"{{\n{expression}\n{labels}}}"
-        elif text := caption.astext():
+        elif text := self._LINE_END.sub(" ", caption.astext()):
             content = f'text("{escape_typst_string(text)}")'
         else:
             return expression
@@ -9161,11 +9376,13 @@ class TypstTranslator(SphinxTranslator):
         is a single ``nodes.paragraph`` -- the ordinary ``:param:``/
         ``:returns:``/``:rtype:`` docstring shape docutils produces (verified
         by reading ``sphinx/util/docfields.py``'s ``Field.make_field`` /
-        ``GroupedField.make_field``'s ``can_collapse`` branch: this shape is
-        ALWAYS exactly one paragraph, never heuristic). Pre-phase this value
-        was unconditionally wrapped in Typst's block-level ``par(...)``,
-        which starts a new visual line regardless of any separator -- that
-        is FLD-02's whole defect. ``_field_body_unwrapped_paragraph`` marks
+        ``GroupedField.make_field``'s ``can_collapse`` branch: the body of a lone
+        field is always one paragraph. A description of several paragraphs, or
+        with lists and other blocks, stands in it as a whole, and
+        ``_add_field_parts`` writes it). Pre-phase this value was
+        unconditionally wrapped in Typst's block-level ``par(...)``, which
+        starts a new visual line regardless of any separator -- that is
+        FLD-02's whole defect. ``_field_body_unwrapped_paragraph`` marks
         this case so ``visit_paragraph``/``depart_paragraph`` can skip the
         ``par({``/``})`` wrapper for exactly this one paragraph, letting its
         children dispatch unmodified through the SAME
@@ -9630,9 +9847,9 @@ class TypstTranslator(SphinxTranslator):
             if self.in_list_item and self.list_item_needs_separator:
                 self.add_text("\n")
 
-        escaped = escape_typst_string(node.astext())
+        text = self._LINE_END.sub(" ", node.astext())
         prefix = "#" if self._in_markup_mode else ""
-        code = self._code_expression(node.astext(), escaped)
+        code = self._code_expression(text, escape_typst_string(text))
         self.add_text(f"{prefix}{wrapper}({code})")
 
         if not self._mark_inline_concat_content():
@@ -9703,3 +9920,7 @@ class TypstTranslator(SphinxTranslator):
         paired depart method present.
         """
         pass
+
+
+#: The visitors of typsphinx. Extensions can add theirs to the class.
+_VISITORS = frozenset(name for name in vars(TypstTranslator) if name[:6] == "visit_")
