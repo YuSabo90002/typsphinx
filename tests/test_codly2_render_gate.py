@@ -20,8 +20,8 @@ pypdf in two ways:
   the offset or carries an extra line.
 
 Assertions compare text and structure only: no native paths, no ANSI colour
-codes, no exact colours (CI runs ubuntu/windows/macos). The build runs with
-``LC_ALL=C`` so Sphinx's out-of-range warning text is English.
+codes, no exact colours (CI runs ubuntu/windows, a weekly job runs macOS). The
+build runs with ``LC_ALL=C`` so Sphinx's out-of-range warning text is English.
 """
 
 import os

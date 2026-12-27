@@ -19,6 +19,8 @@ pytest tests/test_translator.py                       # single file
 pytest tests/test_translator.py::TestClass::test_name # single test
 pytest -m "not slow"         # skip slow-marked tests
 pytest --cov=typsphinx --cov-report=term-missing      # with coverage
+pytest -n 4 --dist loadfile  # full suite in four workers, as tox and CI run it
+pytest tests/ --shard 1/2    # only the test files of one shard, as on Windows in CI
 
 # Lint / format / types (match CI exactly)
 black --check .              # black --check . (CI); drop --check to format
@@ -27,6 +29,7 @@ mypy typsphinx/
 
 # Everything, matrixed across py312–py314
 tox                          # env_list: py312, py313, py314, lint, type, cov, docs
+tox -e py314 -- tests/ --shard 2/2                    # one shard through tox
 
 # Build the project's own docs (from docs/)
 tox -e docs-html             # HTML via furo
@@ -85,7 +88,7 @@ Most tests are subprocess gates: a `tests/test_*_gate.py` file builds a small Sp
 - Line length 88 (black); `E501` is ignored in ruff since black owns wrapping.
 - `tox.ini` pins `tox-uv~=1.35` (not `>=1.35,<2`) — see the comment in that file; tox's ini parser splits a single-line `requires` on commas, so `>=1.35,<2` breaks tox's startup and `~=1.35` is the comma-free equivalent. The pin was earlier `tox-uv-bare` (QUA-04, Phase 45.2) only because the `uv` bundled with `tox-uv` could not exec on NixOS; the NixOS FHS shims now handle that, which is why plain `tox-uv` is correct again.
 - **Toolchain-pin sync hazard, same shape as the `@preview` one above.** The `tox-uv` (vs. `tox-uv-bare`) rationale is restated in multiple places that must move together whenever this pin is ever revisited: `pyproject.toml`'s `dev` extra (the actual pin), `tox.ini`'s `requires` line and its comment, `flake.nix`'s header/`uvShim` comments, this file's two mentions, and `tests/test_toolchain_config_gate.py`'s `test_dev_extra_pins_tox_uv_not_tox_uv_bare` docstring (the gate that enforces the pin). Update all of them in the same commit — this drifted out of sync once already (Phase 65 → Phase 68).
-- CI (`.github/workflows/ci.yml`) runs the test job on an ubuntu/windows × py312/py313/py314 matrix plus lint, type and cov jobs. macOS is not in that matrix: `macos.yml` runs the test suite on macOS with py3.14 once a week (Wednesdays) and on manual dispatch only, because a macOS job that never gets a runner would fail the whole CI run. A weekly `drift.yml` re-resolves latest allowed deps and files an issue on breakage. `release.yml` publishes to PyPI.
+- CI (`.github/workflows/ci.yml`) runs the test job on an ubuntu/windows × py312/py313/py314 matrix plus lint, type and cov jobs. tox passes `-n 4 --dist loadfile` to pytest (`release.yml` repeats it), so each test file stays in one worker; `addopts` does not, so a plain `pytest` is serial. Windows runs in two jobs per Python version, `--shard 1/2` and `--shard 2/2`: `tests/conftest.py` picks the shard from a checksum of the file name, so a new test file needs no list. A new commit in a pull request cancels the older CI run. macOS is not in that matrix: `macos.yml` runs the test suite on macOS with py3.14 once a week (Wednesdays) and on manual dispatch only, because a macOS job that never gets a runner would fail the whole CI run. A weekly `drift.yml` re-resolves latest allowed deps and files an issue on breakage. `release.yml` publishes to PyPI.
 
 ### NixOS development shell
 

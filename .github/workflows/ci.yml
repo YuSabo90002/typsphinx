@@ -7,9 +7,15 @@ on:
     branches: [ main, develop ]
   workflow_dispatch:
 
+# A new commit in a pull request cancels the run of the older one. Every other run
+# has its own group: in a shared one GitHub would also drop a waiting run.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   test:
-    name: Test Python ${{ matrix.python-version }} on ${{ matrix.os }}
+    name: Test Python ${{ matrix.python-version }} on ${{ matrix.os }}${{ matrix.shard-label }}
     runs-on: ${{ matrix.os }}
     # macOS has its own weekly workflow, macos.yml.
     strategy:
@@ -17,7 +23,25 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
         python-version: ['3.12', '3.13', '3.14']
+        # Windows is the slowest platform, so its test files are split over two jobs.
+        shard: [1/1, 1/2, 2/2]
+        exclude:
+          - os: ubuntu-latest
+            shard: 1/2
+          - os: ubuntu-latest
+            shard: 2/2
+          - os: windows-latest
+            shard: 1/1
         include:
+          - shard: 1/1
+            shard-label: ''
+            artifact-suffix: ''
+          - shard: 1/2
+            shard-label: ' (1/2)'
+            artifact-suffix: '-1'
+          - shard: 2/2
+            shard-label: ' (2/2)'
+            artifact-suffix: '-2'
           - python-version: '3.12'
             tox-env: py312
           - python-version: '3.13'
@@ -45,13 +69,13 @@ jobs:
         # on windows-latest where Sphinx always colours.
         env:
           FORCE_COLOR: "1"
-        run: uv run tox -e ${{ matrix.tox-env }}
+        run: uv run tox -e ${{ matrix.tox-env }} -- tests/ --shard ${{ matrix.shard }}
 
       - name: Upload test results
         uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: test-results-${{ matrix.os }}-py${{ matrix.python-version }}
+          name: test-results-${{ matrix.os }}-py${{ matrix.python-version }}${{ matrix.artifact-suffix }}
           path: |
             .pytest_cache
             test-results/

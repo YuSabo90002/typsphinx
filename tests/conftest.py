@@ -2,6 +2,8 @@
 pytest configuration and fixtures for typsphinx tests.
 """
 
+import re
+import zlib
 from pathlib import Path
 from typing import Any
 
@@ -10,6 +12,44 @@ from docutils import nodes
 from sphinx.testing.util import SphinxTestApp
 
 pytest_plugins = "sphinx.testing.fixtures"
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--shard",
+        default="1/1",
+        metavar="K/N",
+        help="run only the test files of shard K of N (default: all files)",
+    )
+
+
+def _parse_shard(value: str) -> tuple[int, int]:
+    match = re.fullmatch(r"([1-9][0-9]*)/([1-9][0-9]*)", value)
+    if match is None or int(match[1]) > int(match[2]):
+        raise pytest.UsageError(f"--shard must be K/N with 1 <= K <= N, got {value!r}")
+    return int(match[1]), int(match[2])
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    _parse_shard(config.getoption("--shard"))
+
+
+def pytest_collection_modifyitems(
+    config: pytest.Config, items: list[pytest.Item]
+) -> None:
+    """Keep the test files of one shard, chosen by a checksum of the file name.
+
+    A file is never split and always belongs to exactly one shard, whatever the
+    platform, the options or the other files are.
+    """
+    shard, count = _parse_shard(config.getoption("--shard"))
+    kept, dropped = [], []
+    for item in items:
+        mine = zlib.crc32(item.path.name.encode()) % count == shard - 1
+        (kept if mine else dropped).append(item)
+    if dropped:
+        config.hook.pytest_deselected(items=dropped)
+        items[:] = kept
 
 
 @pytest.fixture(scope="session")
