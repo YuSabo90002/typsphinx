@@ -25,9 +25,15 @@ Documents that already built can look different:
 - Footnote numbers can change. Footnotes in headings, captions and table headers could be
   counted more than once, and some footnotes were not counted at all.
 
-One change can stop a build that worked: raw Typst in the captions of code blocks, in
-`parsed-literal` blocks and in `acks` lists was printed as source and now runs. Raw Typst
-that starts with `#` must be written differently there; see "Code and literals" below.
+Some documents that built with 1.0.0 can now abort the PDF build. Content that was ignored
+or printed as source is now processed, so anything in it that Typst cannot process stops
+the build. Known cases are:
+
+- in the captions of code blocks, in `parsed-literal` blocks and in `acks` lists: raw Typst
+  that starts with `#`, formulas with unknown LaTeX commands, links to a target that is not
+  in the PDF, and missing image files; see "Code and literals" below
+- images in running text that Typst cannot read, such as BMP or TIFF files; see "Images and
+  diagrams" below
 
 ### Fixed
 
@@ -45,6 +51,9 @@ that starts with `#` must be written differently there; see "Code and literals" 
   or a linked one, was silently missing although the build succeeded. In list items,
   headings, captions and field lists the image was visible but on a line of its own;
   it now sits on the same line as its text.
+  An image that was missing in this way aborts the PDF build if Typst cannot read it: with
+  `unknown image format` for BMP, TIFF and ICO files, and with `failed to decode image` for
+  damaged files and for files with the wrong extension. Convert such an image to PNG.
 - A standalone `.. image::` with a `:target:` link no longer aborts the PDF build with
   `expected semicolon or line break` when another block follows it, nor with
   `expected comma` when the image also has a `:name:`.
@@ -124,11 +133,18 @@ that starts with `#` must be written differently there; see "Code and literals" 
   aborted the PDF build with `label ... does not exist`. The background, line numbers,
   highlighted lines, syntax colors and language badge stay as they were
   ([#235](https://github.com/YuSabo90002/typsphinx/issues/235)).
-  **Raw Typst in these places was printed as source and now runs as Typst code.** Code that
-  starts with `#`, such as `#text(red)[Note]`, therefore aborts the PDF build with
-  ``the character `#` is not valid in code``. Leave out the `#`, as in `text(red)[Note]`, or
-  put everything in square brackets, as in `[#text(red)[Note]]`. Typst markup such as
-  `*Note*` needs the brackets too.
+  What stands in these places, and in `acks` lists, is now processed. This can abort the
+  PDF build with errors that 1.0.0 did not give there:
+  - ``the character `#` is not valid in code``: raw Typst was printed as source and now
+    runs as Typst code. Leave out the `#` of `#text(red)[Note]`, as in `text(red)[Note]`, or
+    put everything in square brackets, as in `[#text(red)[Note]]`. Typst markup such as
+    `*Note*` needs the brackets too.
+  - `unknown command`: a formula uses a LaTeX command that mitex, the package for formulas,
+    does not know. Use other commands, for example `1\,\mathrm{m}` instead of `\qty{1}{m}`.
+  - `label ... does not exist`: a link goes to a target that is not in the PDF. Correct or
+    remove the link.
+  - `file not found`: an image file is missing, or a remote image could not be loaded. 1.0.0
+    only gave a warning. Correct the address of the image or remove it.
 - The variable part of `:samp:` and `:file:`, for example `name` in ``:samp:`print {name}` ``,
   is now in italics. Nothing in the PDF showed which part to replace
   ([#247](https://github.com/YuSabo90002/typsphinx/issues/247)).
@@ -152,7 +168,7 @@ that starts with `#` must be written differently there; see "Code and literals" 
   footnotes were missing without a warning. A reference to a target in the list aborted the
   PDF build. The list is still printed as one sentence; if an entry holds more than
   paragraphs, for example a nested list, it is now printed as a bullet list. Raw Typst in a
-  name now runs too; for code that starts with `#`, see "Code and literals" above
+  name now runs too. Errors that this can cause are listed under "Code and literals" above
   ([#246](https://github.com/YuSabo90002/typsphinx/issues/246)).
 - The description of a single `:param:`, `:returns:`, `:raises:` or similar field can now
   hold lists, code blocks, tables, images, admonitions and every other block, also in

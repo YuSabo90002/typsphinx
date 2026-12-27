@@ -166,9 +166,27 @@ def test_1_0_1_lead_says_what_can_change() -> None:
         "`conf.py` can stay as it is",
         "page breaks",
         "Footnote numbers",
-        "can stop a build that worked: raw Typst",
+        "can now abort the PDF build",
+        "raw Typst that starts with `#`",
+        "formulas with unknown LaTeX commands",
+        "links to a target that is not in the PDF",
+        "missing image files",
+        "images in running text that Typst cannot read",
     ):
         assert fragment in lead, (fragment, lead)
+
+
+def test_1_0_1_names_the_errors_that_can_appear_now() -> None:
+    text = " ".join(" ".join(_section_1_0_1()).split())
+    for error in (
+        "``the character `#` is not valid in code``: ",
+        "`unknown command`: ",
+        "`label ... does not exist`: ",
+        "`file not found`: ",
+        "`unknown image format` for BMP, TIFF and ICO files",
+        "`failed to decode image` for damaged files",
+    ):
+        assert error in text, error
 
 
 def test_1_0_1_groups_every_fix_by_topic() -> None:

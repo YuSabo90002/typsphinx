@@ -3,9 +3,9 @@ id: T002
 title: Fix wave 1 cycle 1 review findings in T001
 wave: 2
 deps: [T001]
-status: pending
-agent: null
-base: null
+status: done
+agent: build_T002
+base: 9d27b5f384496a29261bdc7d5642e0671a196ef5
 worktree: null
 task_branch: null
 files:
@@ -68,3 +68,44 @@ Criterion: SC4: each corrected statement is true in builds with 1.0.0 and this c
 ## Log
 
 - 2026-12-27 — created by dispatch_driver.py fix-tasks from wave 1 cycle 1
+- 2026-12-27 — build_T002: the lead no longer names one change. It says what the cases have in common and lists the known ones without a number; error messages and remedies are in the entries for images in running text and for `parsed-literal`. The `acks` entry points there. The lead test pins the cases, and a new test pins the error messages. The heading line is unchanged.
+- 2026-12-27 — build_T002: searched for documents that 1.0.0 (PyPI wheel) builds and this checkout aborts on, with 1,210 small documents in two versions each (`-b typstpdf`). Places: paragraph, list, cell, table header, note, footnote (also cited in a cell, a caption or a footnote), `acks`, `parsed-literal`, code caption, glossary term, single `:param:`, second MyST definition.
+
+  | Content | Where it aborts only in 1.0.1 | Error | Checked remedy |
+  |---|---|---|---|
+  | Raw Typst with `#`, or markup such as `*b*` | code caption, `parsed-literal`, `acks`; also an earlier glossary term, a footnote cited in a code caption, a second MyST definition | ``the character `#` is not valid in code``, `unexpected star` | without `#`, or in brackets (gate) |
+  | `\qty`, `\mathbbm`, `\SI`, `\foo` in a formula | the same places | `unknown command` | `1\,\mathrm{m}`, `\mathbb{1}`: PDF |
+  | `\frac{1}` (wrong formula) | the same places | `missing argument` | general sentence |
+  | Link to `#nosuch`, or `:ref:` to a target in `only:: html` | the same places; also a footnote first cited in a cell | `label ... does not exist` | link to an existing target: PDF |
+  | Missing file, remote image that fails | code caption, `parsed-literal`, `acks` (1.0.0 only warns; elsewhere both abort) | `file not found` | existing file: PDF |
+  | Valid BMP, TIFF, ICO | paragraph, cell, footnote, code caption, `parsed-literal`, `acks` (in list items both abort) | `unknown image format` | PNG: PDF |
+  | Damaged PNG, JPEG named `.png`, bad `data:` URI | the same places as BMP | `failed to decode image` | BMP converted to PNG: PDF |
+  | Damaged SVG or PDF as image | the same places as BMP | `failed to parse SVG`, `failed to load PDF` | general sentence |
+  | Wrong DOT source | block in an `acks` item, footnote cited in a cell, second MyST definition | `Diagraph error` | general sentence |
+  | `toctree` in an `acks` item | `acks` | `expected semicolon or line break` | general sentence; not a real use |
+
+  No difference: GIF and WebP (shown), image options (sizes, `:align:`, `:alt:`, `:target:` to an existing target), references to sections, figures, tables, equations, code, terms, functions, citations and orphan documents, unknown roles and missing references, abbreviations, downloads, and 34 kinds of blocks in footnotes, cells, `acks` items, single `:param:` and second MyST definitions, apart from the rows above.
+- 2026-12-27 — build_T002: documentation built from clean folders in HTML and PDF without a new warning; the section was read in the PDF as an image.
+- 2026-12-27 — orchestrator Verify (sidecar gsd-path-verify/task-t002-verify): pass, exit 0; output tail:
+  ```
+   + sphinxcontrib-devhelp==2.0.0
+   + sphinxcontrib-htmlhelp==2.1.0
+   + sphinxcontrib-jsmath==1.0.1
+   + sphinxcontrib-qthelp==2.0.0
+   + sphinxcontrib-serializinghtml==2.0.0
+   + sphinxext-opengraph==0.13.0
+   + tomli-w==1.2.0
+   + tox==4.71.1
+   + tox-uv==1.40.1
+   + tox-uv-bare==1.40.1
+   + twine==7.0.0
+   + types-docutils==0.23.0.20261122
+   + typing-extensions==4.16.0
+   + typsphinx==1.0.1 (from file:///home/yuta/.gsd-path/projects/4018706f853274cd7713143cf7ba094e230867e5ad2bfc5891d0cd69027eb98b/4b529697c911aff5766d6b9c03f122ba2ed9565d87a00e2f51ea62f3fd0642ec/verify/task-t002-verify)
+   + typst==0.15.2
+   + urllib3==2.7.0
+   + uv==0.13.6
+   + virtualenv==21.5.1
+  All done! ✨ 🍰 ✨
+  434 files would be left unchanged.
+  ```
