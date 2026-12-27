@@ -128,7 +128,8 @@ If the DOT source is syntactically broken, typsphinx's own translation stays
 clean -- it writes the diagram out with no warning -- but the downstream Typst
 compile **hard-fails**, carrying Graphviz's own diagnostic, for example::
 
-   Diagraph error: syntax error in line 2 near ';'
+   Diagraph error:
+   Error: syntax error in line 2 near ';'
 
 So a syntactically broken diagram currently fails the whole PDF build rather than
 degrading to an error block inside the page. That is the honest current behaviour;

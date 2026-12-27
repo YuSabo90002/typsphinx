@@ -158,14 +158,14 @@ authors may rely on. ``deps.typ`` exports these names:
      - 0.1.10
      - ``codly-languages``
    * - mitex
-     - 0.2.7
+     - 0.2.8
      - ``mi``, ``mitex``
    * - gentle-clues
-     - 1.3.1
+     - 1.3.3
      - ``abstract``, ``danger``, ``error``, ``info``, ``memo``,
        ``notify``, ``task``, ``tip``, ``warning``
    * - diagraph
-     - 0.3.7
+     - 0.3.8
      - ``render``
    * - (defined by ``deps.typ`` itself)
      -

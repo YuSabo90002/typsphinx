@@ -3,6 +3,8 @@ pytest configuration and fixtures for typsphinx tests.
 """
 
 import re
+import time
+import warnings
 import zlib
 from pathlib import Path
 from typing import Any
@@ -50,6 +52,81 @@ def pytest_collection_modifyitems(
     if dropped:
         config.hook.pytest_deselected(items=dropped)
         items[:] = kept
+
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def typst_packages(root: Path) -> list[str]:
+    """Every Typst package that the default `deps.typ`, a fixture or an example names."""
+    files = [root / "typsphinx" / "typst_deps.py"]
+    for folder in (root / "tests" / "fixtures", root / "examples"):
+        files += [p for p in folder.rglob("*") if p.suffix in {".typ", ".py", ".rst"}]
+    specs: set[str] = set()
+    for path in files:
+        if path.is_file():
+            text = path.read_text(encoding="utf-8", errors="replace")
+            specs.update(re.findall(r"@preview/[\w-]+:\d+\.\d+\.\d+", text))
+    return sorted(specs)
+
+
+def fetch_typst_packages(specs: list[str], attempts: int = 3) -> None:
+    """Put the packages, and those they import, into Typst's package cache.
+
+    Each package gets several attempts, because a download, and on Windows also the
+    unpacking and the moving of it, can fail once. A package that still fails does not
+    stop the others. After a second one the network is probably missing, and the rest is
+    skipped. The tests run in any case; those that need a missing package fail.
+    """
+    try:
+        import typst
+    except ImportError:
+        return
+    failures: list[str] = []
+    for spec in specs:
+        for attempt in range(1, attempts + 1):
+            try:
+                # Without the system fonts, which take longer than the import.
+                typst.compile(
+                    f'#import "{spec}"'.encode(), format="svg", ignore_system_fonts=True
+                )
+            except typst.TypstError as error:
+                # Other errors do not come from the download: the version does not
+                # exist, or the package does not compile with this Typst.
+                if not re.match(
+                    r"failed to (download|decompress|load) package", str(error)
+                ):
+                    break
+                if attempt == attempts:
+                    failures.append(f"{spec}: {error}")
+                else:
+                    time.sleep(1)
+            else:
+                break
+        if len(failures) == 2:
+            break
+    if failures:
+        # Without the filter, `python -W error` would turn this into a crash of pytest.
+        with warnings.catch_warnings():
+            warnings.simplefilter("always")
+            warnings.warn(
+                "could not fetch all Typst packages, so tests that need them will fail: "
+                + "; ".join(failures),
+                stacklevel=2,
+            )
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_sessionstart(session: pytest.Session) -> None:
+    """Fetch the Typst packages one after another before any test runs.
+
+    Several processes that download the same package at once are not safe on Windows:
+    Typst moves its download over the finished one, which Windows can refuse with
+    "Access is denied". pytest-xdist starts its workers after this hook.
+    """
+    is_worker = hasattr(session.config, "workerinput")
+    if not is_worker and not session.config.option.collectonly:
+        fetch_typst_packages(typst_packages(REPO_ROOT))
 
 
 @pytest.fixture(scope="session")

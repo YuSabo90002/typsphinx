@@ -92,9 +92,9 @@ class PreviewPackage:
 DEFAULT_PACKAGES: tuple[PreviewPackage, ...] = (
     PreviewPackage(spec="@preview/codly:2.0.0", alias="codly"),
     PreviewPackage(spec="@preview/codly-languages:0.1.10", items="*"),
-    PreviewPackage(spec="@preview/mitex:0.2.7", items="mi, mitex"),
-    PreviewPackage(spec="@preview/gentle-clues:1.3.1", items="*"),
-    PreviewPackage(spec="@preview/diagraph:0.3.7", items="render"),
+    PreviewPackage(spec="@preview/mitex:0.2.8", items="mi, mitex"),
+    PreviewPackage(spec="@preview/gentle-clues:1.3.3", items="*"),
+    PreviewPackage(spec="@preview/diagraph:0.3.8", items="render"),
 )
 
 # The codly initialisation every content file and wrapper applies through

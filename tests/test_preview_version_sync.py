@@ -84,14 +84,17 @@ def test_former_declaration_sites_carry_no_codly_init():
 
 
 def test_default_packages_are_the_five_in_order():
-    assert [(p.name, p.version) for p in DEFAULT_PACKAGES] == [
-        ("codly", "2.0.0"),
-        ("codly-languages", "0.1.10"),
-        ("mitex", "0.2.7"),
-        ("gentle-clues", "1.3.1"),
-        ("diagraph", "0.3.7"),
+    # The versions are not repeated here: a pull request from Renovate changes
+    # only typst_deps.py and the table in templates.rst.
+    assert [p.name for p in DEFAULT_PACKAGES] == [
+        "codly",
+        "codly-languages",
+        "mitex",
+        "gentle-clues",
+        "diagraph",
     ]
     for package in DEFAULT_PACKAGES:
+        assert re.fullmatch(r"@preview/[a-z][a-z-]*:\d+\.\d+\.\d+", package.spec)
         assert package.spec in DEPS_MODULE_PATH.read_text(encoding="utf-8")
 
 
@@ -119,12 +122,14 @@ def test_built_deps_typ_equals_module_definitions(tmp_path):
         if line.startswith("#import")
     ]
     assert import_lines == [package.import_line() for package in DEFAULT_PACKAGES]
-    assert import_lines == [
-        '#import "@preview/codly:2.0.0" as codly',
-        '#import "@preview/codly-languages:0.1.10": *',
-        '#import "@preview/mitex:0.2.7": mi, mitex',
-        '#import "@preview/gentle-clues:1.3.1": *',
-        '#import "@preview/diagraph:0.3.7": render',
+    # Written out without the versions, so that this does not only compare the
+    # module with itself.
+    assert [re.sub(r":\d+\.\d+\.\d+\"", ':X"', line) for line in import_lines] == [
+        '#import "@preview/codly:X" as codly',
+        '#import "@preview/codly-languages:X": *',
+        '#import "@preview/mitex:X": mi, mitex',
+        '#import "@preview/gentle-clues:X": *',
+        '#import "@preview/diagraph:X": render',
     ]
 
     text = built.decode("utf-8")

@@ -111,11 +111,10 @@ def test_version_is_1_0_1() -> None:
     assert statuses == ["**Status**: Stable (v1.0.1) - Production ready"]
 
 
-def test_unreleased_holds_only_planned_items() -> None:
-    # Relax this when the first change after the release adds an entry.
+def test_unreleased_keeps_the_planned_items() -> None:
     section = _section(lambda line: line == "## [Unreleased]")
-    assert [line for line in section[1:] if line] == [
-        "### Planned for Future Releases",
+    planned = _subsection(section, "### Planned for Future Releases")
+    assert [line for line in planned if line] == [
         "- Index generation",
         "- Pre-commit hooks",
         "- Additional Typst Universe template integration",

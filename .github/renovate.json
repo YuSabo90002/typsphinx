@@ -1,0 +1,34 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": [
+    "Only the default Typst packages. Dependabot keeps Python and the GitHub Actions (dependabot.yml).",
+    "Do not extend config:recommended: it is not needed, and enabledManagers must stay as it is.",
+    "tests/test_renovate_config_gate.py runs the patterns on the real files."
+  ],
+  "enabledManagers": ["custom.regex"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "DEFAULT_PACKAGES",
+      "managerFilePatterns": ["/^typsphinx/typst_deps\\.py$/"],
+      "matchStrings": [
+        "PreviewPackage\\(spec=\"@preview/(?<depName>[a-z-]+):(?<currentValue>[0-9.]+)\""
+      ],
+      "packageNameTemplate": "preview/{{{depName}}}",
+      "datasourceTemplate": "typst"
+    },
+    {
+      "customType": "regex",
+      "description": "The version table of the user guide",
+      "managerFilePatterns": ["/^docs/source/user_guide/templates\\.rst$/"],
+      "matchStrings": [
+        "\\* - (?<depName>[a-z-]+)\\n     - (?<currentValue>[0-9.]+)\\n"
+      ],
+      "packageNameTemplate": "preview/{{{depName}}}",
+      "datasourceTemplate": "typst"
+    }
+  ],
+  "vulnerabilityAlerts": { "enabled": false },
+  "semanticCommits": "enabled",
+  "commitMessageTopic": "Typst package {{depName}}"
+}

@@ -2,7 +2,7 @@
 #
 # Minimal two-document project used by the S01 gate to prove (a) that BOTH a
 # master document and an included document carry the
-# @preview/diagraph:0.3.7 import, and (b) that DOT containing every
+# @preview/diagraph import, and (b) that DOT containing every
 # R013-hazardous character survives escape_typst_string() into a render()
 # call that typst.compile() accepts.
 
