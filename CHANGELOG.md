@@ -7,7 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Planned for Future Releases
+- Index generation
+- Pre-commit hooks
+- Additional Typst Universe template integration
+
+## [1.0.1] - 2026-12-27
+
+1.0.1 fixes the PDF output. No setting has changed, so `conf.py` can stay as it is. Many
+documents that aborted the PDF build now build, and content that was missing without a
+warning is now printed.
+
+Documents that already built can look different:
+
+- Line breaks and page breaks can move. Images and footnotes that were missing now take
+  space, large diagrams are scaled down, and descriptions of parameters can get longer.
+- Footnote numbers can change. Footnotes in headings, captions and table headers could be
+  counted more than once, and some footnotes were not counted at all.
+
+One change can stop a build that worked: raw Typst in the captions of code blocks, in
+`parsed-literal` blocks and in `acks` lists was printed as source and now runs. Raw Typst
+that starts with `#` must be written differently there; see "Code and literals" below.
+
 ### Fixed
+
+#### Images and diagrams
 - Graphviz diagrams that do not fit are no longer cut off in the PDF. A diagram wider
   than the space it is in, or taller than the page, is now scaled down to fit, with its
   proportions and its caption kept. Diagrams that already fit look the same as before.
@@ -26,48 +50,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `expected comma` when the image also has a `:name:`.
 - An image with an id after text in a field list or a definition term, for example
   MyST's `![](icon.png){#icon}`, no longer aborts the PDF build with
-  `cannot apply unary '+' to content`.
-- Tables can now hold every kind of content. In a table cell, figures and Graphviz
-  diagrams with a caption, admonitions with a title, definition lists, glossaries,
-  citations, function signatures and a table after text in a list item aborted the PDF
-  build; the text of a footnote was missing, and an option list printed its descriptions
-  before its options. A footnote in a table caption works as well. A cell that holds only
-  a comment or raw content for another format now stays empty.
+  `cannot apply unary '+' to content` or `expected comma`.
+- A reference to an image in the caption or legend of a figure no longer aborts the PDF
+  build with `label ... does not exist`. The same goes for a Graphviz diagram in a legend
+  and for a field list with a target in front of it
+  ([#237](https://github.com/YuSabo90002/typsphinx/issues/237)).
+
+#### Tables
+- Table cells can now hold every kind of content. Figures and Graphviz diagrams with a
+  caption, admonitions with a title, definition lists, glossaries, citations, function
+  signatures and a table after text in a list item aborted the PDF build with errors such
+  as `expected comma` or `unclosed delimiter`. A footnote in a table caption aborted it
+  too, and so did a cell that holds only a comment or raw content for another format; such
+  a cell now stays empty. The text of a footnote in a cell is no longer missing, and an
+  option list no longer prints its descriptions before its options
+  ([#238](https://github.com/YuSabo90002/typsphinx/issues/238)).
   One limit remains: a captioned figure, table or code block in the header row of a table
   that is longer than a page is counted again on each page, which shifts the numbers
-  after it.
-- Subscripts, superscripts, footnote references, inline targets, `:index:`, `:envvar:`,
-  `:pep:` and inline raw Typst roles can now stand anywhere in a line of text. In
-  definition terms, field and `:param:` descriptions, list items, headings, captions,
-  titles and other places they aborted the PDF build with errors such as
-  `expected semicolon or line break` or `expected comma`.
-  Emphasis, strong and literal text in a field name no longer abort it either.
-- The text of an inline target, for example ``_`this text` ``, now appears in the PDF. It
-  was silently missing everywhere. `:index:`, `:envvar:` and `:pep:` no longer leave a
-  gap in front of their text.
-- An admonition with a title inside another admonition, a note or a topic no longer
-  replaces the title of the outer one.
-- A list that begins with a nested list, followed by more text in the same item, no
-  longer aborts the PDF build.
+  after it ([#243](https://github.com/YuSabo90002/typsphinx/issues/243)).
+- The header row of a table that is longer than a page can now hold anything that is
+  referred to: targets, footnotes, citations, glossaries, function signatures, and figures,
+  tables and code blocks with a `:name:`. A reference to it aborted the PDF build, for
+  example with `label ... occurs multiple times`. The text of a footnote was missing, and
+  its mark got a new number on each page. The note is now printed once, where the table
+  starts, and each page shows its mark with the same number.
+
+#### Footnotes, citations and references
 - Citations, footnotes, inline targets and images with an id now work in section
   headings. A citation aborted the PDF build with `label ... occurs multiple times`, and
   so did a reference to a target or an image. A footnote was printed on the contents page
   and again below the heading; it is now printed once, on the page of the heading, and
-  the contents page shows its mark with the same number.
-- The header row of a table that is longer than a page can now hold anything that is
-  referred to: targets, footnotes, citations, glossaries, function signatures, and figures,
-  tables and code blocks with a `:name:`. A reference to it aborted the PDF build, and a
-  footnote was printed again on each page under a new number. The note is now printed
-  once, where the table starts, and each page shows its mark with the same number.
-- A reference to an image in the caption or legend of a figure no longer aborts the PDF
-  build with `label ... does not exist`. The same goes for a Graphviz diagram in a legend
-  and for a field list with a target in front of it.
+  the contents page shows its mark with the same number
+  ([#237](https://github.com/YuSabo90002/typsphinx/issues/237)).
 - Captions with citations, footnotes or targets now work with a template that prints a
   list of figures or tables.
-- A footnote now looks the same wherever it is cited first. A definition list, an option
-  list, a glossary or an admonition with a title in a footnote aborted the PDF build or
-  printed Typst code when the footnote was cited in a term or in a title. In a glossary
-  term, the whole entry was missing without a warning.
+- A footnote now works wherever it is cited first, also when it contains a definition list,
+  an option list, a glossary or an admonition with a title. Such a footnote aborted the PDF
+  build when it was first cited in a definition term or a field list, and could print Typst
+  code when it was cited in a title. In a glossary, the term that cited it could be missing
+  without a warning.
 - A footnote cited inside another footnote is now always printed. When the outer footnote
   stood near the end of a page, the inner one could be missing from the PDF without a
   warning.
@@ -75,59 +96,76 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stands directly behind it.
 - In MyST documents, a reference to a span or a literal with an id, such as
   `[text]{#id}`, no longer aborts the PDF build with `label ... does not exist`.
-- `parsed-literal` blocks and the captions of `code-block` and `literalinclude` now show
-  their markup in the PDF. They were printed as plain text: images, the text of footnotes
-  and the explanations of abbreviations were missing without a warning, links, bold and
-  italic text had no effect, and formulas were printed as source. A reference to a target
-  in them aborted the PDF build with `label ... does not exist`. The background, line
-  numbers, highlighted lines, syntax colors and language badge of the blocks stay as they
-  were. Code blocks without markup do not change.
-  Documents that have images or footnotes in these places can get other page breaks and
-  footnote numbers. Raw Typst in these places, for example from a role or a
-  substitution, was printed as source and now runs, as it does in a paragraph.
 - `:download:` no longer prints the warning `Reference node has empty URL`. Its text is
   in the PDF as before. The warning still appears for other references without a URL.
+
+#### Inline markup and admonitions
+- Subscripts, superscripts, footnote references, inline targets, `:index:`, `:envvar:`,
+  `:pep:` and inline raw Typst can now stand anywhere in a line of text. In definition terms
+  and field and `:param:` descriptions they aborted the PDF build with
+  `expected semicolon or line break`, `expected comma` or
+  `cannot apply unary '+' to content`. Some also did so in list items, headings and titles,
+  and inline raw Typst even in a paragraph. Emphasis, strong and literal text in a field
+  name no longer abort the build either
+  ([#236](https://github.com/YuSabo90002/typsphinx/issues/236)).
+- The text of an inline target, for example ``_`this text` ``, now appears in the PDF. It
+  was missing without a warning in paragraphs, headings, table cells and most other places.
+  `:index:`, `:envvar:` and `:pep:` no longer leave a gap in front of their text.
+- An admonition with a title inside another admonition, a note or a topic no longer
+  replaces the title of the outer one.
+- In MyST documents, bold text inside bold text and italic text inside italic text, such as
+  `**a __b__ c**`, no longer abort the PDF build with `unclosed delimiter`.
+
+#### Code and literals
+- Markup in `parsed-literal` blocks and in the captions of `code-block` and
+  `literalinclude` now works in the PDF. Links, bold and italic text had no effect, and
+  formulas were printed as source. Images, the text of footnotes and the explanations of
+  abbreviations were missing without a warning. A reference to a target in these places
+  aborted the PDF build with `label ... does not exist`. The background, line numbers,
+  highlighted lines, syntax colors and language badge stay as they were
+  ([#235](https://github.com/YuSabo90002/typsphinx/issues/235)).
+  **Raw Typst in these places was printed as source and now runs as Typst code.** Code that
+  starts with `#`, such as `#text(red)[Note]`, therefore aborts the PDF build with
+  ``the character `#` is not valid in code``. Leave out the `#`, as in `text(red)[Note]`, or
+  put everything in square brackets, as in `[#text(red)[Note]]`. Typst markup such as
+  `*Note*` needs the brackets too.
+- The variable part of `:samp:` and `:file:`, for example `name` in ``:samp:`print {name}` ``,
+  is now in italics. Nothing in the PDF showed which part to replace
+  ([#247](https://github.com/YuSabo90002/typsphinx/issues/247)).
+- Inline code that goes over a line end in the source is no longer broken at that place in
+  the PDF. The line end is now printed as a space, as in HTML. This includes roles such as
+  `:samp:`, `:file:`, `:program:` and `:command:`, types in field lists, and the captions of
+  code blocks. `parsed-literal` and code blocks keep their line ends
+  ([#250](https://github.com/YuSabo90002/typsphinx/issues/250)).
+
+#### Lists, terms and fields
+- A list that begins with a nested list, followed by more text in the same item, no
+  longer aborts the PDF build.
 - A glossary entry with several terms now shows all of them, each on its own line above the
   definition. Only the last term was in the PDF, without a warning, and a `:term:`
   reference to one of the others aborted the build with `label ... does not exist`
   ([#245](https://github.com/YuSabo90002/typsphinx/issues/245)).
 - In MyST documents, a term with several definitions now shows all of them. Only the first
   one was in the PDF, without a warning.
-- The names in an `acks` list now keep their markup. Images, the text of footnotes, links
-  and bold or italic text were missing without a warning, formulas were printed as source,
-  comments were printed, and a reference to a target in the list aborted the PDF build. The
-  list is still printed as one sentence; if an entry holds more than paragraphs, for
-  example a nested list, it is now printed as a bullet list. Raw Typst in a name was
-  printed as source and now runs, as it does in a paragraph
+- The names in an `acks` list now keep their markup. Links, bold and italic text had no
+  effect, formulas were printed as source, and comments were printed. Images and the text of
+  footnotes were missing without a warning. A reference to a target in the list aborted the
+  PDF build. The list is still printed as one sentence; if an entry holds more than
+  paragraphs, for example a nested list, it is now printed as a bullet list. Raw Typst in a
+  name now runs too; for code that starts with `#`, see "Code and literals" above
   ([#246](https://github.com/YuSabo90002/typsphinx/issues/246)).
-- The variable part of `:samp:` and `:file:`, for example `name` in ``:samp:`print {name}` ``,
-  is now in italics. Nothing in the PDF showed which part to replace
-  ([#247](https://github.com/YuSabo90002/typsphinx/issues/247)).
 - The description of a single `:param:`, `:returns:`, `:raises:` or similar field can now
-  hold lists, code blocks, tables, images, admonitions and every other block. A list or
-  another block in it aborted the PDF build with errors such as
-  `expected semicolon or line break`, also in docstrings read by autodoc. Several
-  paragraphs in such a description were joined without a space between them; they are now
-  separate paragraphs. The first one stays on the line of the field name, and everything
-  else stands below it. Documents with such descriptions get longer, so page breaks can
-  change. With several parameters, an `image` directive or a raw Typst block behind text now
-  stands on its own line. Paragraphs in which another extension puts blocks work as well
+  hold lists, code blocks, tables, images, admonitions and every other block, also in
+  docstrings read by autodoc. A list or another block aborted the PDF build with errors such
+  as `expected semicolon or line break`, and several paragraphs were joined without a space.
+  The first paragraph now stays on the line of the field name, and everything else stands
+  below it. With several parameters, an `image` directive or a raw Typst block behind text
+  now stands on its own line. Paragraphs in which another extension puts blocks work as well
   ([#249](https://github.com/YuSabo90002/typsphinx/issues/249)).
-- Inline code that goes over a line end in the source is no longer broken at that place in
-  the PDF. The line end is now printed as a space, as in HTML. This includes roles such as
-  `:samp:`, `:file:`, `:program:` and `:command:`, types in field lists, and the captions of
-  code blocks. `parsed-literal` and code blocks keep their line ends
-  ([#250](https://github.com/YuSabo90002/typsphinx/issues/250)).
-- In MyST documents, bold text inside bold text and italic text inside italic text, such as
-  `**a __b__ c**`, no longer abort the PDF build with `unclosed delimiter`.
 
-Because of these footnote fixes, footnote numbers, line breaks and page breaks can change
-in documents that already built.
-
-### Planned for Future Releases
-- Index generation
-- Pre-commit hooks
-- Additional Typst Universe template integration
+### Documentation
+- The Diagrams page of the user guide has a new section, "Size". It explains when a diagram
+  is scaled down and what helps when its text gets too small.
 
 ## [1.0.0] - 2026-12-12
 
@@ -1812,6 +1850,7 @@ untouched.
 
 ---
 
+[1.0.1]: https://github.com/YuSabo90002/typsphinx/releases/tag/v1.0.1
 [1.0.0]: https://github.com/YuSabo90002/typsphinx/releases/tag/v1.0.0
 [0.10.0]: https://github.com/YuSabo90002/typsphinx/releases/tag/v0.10.0
 [0.9.8]: https://github.com/YuSabo90002/typsphinx/releases/tag/v0.9.8
@@ -1839,4 +1878,4 @@ untouched.
 [0.2.1]: https://github.com/YuSabo90002/typsphinx/releases/tag/v0.2.1
 [0.2.0]: https://github.com/YuSabo90002/typsphinx/releases/tag/v0.2.0
 [0.1.0b1]: https://github.com/YuSabo90002/typsphinx/releases/tag/v0.1.0b1
-[Unreleased]: https://github.com/YuSabo90002/typsphinx/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/YuSabo90002/typsphinx/compare/v1.0.1...HEAD
