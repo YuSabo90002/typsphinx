@@ -1,0 +1,56 @@
+{
+  "canonical_project_dir": ".project",
+  "command": "verify-landed",
+  "head": "ca9af17d82323f30b9e1305516c1e3a45d5ac6e7",
+  "project_dir": ".project",
+  "tasks": [
+    {
+      "classification": "proven-landed",
+      "command": "reconcile",
+      "history": {
+        "branch": "gsd-path/M010",
+        "candidates": [
+          {
+            "base": "af7b9cca92e8f3eafdaed6530e08aae77fcd7ade",
+            "commit": "0422d92849da070ad7cf0d04b0d4eaaf4ea309ca",
+            "valid": true
+          }
+        ],
+        "head": "ca9af17d82323f30b9e1305516c1e3a45d5ac6e7",
+        "subject": "T001: Prepare the 1.0.1 version, changelog section and release gates"
+      },
+      "landed_commit": "0422d92849da070ad7cf0d04b0d4eaaf4ea309ca",
+      "reasons": [],
+      "task": {
+        "base": "af7b9cca92e8f3eafdaed6530e08aae77fcd7ade",
+        "id": "T001",
+        "status": "done",
+        "task_file": ".project/tasks/T001-release-1-0-1.md"
+      }
+    },
+    {
+      "classification": "proven-landed",
+      "command": "reconcile",
+      "history": {
+        "branch": "gsd-path/M010",
+        "candidates": [
+          {
+            "base": "9d27b5f384496a29261bdc7d5642e0671a196ef5",
+            "commit": "2409fb6dcc1d9c4a650cd4acacb578a2b49016b6",
+            "valid": true
+          }
+        ],
+        "head": "ca9af17d82323f30b9e1305516c1e3a45d5ac6e7",
+        "subject": "T002: Fix wave 1 cycle 1 review findings in T001"
+      },
+      "landed_commit": "2409fb6dcc1d9c4a650cd4acacb578a2b49016b6",
+      "reasons": [],
+      "task": {
+        "base": "9d27b5f384496a29261bdc7d5642e0671a196ef5",
+        "id": "T002",
+        "status": "done",
+        "task_file": ".project/tasks/T002-fix-wave-1-cycle-1.md"
+      }
+    }
+  ]
+}
