@@ -1,0 +1,32 @@
+{
+  "canonical_project_dir": ".project",
+  "command": "verify-landed",
+  "head": "13a446569a366ac788793289f2282c5aa3d2dc81",
+  "project_dir": ".project",
+  "tasks": [
+    {
+      "classification": "proven-landed",
+      "command": "reconcile",
+      "history": {
+        "branch": "gsd-path/M009",
+        "candidates": [
+          {
+            "base": "f8c09009f92b4767de246de587913f9e84adb9d0",
+            "commit": "a72f6210a8590c8f85de3ef15ff5b6a08bcf02a4",
+            "valid": true
+          }
+        ],
+        "head": "13a446569a366ac788793289f2282c5aa3d2dc81",
+        "subject": "T001: Run the tests with four workers and split the Windows jobs"
+      },
+      "landed_commit": "a72f6210a8590c8f85de3ef15ff5b6a08bcf02a4",
+      "reasons": [],
+      "task": {
+        "base": "f8c09009f92b4767de246de587913f9e84adb9d0",
+        "id": "T001",
+        "status": "done",
+        "task_file": ".project/tasks/T001-ci-parallel-tests.md"
+      }
+    }
+  ]
+}
