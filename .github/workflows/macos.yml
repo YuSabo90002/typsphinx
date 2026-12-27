@@ -37,7 +37,7 @@ jobs:
         # Force Sphinx colour, as in ci.yml (tox passes FORCE_COLOR through)
         env:
           FORCE_COLOR: "1"
-        run: uv run tox -e py314
+        run: uv run tox -e py314 -- tests/ --shard 1/1
 
       - name: Upload test results
         uses: actions/upload-artifact@v7

@@ -79,7 +79,7 @@ jobs:
           fi
 
       - name: Run tests
-        run: uv run pytest tests/ -v
+        run: uv run pytest -n 4 --dist loadfile tests/ -v
 
       - name: Run linters
         run: |
