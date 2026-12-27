@@ -30,6 +30,15 @@ Walkthrough:
 2. Look for a topic, for example tables, and find its fixes under one heading.
 3. Open the changelog page in HTML and the same section in the PDF; headings, code and links are shown correctly.
 
+## Wave 2 — fix wave 1 cycle 1 review findings
+
+Goal: Repair the blocking findings of the wave 1 cycle 1 review without changing source task contracts.
+Review depth: full
+
+| Task | Title | Deps | Files |
+|------|-------|------|-------|
+| T002 | Fix wave 1 cycle 1 review findings in T001 | T001 | CHANGELOG.md, README.md, pyproject.toml, tests/test_release_1_0_0_docs_gate.py, tests/test_release_1_0_1_docs_gate.py, uv.lock |
+
 ## Intent coverage
 
 | Criterion | Task | Acceptance |
