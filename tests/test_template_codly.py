@@ -19,7 +19,13 @@ from pathlib import Path
 
 import pytest
 
-from typsphinx.typst_deps import render_default_deps
+from typsphinx.typst_deps import DEFAULT_PACKAGES, render_default_deps
+
+VERSIONS = {package.name: package.version for package in DEFAULT_PACKAGES}
+CODLY_IMPORT = f'#import "@preview/codly:{VERSIONS["codly"]}" as codly'
+CODLY_LANGUAGES_IMPORT = (
+    f'#import "@preview/codly-languages:{VERSIONS["codly-languages"]}": *'
+)
 
 
 class TestTemplateCodelyIntegration:
@@ -52,8 +58,8 @@ class TestTemplateCodelyIntegration:
             '#import "/_typsphinx/deps.typ": *' in template_content
         ), "Template should import the shared /_typsphinx/deps.typ"
         assert (
-            '#import "@preview/codly:2.0.0" as codly' in deps_content.splitlines()
-        ), "deps.typ should import codly 2.0.0 as a module"
+            CODLY_IMPORT in deps_content.splitlines()
+        ), "deps.typ should import codly as a module"
 
     def test_template_imports_codly_languages(self, deps_content):
         """
@@ -63,8 +69,8 @@ class TestTemplateCodelyIntegration:
         Design 3.5: codly-languages provides comprehensive language support
         """
         assert (
-            '#import "@preview/codly-languages:0.1.10": *' in deps_content
-        ), "deps.typ should import codly-languages 0.1.10 from Typst Universe"
+            CODLY_LANGUAGES_IMPORT in deps_content
+        ), "deps.typ should import codly-languages from Typst Universe"
 
     def test_template_initializes_codly(self, deps_content):
         """
@@ -112,14 +118,12 @@ class TestTemplateCodelyIntegration:
         Test that codly configuration appears in correct order in deps.typ.
 
         Expected order:
-        1. #import "@preview/codly:2.0.0" as codly
-        2. #import "@preview/codly-languages:0.1.10"
+        1. #import "@preview/codly:..." as codly
+        2. #import "@preview/codly-languages:..."
         3. show: codly.lang-set_(languages: codly-languages)
         """
-        codly_import_pos = deps_content.find('#import "@preview/codly:2.0.0" as codly')
-        languages_import_pos = deps_content.find(
-            '#import "@preview/codly-languages:0.1.10'
-        )
+        codly_import_pos = deps_content.find(CODLY_IMPORT)
+        languages_import_pos = deps_content.find(CODLY_LANGUAGES_IMPORT)
         config_pos = deps_content.find(
             "show: codly.lang-set_(languages: codly-languages)"
         )

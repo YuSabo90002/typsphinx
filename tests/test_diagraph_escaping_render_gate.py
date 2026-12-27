@@ -13,7 +13,7 @@ establish:
    master-document path, owned by ``template_engine.py``) and
    ``included.typ`` (the included-document path, owned by ``writer.py``)
    must each import the shared ``/_typsphinx/deps.typ``, which declares
-   ``@preview/diagraph:0.3.7``. The included half is the one that regresses
+   ``@preview/diagraph``. The included half is the one that regresses
    silently if only ``template_engine.py`` were patched -- Typst's
    ``#include()`` does not inherit imports from the parent file, so each
    emitted file must re-declare its own.
@@ -44,6 +44,8 @@ from pathlib import Path
 
 import pytest
 
+from typsphinx.typst_deps import DEFAULT_PACKAGES
+
 try:
     import typst
 
@@ -59,11 +61,12 @@ except ImportError:
     PYPDF_AVAILABLE = False
 
 # The diagraph package coordinate that must appear at every emission path.
-# Kept as one literal so a version bump fails here loudly rather than
-# half-matching. tests/test_preview_version_sync.py owns the single source
+# Only the version comes from the package definitions.
+# tests/test_preview_version_sync.py owns the single source
 # itself; this module only asserts the coordinate reaches OUTPUT, through
 # the generated `_typsphinx/deps.typ` every emitted file imports.
-DIAGRAPH_IMPORT = '#import "@preview/diagraph:0.3.7": render'
+DIAGRAPH_VERSION = {p.name: p.version for p in DEFAULT_PACKAGES}["diagraph"]
+DIAGRAPH_IMPORT = f'#import "@preview/diagraph:{DIAGRAPH_VERSION}": render'
 DEPS_IMPORT_LINE = '#import "/_typsphinx/deps.typ": *'
 
 # Diagram-label sentinels asserted in the extracted PDF text. Each is the

@@ -1,5 +1,5 @@
 // User-supplied deps.typ for the typst_dependencies override fixture:
-// the generated default with gentle-clues pinned to 1.3.0.
+// the generated default with older versions, pinned on purpose.
 #import "@preview/codly:2.0.0" as codly
 #import "@preview/codly-languages:0.1.10": *
 #import "@preview/mitex:0.2.7": mi, mitex

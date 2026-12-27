@@ -51,6 +51,9 @@ from pathlib import Path
 import pytest
 
 from typsphinx.translator import escape_typst_string
+from typsphinx.typst_deps import DEFAULT_PACKAGES
+
+DIAGRAPH_VERSION = {p.name: p.version for p in DEFAULT_PACKAGES}["diagraph"]
 
 try:
     import typst
@@ -392,7 +395,7 @@ class TestGraphvizRenderGate:
         for engine in ("neato", "dot"):
             source = tmp_path / f"differential_{engine}.typ"
             source.write_text(
-                '#import "@preview/diagraph:0.3.7": render\n'
+                f'#import "@preview/diagraph:{DIAGRAPH_VERSION}": render\n'
                 f'#render("{escaped_dot}", engine: "{engine}")\n',
                 encoding="utf-8",
             )

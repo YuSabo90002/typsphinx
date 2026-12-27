@@ -3,9 +3,9 @@ id: T001
 title: Update the Typst packages, add Renovate and fetch packages before the tests
 wave: 1
 deps: []
-status: pending
-agent: null
-base: null
+status: done
+agent: build_T001
+base: e36794e7c4f2ad2956db9b6aee95126f99511bca
 worktree: null
 task_branch: null
 files:
@@ -102,3 +102,56 @@ Heavy: no
 ## Log
 
 - 2026-12-27 — planner: created from the approved intent, the codebase evidence and Windows run 52081651553; no work done yet.
+- 2026-12-27 — coder build_T001: implemented from the prototype. Linux, Python 3.14, typst-py 0.15.2. Experiments ran in clones under `/tmp/m011-coder.1Mi5`.
+  - **Changed against the prototype**: a package that keeps failing no longer stops the others (the rest is skipped after a second one); only `failed to download/decompress/load package` is tried again; the warning cannot crash pytest under `python -W error`; `.rst` fixtures are read too; the fetch ignores system fonts (0.13 s instead of 0.7 s for eleven packages); import lines are written out in the derived tests; the Renovate gate pins the list of top-level keys; the DOT quote is compared with a real build; new norm gate.
+  - **Full suite**, `-n 4 --dist loadfile`, final code, cache empty before the fetch: 5456 passed, 7 skipped, 138 s. Verify command without its sync: 191 passed, 6 skipped (no `dot` binary); black, ruff, mypy clean.
+  - **AC1**: bar heights in points, measured from the drawn outline. A rendered page was looked at with both versions.
+
+    | Formula | mitex 0.2.7 | mitex 0.2.8 |
+    |---|---|---|
+    | `\lVert x \rVert` | two single bars, 11.0 | one double bar, 11.0 |
+    | `\bigl\lVert` | two single bars, 11.0 | 13.2 |
+    | `\left\lVert`, nested fraction | two single bars, 11.0 | 27.5 |
+    | `\Biggl\lVert` | two single bars, 11.0 | 33.0 |
+    | `\|` / `\left\|` with fraction | double, 11.0 / 27.5 | the same outlines and positions |
+    | `gather*` | build stops, `unknown environment: \gather*` | both lines |
+
+    Pages at 120 ppi with old and new versions, same sources: docs 166, basic 4, advanced 9, charged-ieee 2 and 2 pages; 0 different.
+  - **AC3**, versions changed in only the two files, full suite: invented later versions (codly 2.0.1, codly-languages 0.1.11, mitex 0.10.20, gentle-clues 1.3.40, diagraph 0.3.10, which are copies of the real packages in a scratch cache) 5456 passed, 7 skipped. With mitex 0.2.7, diagraph 0.3.7 and gentle-clues 1.3.1, 11 tests fail, all on purpose: ten in the norm gate and the DOT quote. diagraph 0.3.7 alone fails only the DOT quote, because the documentation quotes the new text.
+
+    | Change | Fails in |
+    |---|---|
+    | package missing; order changed | `test_preview_version_sync.py`, `test_renovate_config_gate.py` |
+    | version `0.2`; version `v0.2.8` | the same, `test_deps_contract_docs_gate.py`, `test_template_mitex.py` and more |
+    | import items changed | `test_preview_version_sync.py`, `test_deps_contract_docs_gate.py`, `test_template_mitex.py` |
+    | table differs from the module | `test_deps_contract_docs_gate.py`, `test_renovate_config_gate.py` |
+    | pin in `template_engine.py`; pin in an example | `test_preview_version_sync.py` |
+
+  - **AC4**: Renovate 45.55.1 `--platform=local --dry-run=lookup` on a clone with the old versions: only the regex manager, 2 files, 10 dependencies (the five packages in each). Updates: mitex 0.2.8 on `renovate/mitex-0.x`, gentle-clues 1.3.3 on `renovate/gentle-clues-1.x`, diagraph 0.3.8 on `renovate/diagraph-0.x`, each in both files; codly and codly-languages none; 3 branches. The strict config validator passes. `git diff .github/dependabot.yml` is empty.
+  - **AC5**: `test_renovate_config_gate.py` fails for: single quotes around a spec; names in the table as literals; another indentation of a version in the table; `github-actions` added to `enabledManagers`; `extends`; security alerts on; `automerge`.
+  - **AC6**: list of all files and times in the package cache after the fetch and after the full run with four workers: identical. Packages: charged-ieee 0.1.4, codly 1.3.0 and 2.0.0, codly-languages 0.1.10, diagraph 0.3.7 and 0.3.8, elembic 1.1.1, example 0.1.0, gentle-clues 1.3.0 and 1.3.3, linguify 0.5.0, mitex 0.2.7 and 0.2.8.
+  - **AC7**: real runs under `unshare -rn`. Empty cache: 22 tests that need no package pass, one warning, also with four workers. Filled cache: the norm and smoke gates pass. One test with a filled cache, five runs each: 0.31 to 0.32 s with the hook, 0.16 to 0.17 s without.
+  - **AC8**: `test_release_1_0_1_docs_gate.py` passes with the new `### Changed` entry and fails when a planned item or the heading is removed.
+- 2026-12-27 — orchestrator Verify (sidecar gsd-path-verify/task-t001-verify): pass, exit 0; output tail:
+  ```
+   + sphinxcontrib-devhelp==2.0.0
+   + sphinxcontrib-htmlhelp==2.1.0
+   + sphinxcontrib-jsmath==1.0.1
+   + sphinxcontrib-qthelp==2.0.0
+   + sphinxcontrib-serializinghtml==2.0.0
+   + sphinxext-opengraph==0.13.0
+   + tomli-w==1.2.0
+   + tox==4.71.1
+   + tox-uv==1.40.1
+   + tox-uv-bare==1.40.1
+   + twine==7.0.0
+   + types-docutils==0.23.0.20261122
+   + typing-extensions==4.16.0
+   + typsphinx==1.0.1 (from file:///home/yuta/.gsd-path/projects/4018706f853274cd7713143cf7ba094e230867e5ad2bfc5891d0cd69027eb98b/4b529697c911aff5766d6b9c03f122ba2ed9565d87a00e2f51ea62f3fd0642ec/verify/task-t001-verify)
+   + typst==0.15.2
+   + urllib3==2.7.0
+   + uv==0.13.6
+   + virtualenv==21.5.1
+  All done! ✨ 🍰 ✨
+  437 files would be left unchanged.
+  ```

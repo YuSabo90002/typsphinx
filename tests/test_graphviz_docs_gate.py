@@ -85,6 +85,7 @@ import re
 import shutil
 import subprocess
 import sys
+import textwrap
 from pathlib import Path
 
 import pytest
@@ -389,14 +390,31 @@ class TestPublishedGraphvizProse:
         page must not claim the build succeeds or that an in-page error
         block appears)."""
         text = self._page_text()
-        assert "diagraph error: syntax error in line 2 near" in text, (
+        assert "diagraph error: error: syntax error in line 2 near" in text, (
             "diagrams.rst no longer quotes Graphviz's own verbatim "
-            "`Diagraph error: syntax error` diagnostic."
+            "`Diagraph error: Error: syntax error` diagnostic."
         )
         assert "fails the whole pdf build" in text, (
             "diagrams.rst no longer states that malformed DOT fails the "
             "whole PDF build rather than degrading in-page."
         )
+
+    def test_quoted_malformed_dot_error_equals_a_real_build(self, tmp_path):
+        """The two quoted lines are exactly what a PDF build prints."""
+        page = DIAGRAMS_RST_PATH.read_text(encoding="utf-8")
+        match = re.search(r"diagnostic, for example::\n\n((?:   .+\n)+)", page)
+        assert match is not None, "diagrams.rst no longer quotes the error."
+        quote = textwrap.dedent(match[1])
+        source_dir = REPO_ROOT / "tests" / "fixtures" / "graphviz_malformed_dot_gate"
+        result = subprocess.run(
+            [sys.executable, "-m", "sphinx", "-q", "-b", "typstpdf"]
+            + [str(source_dir), str(tmp_path / "out"), "-d", str(tmp_path / "trees")],
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        assert result.returncode != 0
+        assert f": {quote}" in result.stderr, result.stderr
 
     def test_page_states_html_remains_sphinx_ext_graphviz_job(self):
         """The page states HTML output remains sphinx.ext.graphviz's job and

@@ -27,6 +27,8 @@ from pathlib import Path
 
 import pytest
 
+from typsphinx.typst_deps import DEFAULT_PACKAGES
+
 try:
     import typst
 
@@ -130,11 +132,12 @@ def test_preview_smoke_all_four_packages_compile(preview_smoke_dir, temp_build_d
             f"D-06 unconditional-preamble regression:\n{index_text}"
         )
     deps_text = (temp_build_dir / "_typsphinx" / "deps.typ").read_text(encoding="utf-8")
+    versions = {package.name: package.version for package in DEFAULT_PACKAGES}
     for expected_import in (
-        '#import "@preview/codly:2.0.0" as codly',
-        '#import "@preview/codly-languages:0.1.10": *',
-        '#import "@preview/mitex:0.2.7": mi, mitex',
-        '#import "@preview/gentle-clues:1.3.1": *',
+        f'#import "@preview/codly:{versions["codly"]}" as codly',
+        f'#import "@preview/codly-languages:{versions["codly-languages"]}": *',
+        f'#import "@preview/mitex:{versions["mitex"]}": mi, mitex',
+        f'#import "@preview/gentle-clues:{versions["gentle-clues"]}": *',
     ):
         assert (
             expected_import in deps_text

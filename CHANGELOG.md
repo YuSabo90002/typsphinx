@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The default Typst packages are updated: `mitex` to 0.2.8, `diagraph` to 0.3.8 (with
+  Graphviz 16.1.0) and `gentle-clues` to 1.3.3. This is what you can notice:
+  - Formulas: `\lVert` and `\rVert` are now one double bar each, which grows with `\left`,
+    `\right`, `\bigl` and `\bigr`. They were two single bars of a fixed height. In
+    `x_\mathrm{a}^\mathrm{b}` both scripts now stand above each other. Lines with such
+    formulas can break differently.
+  - Formulas with `gather*` or `\textperthousand` no longer abort the PDF build.
+  - Diagrams with `:layout: fdp` can place their nodes differently.
+  - A template that pins the previous default version of one of these packages now gets the
+    `template dependency drift` warning. Import `/_typsphinx/deps.typ` instead, or change
+    the version.
+
 ### Planned for Future Releases
 - Index generation
 - Pre-commit hooks

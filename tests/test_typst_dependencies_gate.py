@@ -11,7 +11,7 @@ an error starting ``typst_dependencies:``.
 Every build here is a real ``sys.executable -m sphinx`` subprocess under
 ``LC_ALL=C`` of a tmp copy of ``tests/fixtures/typst_dependencies_override/``,
 whose ``conf.py`` sets ``typst_dependencies = "deps/my-deps.typ"`` -- the
-default ``deps.typ`` with gentle-clues pinned to 1.3.0 instead of 1.3.1.
+default ``deps.typ`` with older versions, among them gentle-clues 1.3.0.
 """
 
 import os

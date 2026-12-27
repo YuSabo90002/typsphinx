@@ -9,6 +9,7 @@ The mitex import lives in the generated shared ``/_typsphinx/deps.typ``
 (``typsphinx.typst_deps.render_default_deps()``), which ``base.typ`` imports.
 """
 
+import re
 from pathlib import Path
 
 import pytest
@@ -50,8 +51,8 @@ class TestTemplateMitexIntegration:
         ), "deps.typ should import mitex package from Typst Universe"
 
         # Verify version specification
-        assert (
-            '#import "@preview/mitex:0.2.7": mi, mitex' in deps_content
+        assert re.search(
+            r'^#import "@preview/mitex:\d+\.\d+\.\d+": mi, mitex$', deps_content, re.M
         ), "mitex import should specify version"
 
     def test_mitex_import_order(self, deps_content):
