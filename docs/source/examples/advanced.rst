@@ -29,11 +29,7 @@ Use the charged-ieee package for IEEE-style papers:
 
    ieee_keywords = ["Machine Learning", "Computer Vision", "AI"]
 
-   # Detailed author information -- moved directly into
-   # typst_template_function["params"]["authors"] below. Declaring params
-   # makes it the COMPLETE parameter set (see :doc:`/user_guide/configuration`'s
-   # Author Information section), so title is also named here explicitly
-   # rather than relying on the typst_documents entry's own value.
+   # Detailed author information
    ieee_authors = [
        {
            "name": "John Doe",
@@ -43,6 +39,7 @@ Use the charged-ieee package for IEEE-style papers:
        },
    ]
 
+   # params holds all arguments of the template function, also the title
    typst_template_function = {
        "name": "ieee",
        "params": {
@@ -240,8 +237,8 @@ page above would render empty.
    ``rgb(primary-color)``, which Typst's ``rgb()`` constructor accepts
    directly.
 
-Conditional Content
--------------------
+Per-Document Templates
+----------------------
 
 Use different templates for different documents:
 
@@ -249,22 +246,32 @@ Use different templates for different documents:
 
 .. code-block:: python
 
-   # Default template for most documents
-   typst_template = "_typst/default.typ"
-
-   # Define multiple documents
+   # The fifth element of an entry names its template
    typst_documents = [
        ("index", "main", "Main Docs", "Team", "typst"),
-       ("paper", "research-paper", "Research Paper", "Authors", "typst"),
+       ("paper", "research-paper", "Research Paper", "Team", "ieee"),
    ]
 
-For document-specific templates, you can use Sphinx's ``per-file`` configuration
-or conditional logic in your template.
+   typst_document_templates = {
+       "ieee": {
+           "package": "@preview/charged-ieee:0.1.4",
+           "template_function": {
+               "name": "ieee",
+               "params": {
+                   "title": "Research Paper",
+                   "authors": [{"name": "John Doe"}],
+               },
+           },
+       },
+   }
+
+``"typst"`` is the template of the whole project, here the default template.
+See the Per-Document Templates section of :doc:`/user_guide/configuration`.
 
 Bibliographies
 --------------
 
-Include bibliographies with BibTeX:
+Write citations and their entries in plain reStructuredText:
 
 **index.rst**:
 
@@ -281,34 +288,8 @@ Include bibliographies with BibTeX:
    .. [Smith2023] Smith, J. (2023). Machine Learning Advances.
                   Journal of AI Research, 15(2), 123-145.
 
-**Custom template with bibliography**:
-
-.. code-block:: typst
-
-   #let project(
-     title: "",
-     authors: (),
-     date: none,
-     toctree_maxdepth: 2,
-     toctree_numbered: false,
-     toctree_caption: "Contents",
-     papersize: "a4",
-     fontsize: 11pt,
-     lang: "en",
-     body
-   ) = {
-     set page(paper: papersize)
-
-     text(20pt, weight: "bold")[#title]
-     v(2em)
-
-     body
-
-     // Bibliography section
-     pagebreak()
-     heading(numbering: none)[References]
-     // Bibliography rendered from .bib file
-   }
+To take the entries from a BibTeX file, use sphinxcontrib-bibtex; see
+:doc:`/user_guide/bibliography`.
 
 Advanced Math
 -------------
@@ -326,28 +307,28 @@ Complex mathematical expressions:
 
    .. math::
 
-      \\mathbf{A} \\mathbf{x} = \\mathbf{b}
+      \mathbf{A} \mathbf{x} = \mathbf{b}
 
-      \\begin{pmatrix}
-      a_{11} & a_{12} \\\\
+      \begin{pmatrix}
+      a_{11} & a_{12} \\
       a_{21} & a_{22}
-      \\end{pmatrix}
-      \\begin{pmatrix}
-      x_1 \\\\ x_2
-      \\end{pmatrix}
+      \end{pmatrix}
+      \begin{pmatrix}
+      x_1 \\ x_2
+      \end{pmatrix}
       =
-      \\begin{pmatrix}
-      b_1 \\\\ b_2
-      \\end{pmatrix}
+      \begin{pmatrix}
+      b_1 \\ b_2
+      \end{pmatrix}
 
    Aligned equations:
 
    .. math::
 
-      \\begin{align}
-      f(x) &= x^2 + 2x + 1 \\\\
+      \begin{align}
+      f(x) &= x^2 + 2x + 1 \\
            &= (x + 1)^2
-      \\end{align}
+      \end{align}
 
 CI/CD Integration
 -----------------
@@ -397,25 +378,6 @@ GitHub Actions workflow for documentation:
            with:
              name: documentation-pdf
              path: docs/_build/pdf/*.pdf
-
-Performance Optimization
-------------------------
-
-For large documentation projects:
-
-**conf.py**:
-
-.. code-block:: python
-
-   # Parallel build
-   import multiprocessing
-   parallel_read_safe = True
-   parallel_write_safe = True
-
-   # Limit depth for faster builds
-   typst_documents = [
-       ("index", "output", "Title", "Author", "typst"),
-   ]
 
 See Also
 --------

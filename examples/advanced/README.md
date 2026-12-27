@@ -5,7 +5,7 @@ This advanced example demonstrates the full capabilities of `typsphinx`, includi
 - Multi-document projects with toctree
 - Advanced mathematics with mitex
 - Cross-references and labels
-- Tables and figures
+- Tables
 - Code highlighting with multiple languages
 - Custom Typst templates (optional)
 
@@ -16,7 +16,7 @@ advanced/
 ├── conf.py                 # Sphinx configuration with advanced options
 ├── index.rst               # Master document with toctree
 ├── chapter1.rst            # Chapter 1: Mathematical content
-├── chapter2.rst            # Chapter 2: Figures and tables
+├── chapter2.rst            # Chapter 2: Tables
 ├── _typst/                 # Typst-owned template directory (typst_template points here)
 │   └── custom.typ          # Example custom Typst template
 ├── README.md               # This file
@@ -158,7 +158,8 @@ Reference equations: `:eq:`equation-name``
 
 ### 4. Tables
 
-Supports list-tables with headers, spanning, and mathematical content:
+Supports list-tables with headers and mathematical content. (Cells that span rows or
+columns need a grid table.)
 
 ```rst
 .. list-table:: Title
@@ -246,6 +247,7 @@ typst_template = '_typst/custom.typ'
 
 # Template parameter mapping (optional)
 # Customize how Sphinx metadata maps to template parameters
+# (the template must declare these names, too)
 # typst_template_mapping = {
 #     'project': 'doc_title',
 #     'author': 'doc_authors',
@@ -258,7 +260,10 @@ typst_template = '_typst/custom.typ'
 # it automatically.
 # (codly, mitex, gentle-clues, ... come from /_typsphinx/deps.typ.)
 # typst_template_package = '@preview/charged-ieee:0.1.4'
-# typst_template_function = 'ieee'
+# typst_template_function = {
+#     'name': 'ieee',
+#     'params': {'title': project, 'authors': [{'name': author}]},
+# }
 ```
 
 See [Configuration Reference](../../docs/source/user_guide/configuration.rst) for complete documentation of all options.
@@ -273,8 +278,9 @@ calls, as shown under [Multi-Document Organization](#1-multi-document-organizati
 
 ### Math Not Rendering
 
-Math is always rendered through the mitex package, which the generated
-`_typsphinx/deps.typ` imports; it must be downloadable from Typst Universe
+Math is rendered through the mitex package, except math with the class
+`typst-native`, which is written as native Typst math. The generated
+`_typsphinx/deps.typ` imports mitex; it must be downloadable from Typst Universe
 (or already cached) when the document is compiled. (The `typst_use_mitex`
 setting was removed in v1.0.0 -- delete it if your `conf.py` still sets it.)
 

@@ -20,6 +20,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - A template that pins the previous default version of one of these packages now gets the
     `template dependency drift` warning. Import `/_typsphinx/deps.typ` instead, or change
     the version.
+- Typst functions that you register for a node with `app.add_node(..., typst=(visit, depart))`
+  now run. Both builders use them, and `typstpdf=(visit, depart)` replaces them for the
+  `typstpdf` builder. If your project or one of its extensions already registers such
+  functions, they had no effect before, so your output can change now. See
+  [Third-Party Extension Nodes](https://typsphinx.readthedocs.io/en/latest/user_guide/configuration.html#third-party-extension-nodes).
+
+### Fixed
+
+- The message for a missing `typst` package no longer names an extra that does not exist. It
+  now says `pip install typst`.
+- The documentation is corrected: statements that did not match typsphinx, and examples that did
+  not build.
 
 ### Planned for Future Releases
 - Index generation
@@ -394,7 +406,7 @@ user-guide page, and removes the inert `typst_debug` configuration value.
   every `:cite:` role and `.. bibliography::` directive into ordinary docutils citation,
   reference and inline nodes that the existing generic visitors handle. Supported
   citing forms are parenthetical `:cite:p:`, textual `:cite:t:`, multi-key
-  `:cite:p:`A,B``, and footnote-style `:footcite:` with `.. footbibliography::`;
+  `` :cite:p:`A,B` ``, and footnote-style `:footcite:` with `.. footbibliography::`;
   entry lists come from `.. bibliography::`, including several independent ones in one
   project and a single list serving citing sites across documents, with label links
   resolving across Typst `#include()` boundaries and across page breaks in the PDF.
@@ -518,7 +530,7 @@ for the uploaded files. Neither change alters typsphinx's installed behaviour.
   (`tests/test_translator_path_quoting_gate.py`), recorded failing against the unfixed
   tree before the fix landed.
 
-## [0.9.6] - 2026-09-20
+## [0.9.6] - 2026-09-22
 
 This release's headline fix is doctest block rendering: a `>>>` example in your documentation now
 renders correctly, and — where it previously sat next to other content in the same container — no
@@ -678,7 +690,7 @@ dependencies; the bundled `@preview` version-sync surface is untouched.
   previously-failing and 9 must-keep-passing image shapes (TEST-05), with 18 of 18 master
   documents compiling.
 
-## [0.9.0] - 2026-08-17
+## [0.9.0] - 2026-08-22
 
 This release lets every `typst_documents` entry choose its own template, Typst Universe package,
 and template-function arguments through the validated `typst_document_templates` registry, instead
@@ -1475,7 +1487,7 @@ untouched.
   - All paragraphs wrapped in `par()` function to mark boundaries
   - Lists use function calls: `list(...)`, `enum(...)`, `terms(...)`
   - Inline code uses `raw()` with string escaping for `+` operator compatibility
-  - Math functions use backtick raw strings: `mi(\`...\`)`, `mitex(\`...\`)`
+  - Math functions use backtick raw strings: ``mi(`...`)``, ``mitex(`...`)``
   - Toctree uses `{...}` scope block for `set` rule isolation
   - Fixes underscores in text being interpreted as subscript markup
   - Fixes special characters requiring escaping in content mode
@@ -1582,7 +1594,7 @@ untouched.
   - Added support for `:dedent:` option (handled automatically by Sphinx during parsing)
   - `:lineno-start:` works with codly's `start` parameter to display custom line numbers
   - Both options work correctly in combination with existing options (`:linenos:`, `:emphasize-lines:`, etc.)
-  - Sphinx now supports 6 out of 8 standard code-block directive options (75%)
+  - typsphinx now supports 6 out of 8 standard code-block directive options (75%)
   - Added 7 comprehensive test cases covering various scenarios
 
 - **Raw Directive Support** ([#25](https://github.com/YuSabo90002/typsphinx/issues/25))
@@ -1738,8 +1750,8 @@ untouched.
 
 - **Mathematical Expressions** (Requirements 4 & 5)
   - **LaTeX math via mitex** (`@preview/mitex:0.2.4`):
-    - Block math: `#mitex(\`...\`)`
-    - Inline math: `#mi(\`...\`)`
+    - Block math: ``#mitex(`...`)``
+    - Inline math: ``#mi(`...`)``
     - Supports LaTeX commands, environments, user-defined macros
   - **Native Typst math**:
     - Block: `$ ... $` with labeled equations

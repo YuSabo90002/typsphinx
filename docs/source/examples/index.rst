@@ -19,5 +19,3 @@ The examples are organized by complexity:
 
 :doc:`advanced`
    Advanced configurations and use cases
-
-All examples are tested and ready to use in your projects.

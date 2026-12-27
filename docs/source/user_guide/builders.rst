@@ -17,7 +17,7 @@ Overview
      - ``.typ`` files
      - Edit Typst markup manually, use external Typst CLI
    * - ``typstpdf``
-     - ``.pdf`` files
+     - ``.pdf`` files, next to the ``.typ`` files
      - Direct PDF generation, CI/CD pipelines
 
 typst Builder
@@ -83,25 +83,27 @@ Usage
 Output
 ~~~~~~
 
-- Generates ``.pdf`` files directly
-- No external tools required
-- Uses typst-py Python bindings
+- Generates one ``.pdf`` file for each ``typst_documents`` entry
+- Also writes everything that the ``typst`` builder writes: the ``.typ``
+  files, ``_typsphinx/`` and ``_template/``
+- Compiles with typst-py, so no Typst CLI is needed
+- Typst downloads the packages that the output uses (such as mitex and codly)
+  during the first build and keeps them in a cache
 
 When to Use
 ~~~~~~~~~~~
 
 - You want PDF output immediately
 - You're running in CI/CD without Typst CLI
-- You want self-contained builds
 - You don't need to edit Typst markup
 
 Advantages
 ~~~~~~~~~~
 
-- **No external dependencies**: Everything runs in Python
-- **Faster setup**: No need to install Typst CLI
-- **Reproducible builds**: Same output across environments
-- **CI/CD friendly**: Works in restricted environments
+- **Simple setup**: ``pip install typsphinx`` is enough, without the Typst CLI
+- **One command**: ``sphinx-build`` writes the PDF
+- **CI/CD friendly**: Needs only Python, and network access for the Typst
+  packages that are not in the cache yet
 
 Configuration
 -------------
@@ -124,10 +126,9 @@ only the wrapper -- it does not govern the entry's content file. With the
 configuration shown above, the builders emit four root-level ``.typ``
 files: wrappers ``main.typ`` and ``api-ref.typ``, and content files
 ``index.typ`` and ``api.typ``, named after the two source documents shown
-above. Both entries use the same registry key -- the reserved ``"typst"``
-key, since neither entry names a fifth element -- so its bundle is copied
-once, one directory down under the reserved output directory, rather than
-adding a root-level file. Under the ``typstpdf`` builder only the wrappers
+above. Both entries name the same registry key, the reserved ``"typst"``,
+so its bundle is copied once, one directory down under the reserved output
+directory, rather than adding a root-level file. Under the ``typstpdf`` builder only the wrappers
 become PDFs: ``main.pdf`` and ``api-ref.pdf``, and no others. See
 :doc:`output_layout` for the full wrapper/content contract.
 

@@ -267,12 +267,10 @@ rewrite: the ``conf.py``/template fragment you have today, and the corrected fra
 it with.
 
 - **Breaking:** the ``typst_authors`` config value is removed. It was pure sugar over the
-  ``typst_template_function`` ``params`` route -- Phase 44.2 measured the two routes producing a
-  byte-identical ``authors:`` value, differing only in the order of named arguments in the emitted
-  call, which is semantically irrelevant in Typst -- and removing it brings the config surface to
-  LaTeX parity, matching ``latex_documents``, which has no facility for supplying an author as a
-  dictionary. A leftover ``typst_authors`` is now an unregistered ``conf.py`` variable, which
-  Sphinx ignores without warning, so author information is lost silently rather than loudly.
+  ``typst_template_function`` ``params`` route: both routes give the same ``authors:`` value.
+  Removing it also matches ``latex_documents``, which cannot take an author as a dictionary
+  either. A leftover ``typst_authors`` has no effect, so the author information is lost. 0.7.1
+  does this without a message; from 0.9.0, the build prints a warning.
 
   .. code-block:: python
 
@@ -287,7 +285,10 @@ it with.
 
   .. code-block:: python
 
-     # New way -- the same dictionary through typst_template_function's params route
+     # New way -- the same dictionary through typst_template_function's params route.
+     # The template must accept a dictionary as an author. The default template
+     # does not, so this needs a template of your own.
+     typst_template = "_typst/custom.typ"
      typst_template_function = {
          "name": "project",
          "params": {
@@ -309,7 +310,7 @@ it with.
   ``typst_elements`` allowlist merge, and the ``toctree_*`` merge) filled in whatever ``params``
   did not name. A project that declares ``params`` to add one key and relies on the auto-derived
   rest now renders with the template's own defaults (empty title, no author) instead of the
-  previous merged result -- write all nine.
+  previous merged result -- name every parameter that your template needs.
 
   .. code-block:: python
 
@@ -324,15 +325,15 @@ it with.
   .. code-block:: python
 
      # New way -- name every parameter the template needs, including the ones that
-     # used to be auto-derived
+     # used to be auto-derived. The template must declare all of them.
+     typst_template = "_typst/custom.typ"
      typst_template_function = {
          "name": "project",
          "params": {
              "title": "My Document",
-             "authors": ({"name": "John Doe"},),
+             "authors": ("John Doe",),
              "date": "2026-08-11",
              "papersize": "a4",
-             "fontsize": 11,
              "lang": "en",
              "toctree_maxdepth": 2,
              "toctree_numbered": False,
@@ -340,6 +341,9 @@ it with.
              "subtitle": "A Technical Report",
          }
      }
+
+  ``fontsize`` is not in the list: it is a Typst length such as ``11pt``, and ``params`` can only
+  pass strings, numbers, booleans, lists and dictionaries. Set the font size in the template.
 
 - **Breaking:** a custom template must now declare ``lang``. The auto-derived ``lang`` reaches
   every non-``typst_package`` template route -- an explicit ``typst_template`` and a
@@ -473,7 +477,7 @@ values, the ``typst`` / ``typstpdf`` builders and the ``/_typsphinx/deps.typ`` c
 Deprecated features are:
 
 1. Announced in the release notes
-2. Warned about at build time wherever typsphinx can detect their use
+2. Warned about at build time, unless the list below says otherwise
 3. Kept working until the next major version, and removed only there
 
 **The pre-1.0 exception.** The 1.0.0 removals -- ``typst_use_mitex``,
@@ -488,7 +492,7 @@ removed in 2.0.0:
   prints a warning);
 - the function-name-only package form -- a ``typst_template_package`` used with
   ``typst_template_function`` as a plain string, or as a dict with no ``params`` key (see
-  :doc:`user_guide/templates`).
+  :doc:`user_guide/templates`). The build does not warn about this form.
 
 Upcoming Features
 -----------------

@@ -121,7 +121,7 @@
 
   // Text styling
   set text(
-    font: "Linux Libertine",
+    font: "Libertinus Serif",
     size: fontsize,
     lang: lang,
   )

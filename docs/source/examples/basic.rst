@@ -58,9 +58,10 @@ Include mathematical expressions:
 
    .. math::
 
-      \\int_0^\\infty e^{-x^2} dx = \\frac{\\sqrt{\\pi}}{2}
+      \int_0^\infty e^{-x^2} dx = \frac{\sqrt{\pi}}{2}
 
-The math is automatically rendered using mitex (LaTeX) or native Typst math.
+The math is LaTeX and is rendered with the mitex package. For Typst's own math
+syntax, see the Native Typst Math section of :doc:`/user_guide/configuration`.
 
 Code Blocks
 -----------
@@ -127,11 +128,11 @@ Include images:
 
    .. figure:: _static/diagram.png
       :width: 80%
-      :align: center
 
-      Figure 1: System Architecture
+      System Architecture
 
-Make sure to create a ``_static/`` directory for your images.
+The path is relative to the document, so ``diagram.png`` lies in a directory
+``_static/`` next to ``index.rst``. Typst writes "Figure 1:" before the caption.
 
 Cross-References
 ----------------
@@ -206,7 +207,7 @@ Here's a complete minimal project:
    ├── source/
    │   ├── conf.py
    │   ├── index.rst
-   │   └── _static/
+   │   └── usage.rst
    └── build/
 
 **conf.py**:
@@ -234,9 +235,7 @@ Here's a complete minimal project:
    .. toctree::
       :maxdepth: 2
 
-      introduction
       usage
-      api
 
    Introduction
    ------------
@@ -249,8 +248,12 @@ Here's a complete minimal project:
    - Feature 2
    - Feature 3
 
-   Quick Example
-   -------------
+**usage.rst**:
+
+.. code-block:: rst
+
+   Usage
+   =====
 
    .. code-block:: python
 

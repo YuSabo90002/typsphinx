@@ -30,7 +30,7 @@ No Graphviz Installation Is Needed
 
 Rendering goes through the Typst ``@preview/diagraph`` package, which carries
 Graphviz itself compiled to WebAssembly. **No system Graphviz installation and no
-``dot`` binary are needed for Typst or PDF output.** That is typsphinx's defining
+dot binary are needed for Typst or PDF output.** That is typsphinx's defining
 guarantee for diagrams: the Typst and PDF builders draw your graphs on a machine
 that has never had Graphviz installed, and the package is fetched and cached by
 Typst like any other ``@preview`` dependency.

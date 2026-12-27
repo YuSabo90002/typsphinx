@@ -55,7 +55,7 @@ We use pytest for testing:
 Test Coverage
 ~~~~~~~~~~~~~
 
-We maintain 90%+ test coverage. When adding new features:
+When adding new features:
 
 1. Write tests first (TDD approach)
 2. Ensure all tests pass
@@ -225,9 +225,9 @@ Use Google-style docstrings:
            ValueError: If node type is unsupported
 
        Example:
-           >>> node = nodes.paragraph()
+           >>> node = nodes.paragraph("", "Hello")
            >>> convert_node(node)
-           '#par[...]'
+           'par({text("Hello")})'
        """
        pass
 
@@ -257,13 +257,16 @@ Project Structure
    typsphinx/
    ├── typsphinx/              # Main package
    │   ├── __init__.py         # Extension entry point
-   │   ├── builder.py          # TypstBuilder
-   │   ├── pdf.py              # TypstPDFBuilder
+   │   ├── builder.py          # TypstBuilder and TypstPDFBuilder
    │   ├── writer.py           # TypstWriter
    │   ├── translator.py       # TypstTranslator
    │   ├── template_engine.py  # Template processing
+   │   ├── template_registry.py  # Templates per document
    │   ├── typst_deps.py       # Typst @preview package versions
-   │   └── templates/          # Default templates
+   │   ├── pdf.py              # PDF compilation with typst-py
+   │   ├── removed_config.py   # Warnings for removed settings
+   │   ├── pathfmt.py          # Paths in messages
+   │   └── templates/          # Default template
    ├── tests/                  # Test suite
    ├── docs/                   # Documentation
    ├── examples/               # Example projects
@@ -295,7 +298,8 @@ For feature requests:
 1. Describe the use case
 2. Explain why it's needed
 3. Suggest implementation approach (optional)
-4. Consider creating an OpenSpec proposal for major features
+
+Use the feature request form on GitHub.
 
 Translations
 ------------
@@ -332,17 +336,6 @@ Community
 
 - **GitHub**: https://github.com/YuSabo90002/typsphinx
 - **Issues**: https://github.com/YuSabo90002/typsphinx/issues
-- **Discussions**: Use GitHub Discussions for questions
-
-Code of Conduct
----------------
-
-We follow the Contributor Covenant Code of Conduct:
-
-- Be respectful and inclusive
-- Welcome newcomers
-- Focus on constructive feedback
-- Respect differing viewpoints
 
 License
 -------

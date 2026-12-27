@@ -28,6 +28,14 @@ The [charged-ieee](https://typst.app/universe/package/charged-ieee/) template fr
 ### Configuration Example
 
 ```python
+project = "Machine Learning Applications in Computer Vision"
+
+# Use the charged-ieee template from Typst Universe
+typst_template_package = "@preview/charged-ieee:0.1.4"
+
+ieee_abstract = "This paper presents novel approaches to machine learning."
+ieee_keywords = ["Machine Learning", "Computer Vision"]
+
 # Author details, as a list of per-author dicts
 ieee_authors = [
     {
@@ -76,10 +84,30 @@ typst_template_function = {
 
 ### Custom Template Example
 
+`conf.py`:
+
+```python
+typst_template = "_typst/ieee.typ"
+```
+
+`_typst/ieee.typ` in the source directory:
+
 ```typst
 #import "@preview/charged-ieee:0.1.4": ieee
 
-#let project(title: "", authors: (), body) = {
+// typsphinx passes these arguments, so the function must declare all of them
+#let project(
+  title: "",
+  authors: (),
+  date: none,
+  toctree_maxdepth: 2,
+  toctree_numbered: false,
+  toctree_caption: "Contents",
+  papersize: "a4",
+  fontsize: 11pt,
+  lang: "en",
+  body
+) = {
   // Transform author strings to IEEE format
   let ieee_authors = authors.map(name => (
     name: name,
@@ -147,7 +175,7 @@ typst compile paper.typ output.pdf
 
 - [charged-ieee on Typst Universe](https://typst.app/universe/package/charged-ieee/)
 - [Typst Documentation](https://typst.app/docs)
-- [typsphinx Documentation](https://github.com/YuSabo90002/typsphinx)
+- [typsphinx Documentation](https://typsphinx.readthedocs.io/)
 
 ## Notes
 

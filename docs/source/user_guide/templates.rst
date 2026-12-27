@@ -44,6 +44,8 @@ Use Typst Universe packages with configuration:
    typst_template_function = {
        "name": "ieee",
        "params": {
+           "title": "My Paper",
+           "authors": [{"name": "Author Name"}],
            "abstract": "This paper presents...",
            "index-terms": ["AI", "ML"],
            "paper-size": "us-letter",
@@ -80,7 +82,7 @@ For full control, create a custom template file.
 Template Assets
 ~~~~~~~~~~~~~~~
 
-When using custom templates, you often need additional assets like fonts, logos, or images. typsphinx automatically copies these assets to the output directory.
+When using custom templates, you often need additional assets like logos or images. typsphinx automatically copies these assets to the output directory.
 
 **Automatic Bundle Copying**
 
@@ -99,19 +101,42 @@ Directory structure:
    _typst/
      ├── custom.typ          # Template file, automatically copied
      ├── logo.png            # Automatically copied
-     ├── fonts/
-     │   └── custom.otf      # Automatically copied
      └── icons/
          └── icon.svg        # Automatically copied
 
-Reference assets in your template using relative paths:
+Reference assets in your template using paths relative to the template file,
+**inside** the template function. Content at the top level of the file does not
+reach the document, because the wrapper only imports the function:
 
 .. code-block:: typst
 
    // _typst/custom.typ
-   #image("logo.png")
-   #set text(font: "fonts/custom.otf")
-   #image("icons/icon.svg")
+   #let project(
+     title: "",
+     authors: (),
+     date: none,
+     toctree_maxdepth: 2,
+     toctree_numbered: false,
+     toctree_caption: "Contents",
+     papersize: "a4",
+     fontsize: 11pt,
+     lang: "en",
+     body
+   ) = {
+     set text(font: "Libertinus Serif", size: fontsize, lang: lang)
+     align(center)[
+       #image("logo.png", width: 4cm)
+       #image("icons/icon.svg", width: 1cm)
+       #text(size: 24pt)[#title]
+     ]
+     body
+   }
+
+**Fonts.** Name a font by its family, not by its file. The font must be installed
+on the system that builds the PDF: Typst does not find a font file in the bundle.
+A missing font does not stop the build, Typst takes another one instead, without a
+message in the build output. ``Libertinus Serif`` and ``New Computer Modern`` come
+with Typst.
 
 .. note::
 
@@ -372,9 +397,9 @@ Access in template:
    }
 
 Once ``params`` is declared -- even naming a single key -- it is the **complete**
-parameter set: none of ``title``/``authors``/``date``, ``papersize``/``fontsize``/
-``lang``, or the ``toctree_*`` keys arrive unless the ``params`` dict names them
-itself. This example's ``params`` dict names only ``subtitle``, ``version`` and
+parameter set: none of ``title``/``authors``/``date``,
+``papersize``/``fontsize``/``lang``, or the ``toctree_*`` keys arrive unless the
+``params`` dict names them itself. This example's ``params`` dict names only ``subtitle``, ``version`` and
 ``confidential``, so exactly those three named parameters reach the template above --
 its ``title`` parameter keeps its own default (``""``) because nothing ever passes it
 a value. See :doc:`configuration`'s precedence section for the full exclusivity rule.
@@ -428,10 +453,10 @@ Examples
 Minimal Template
 ~~~~~~~~~~~~~~~~
 
-This template declares only ``title`` -- one parameter short of the unconditional
-subset -- so it needs a ``params`` dict naming exactly that key; without one, the
-auto-derived ``authors``/``date`` (and ``lang``, and any toctree/``typst_elements``
-keys the build supplies) would arrive as undeclared arguments and abort the compile.
+This template declares only ``title``. Without ``params``, typsphinx would also pass
+``authors``, ``date`` and ``lang``, and Typst would stop at the first argument that
+the template does not declare. So the example needs a ``params`` dict that names
+exactly ``title``.
 
 .. code-block:: python
 
@@ -459,9 +484,10 @@ keys the build supplies) would arrive as undeclared arguments and abort the comp
 Academic Paper Template
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-This template declares four parameters -- ``title``, ``authors``, ``abstract`` and
-``keywords`` -- none of which is the auto-derived default set on its own, so it needs
-a ``params`` dict naming all four.
+This template declares ``title``, ``authors``, ``abstract`` and ``keywords``.
+typsphinx does not know ``abstract`` and ``keywords``, and the template does not
+declare ``date`` and ``lang``. So the example needs a ``params`` dict that names all
+four parameters.
 
 .. code-block:: python
 

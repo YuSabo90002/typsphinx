@@ -103,17 +103,25 @@ Specify the Typst template function:
 
 .. code-block:: python
 
-   # Simple string format
+   # Only the name: a function of your own template
    typst_template_function = "project"
 
-   # Dictionary format with parameters
+.. code-block:: python
+
+   # Name and arguments: here a function of a template package
+   typst_template_package = "@preview/charged-ieee:0.1.4"
    typst_template_function = {
        "name": "ieee",
        "params": {
+           "title": "My Paper",
+           "authors": [{"name": "Author Name"}],
            "abstract": "This paper presents...",
            "index-terms": ["AI", "ML"],
        }
    }
+
+``params`` holds **all** arguments of the function. typsphinx adds none, so
+name the title and the authors there too.
 
 Custom Template File
 ~~~~~~~~~~~~~~~~~~~~
@@ -140,6 +148,7 @@ Template Parameter Mapping
 
 .. code-block:: python
 
+   typst_template = "_typst/mapped.typ"
    typst_template_mapping = {
        "project": "doc_title",
        "author": "doc_authors",
@@ -150,6 +159,41 @@ Keys are Sphinx metadata names; values are the template parameter names
 they map to. When the value is unset, the default mapping sends
 ``project`` to ``title``, ``author`` to ``authors`` and ``release`` to
 ``date``.
+
+Other names than these need a template of your own, because the default
+template does not know them. The template must also declare ``title``,
+``authors``, ``date`` and ``lang``: typsphinx still passes them, and Typst
+stops at an argument that a function does not declare. If the mapping does
+not name them, ``title`` and ``authors`` are empty and ``date`` is
+``none``.
+
+.. code-block:: typst
+
+   // _typst/mapped.typ
+   #let project(
+     doc_title: "",
+     doc_authors: (),
+     version: none,
+     title: "",
+     authors: (),
+     date: none,
+     lang: "en",
+     body
+   ) = {
+     set text(lang: lang)
+     align(center)[
+       #text(size: 24pt, weight: "bold")[#doc_title]
+
+       #doc_authors.join(", ")
+
+       Version #version
+     ]
+     body
+   }
+
+This template fits a master document without a toctree and a ``conf.py``
+without ``typst_elements``. Otherwise it needs more parameters; see the
+Standard Parameters section of :doc:`templates`.
 
 Typst Dependencies
 ~~~~~~~~~~~~~~~~~~
@@ -206,12 +250,19 @@ Use a template package from Typst Universe as the document template:
 .. code-block:: python
 
    typst_template_package = "@preview/charged-ieee:0.1.4"
-   typst_template_function = "ieee"
+   typst_template_function = {
+       "name": "ieee",
+       "params": {
+           "title": "My Paper",
+           "authors": [{"name": "Author Name"}],
+       }
+   }
 
 The wrapper imports the template function from the package
-(``#import "@preview/charged-ieee:0.1.4": ieee``) and applies it; with no
-``typst_template_function`` the whole package module is imported instead.
-The import line is always generated -- there is no setting that replaces
+(``#import "@preview/charged-ieee:0.1.4": ieee``) and applies it with the
+arguments in ``params``. A package always needs a
+``typst_template_function`` that names one of its functions; without it, the
+PDF build fails. The import line is always generated -- there is no setting that replaces
 it. ``typst_template_package`` applies only when ``typst_template`` is not
 set: an explicit ``typst_template`` wins and the package is ignored, with a
 warning. This setting selects a *template*; the packages every generated
@@ -232,8 +283,11 @@ Template Assets
 
 Every used template's bundle directory (the resolved template file's own
 parent directory) is copied wholesale to the output tree automatically --
-fonts, images, logos, and any other file alongside the template file all
+images, logos, and any other file alongside the template file all
 reach the output with no configuration needed.
+
+Fonts are an exception: Typst does not look for fonts in this directory. A
+font must be installed on the system that builds the PDF.
 
 See :doc:`templates` for detailed examples.
 
@@ -253,12 +307,12 @@ Setting ``typst_document_templates`` is entirely additive: a ``conf.py``
 that never sets it behaves exactly as before, using only the synthesized
 reserved key.
 
-**Definition schema.** A definition is a dict carrying ``template``
-exclusively or ``package`` -- setting both is refused (CONF-15) -- plus
-an optional ``template_function``, taking the same string form or
-dict-with-``params`` form the `Template Function`_ subsection above
-already documents. The reserved key ``typst`` itself may not be declared
-in ``typst_document_templates`` (CONF-16), because typsphinx owns it.
+**Definition schema.** A definition is a dict with either ``template`` or
+``package``, not both. A definition with neither of them uses the default
+template. ``template_function`` is optional for a template and required for
+a package. It has the same forms as `Template Function`_ above. The key
+``typst`` is reserved and may not be declared in
+``typst_document_templates``.
 
 **Worked example.** ``typst_document_templates`` declaring one key on the
 ``template`` route, and a ``typst_documents`` list with two entries --
@@ -282,8 +336,7 @@ synthesized reserved ``typst`` key -- using whatever ``typst_template`` /
 ``typst_template_package`` / ``typst_template_function`` are globally configured.
 The second entry's element [4] names ``report``, so its wrapper instead
 uses ``report``'s own ``_typst/report.typ`` template, independent of the
-global settings. This is the only place the published documentation shows
-a non-default registry key.
+global settings.
 
 **Package route.** A definition may use ``package`` instead of
 ``template``:
@@ -292,9 +345,20 @@ a non-default registry key.
 
    typst_document_templates = {
        "ieee": {
-           "package": "<typst-universe-package-spec>",
+           "package": "@preview/charged-ieee:0.1.4",
+           "template_function": {
+               "name": "ieee",
+               "params": {
+                   "title": "My Paper",
+                   "authors": [{"name": "Author Name"}],
+               },
+           },
        },
    }
+
+   typst_documents = [
+       ("index", "paper", "My Paper", "Author Name", "ieee"),
+   ]
 
 The wrapper for a key using ``package`` imports the Typst Universe
 package directly, matching the shape shown in `Template Package`_ above --
@@ -388,12 +452,12 @@ column three names what to change.
        key to its own definition.
    * - One or more registry definitions are invalid -- this single
        shape aggregates every per-definition failure into one message:
-       a non-``str`` key, a rejected key shape, a reserved-key
-       redeclaration (CONF-16), a non-``dict`` definition, a definition
-       setting both ``template`` and ``package`` (CONF-15), a
-       ``template`` value that is neither a path string nor
-       ``os.PathLike``, a CONF-17 source-tree bundle, or a template
-       file that does not exist
+       a non-``str`` key, a rejected key shape, a declaration of the
+       reserved key, a non-``dict`` definition, a definition setting
+       both ``template`` and ``package``, a ``template`` value that is
+       neither a path string nor ``os.PathLike``, a template directly in
+       the source directory or in one of its parent directories, or a
+       template file that does not exist
      - ``invalid definition(s):``
      - See `Registry Key Naming Rules`_ for the key-shape cases; for
        the others, correct the named definition's ``template`` or
@@ -415,13 +479,14 @@ column three names what to change.
      - Rename one of the colliding wrapper targets, or move a
        definition out of the reserved bundle directory.
    * - A used registry key's template path fails validation before
-       anything is written -- covers both a CONF-17 source-tree
-       bundle and a collision with Sphinx's own ``templates_path``
-     - ``pre-write template path failure(s):`` -- the CONF-17 sub-case
-       specifically also reports ``put the template in its own subdirectory (CONF-17, A-01)``
-     - Move the template out of ``srcdir`` (or an ancestor of it) and
-       out of any directory named in Sphinx's ``templates_path`` --
-       this repository uses ``_typst/``.
+       anything is written: the template lies directly in the source
+       directory or in one of its parent directories, or its directory
+       is also named in Sphinx's ``templates_path``
+     - ``pre-write template path failure(s):`` -- in the first case the
+       message also says ``put the template in its own subdirectory (CONF-17, A-01)``
+     - Put the template in a subdirectory of its own, for example
+       ``_typst/`` in the source directory, and do not name that
+       directory in ``templates_path``.
    * - Two used registry keys resolve to the same bundle destination
      - ``bundle destination collision(s):``
      - Give the colliding keys' definitions distinct template paths so
@@ -465,16 +530,39 @@ Math Rendering
 mitex Support
 ~~~~~~~~~~~~~
 
-Math is always rendered from its LaTeX source through the mitex package:
-inline math becomes ``mi(`...`)`` and display math becomes
-``mitex(`...`)``. No configuration is needed -- mitex is imported by the
-generated ``deps.typ``.
+Math is rendered from its LaTeX source through the mitex package: inline
+math becomes ``mi(`...`)`` and display math becomes ``mitex(`...`)``. No
+configuration is needed -- mitex is imported by the generated
+``deps.typ``. The only exception is math that you mark as native Typst
+math, see `Native Typst Math`_ below.
 
 .. note::
 
    The ``typst_use_mitex`` setting was removed in v1.0.0. Setting it no
    longer changes the output (math still goes through mitex) and prints a
    warning naming it; delete it from ``conf.py``.
+
+Native Typst Math
+~~~~~~~~~~~~~~~~~
+
+Math with the class ``typst-native`` is written in Typst's own math syntax
+instead of LaTeX. typsphinx copies it to the output as it is:
+
+.. code-block:: rst
+
+   .. role:: typst-math(math)
+      :class: typst-native
+
+   Inline math: :typst-math:`sum_(i=1)^n i`
+
+   .. math::
+      :class: typst-native
+
+      integral_0^oo e^(-x^2) dif x = sqrt(pi) / 2
+
+Use the class only in documents that you build with the ``typst`` and
+``typstpdf`` builders. Other builders, such as ``html``, read the same
+text as LaTeX.
 
 Author Information
 ------------------
@@ -503,12 +591,18 @@ the same route used for any other custom parameter:
        },
    ]
 
+   typst_template_package = "@preview/charged-ieee:0.1.4"
    typst_template_function = {
-       "name": "project",
+       "name": "ieee",
        "params": {
+           "title": "My Paper",
            "authors": ieee_authors,
        }
    }
+
+The template must accept a dictionary for each author, as charged-ieee
+does. The default template takes names only: with dictionaries, the PDF
+build stops with ``expected string, found dictionary``.
 
 **Precedence.** One question decides the parameter set your template
 function receives: **is a** ``params`` **key present in**
@@ -523,11 +617,6 @@ all discarded wholesale, not merged key-by-key. An explicitly empty
 of the ``params`` key, not the truthiness of the dict it holds, so a
 zero-named-parameter custom template (``#let project(body) = {...}``) is a
 legitimate configuration.
-
-A user who has named both the template function and its arguments has
-already made a more specific decision than either -- that sentence
-described the *intent* here before this rule was implemented; it is now
-literally what the code does, with no residual merge behind it.
 
 If ``params`` is **not** present, the parameter mapping decides what
 reaches ``authors`` instead: **does the active parameter mapping send
@@ -550,13 +639,11 @@ appears in the mapping at all:
   ``authors`` from that key instead, in the same array shape an author
   value would take.
 
-A ``typst_template_package`` build with ``typst_template_mapping`` not set at all
-reaches this same case by a side door rather than by a rule of its own:
-typsphinx passes only what was explicitly mapped, and nothing was, so the
-mapping is empty and can target nothing -- and the ``title``/``authors``/
-``date`` back-fill that would otherwise supply a default is itself
-withheld on the package route (see :doc:`templates`'s Configuration-Based
-Templates section).
+With ``typst_template_package`` there is no default mapping. If you set
+neither ``params`` nor ``typst_template_mapping``, the package function
+gets no ``title``, no ``authors`` and no ``date``. Use ``params`` with a
+package; see the Configuration-Based Templates section of
+:doc:`templates`.
 
 .. warning::
 
@@ -629,9 +716,13 @@ custom template that omits it fails to compile with a Typst
 ``unexpected argument: lang`` abort the next time it is built. See
 :doc:`templates`'s nine-parameter contract for the full parameter list.
 
-If you use ``typst_template_package`` and want the same behavior, opt in
-explicitly: declare a ``lang`` parameter in your own wrapping template
-and then set it through ``typst_elements``, as shown below.
+To set the language for a template package, write a template of your own
+that wraps the package, and use it with ``typst_template`` instead of
+``typst_template_package``; see the Wrapping External Packages section of
+:doc:`templates`. Your template gets ``lang`` and can set it with
+``set text(lang: lang)``. Do not set ``typst_elements["lang"]`` for a
+package: without ``params`` it is passed to the package function, which
+usually does not know it, and with ``params`` it is ignored.
 
 Precedence and known limitation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -674,11 +765,8 @@ Here's a complete ``conf.py`` example:
        ("index", "mydoc", project, author, "typst"),
    ]
 
-   # Template configuration -- typst_template_package requires typst_template_function
-   # with a params key (see "Configuration-Based Templates" in :doc:`templates`).
-   # Declaring params makes it the COMPLETE parameter set (see "Author
-   # Information" above), so title/authors are named here explicitly rather
-   # than relying on the typst_documents entry's own values.
+   # Template configuration. params holds all arguments of the template
+   # function, also the title, the authors and the paper size.
    typst_template_package = "@preview/charged-ieee:0.1.4"
    typst_template_function = {
        "name": "ieee",
@@ -698,45 +786,96 @@ Here's a complete ``conf.py`` example:
        }
    }
 
-   # Paper size and base font size
-   typst_elements = {"papersize": "us-letter", "fontsize": "20pt"}
+``typst_elements`` is not set here: it has no effect when ``params`` is
+declared.
 
 Third-Party Extension Nodes
 ---------------------------
 
-typsphinx integrates with Sphinx's standard extension mechanism. For custom
-nodes from third-party extensions (for example sphinxcontrib-mermaid), register
-Typst handlers in your ``conf.py``:
+typsphinx has no output for a node that an extension defines itself. You
+can add it with Sphinx's ``app.add_node()``, in the same way as for HTML.
+This extension defines a ``box`` directive that puts its content in a frame:
+
+.. code-block:: python
+
+   # _ext/box.py
+   from docutils import nodes
+   from docutils.parsers.rst import Directive
+
+
+   class box(nodes.General, nodes.Element):
+       pass
+
+
+   class BoxDirective(Directive):
+       has_content = True
+
+       def run(self):
+           node = box()
+           self.state.nested_parse(self.content, self.content_offset, node)
+           return [node]
+
+
+   def visit_box_html(self, node):
+       self.body.append(self.starttag(node, "div", CLASS="box"))
+
+
+   def depart_box_html(self, node):
+       self.body.append("</div>\n")
+
+
+   def visit_box_typst(self, node):
+       self.add_text("\nrect({\n")
+
+
+   def depart_box_typst(self, node):
+       self.add_text("})\n")
+
+
+   def setup(app):
+       app.add_node(
+           box,
+           html=(visit_box_html, depart_box_html),
+           typst=(visit_box_typst, depart_box_typst),
+       )
+       app.add_directive("box", BoxDirective)
 
 .. code-block:: python
 
    # conf.py
-   def setup(app):
-       # Example: Support sphinxcontrib-mermaid diagrams
-       if "sphinxcontrib.mermaid" in app.config.extensions:
-           from sphinxcontrib.mermaid import mermaid
-           from docutils import nodes
+   import os
+   import sys
 
-           def typst_visit_mermaid(self, node):
-               """Render Mermaid diagram as image in Typst output"""
-               # Export diagram as SVG and include in Typst
-               diagram_path = f"diagrams/{node['name']}.svg"
-               self.add_text(f'#image("{diagram_path}")\n\n')
-               raise nodes.SkipNode
+   sys.path.insert(0, os.path.abspath("_ext"))
+   extensions = ["typsphinx", "box"]
 
-           # Register with Sphinx's standard API
-           app.add_node(mermaid, typst=(typst_visit_mermaid, None))
+.. code-block:: rst
+
+   .. box::
+
+      This paragraph stands in a **frame**.
 
 How it works:
 
-- typsphinx uses Sphinx's standard ``app.add_node()`` API; no custom registry
-  is needed.
-- A node with no registered Typst handler triggers the translator's
-  ``unknown_visit()``, which logs an ``unknown node type`` warning and
-  continues into the node's children, so their text content still reaches
-  the output.
-- You can add Typst support for any extension by registering handlers in
-  ``conf.py`` this way.
+- ``typst=`` takes a function for the start of the node and one for its end.
+  The second one can be ``None``. The content of the node is written between
+  them. To leave the content out, raise ``docutils.nodes.SkipNode`` in the
+  first function; then the second one is not called.
+- Both builders use the ``typst=`` functions. If the ``typstpdf`` builder
+  needs other ones, add them with ``typstpdf=``.
+- Write the output with ``self.add_text()``. It must be Typst **code**, not
+  markup: ``rect(...)``, not ``#rect(...)``.
+- Start and end the output with a line break, as in the example. typsphinx
+  does not separate it from the text before and after it, and Typst stops at
+  two expressions on one line.
+- Do not use such a node in a link text or in the term of a definition list.
+  The PDF build can stop there.
+- For a node of another extension, call ``app.add_node()`` in the
+  ``setup(app)`` function of your ``conf.py``. Import the node class from the
+  extension, and add ``override=True``, because the node is already
+  registered.
+- A node without Typst functions gives an ``unknown node type`` warning. Its
+  content still reaches the output.
 
 For more details, see the `Sphinx Extension API documentation
 <https://www.sphinx-doc.org/en/master/extdev/appapi.html#sphinx.application.Sphinx.add_node>`_.
