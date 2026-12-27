@@ -1,15 +1,15 @@
 ---
 pipeline: gsd-path/v2
 project: typsphinx
-milestone: ci-parallel-tests
-phase: shipped
+milestone: release-1-0-1
+phase: plan
                     # inspect only for brownfield; greenfield starts at define
                     # roadmap only in program flow (CHARTER.md exists)
 status: done
-branch: gsd-path/M009
+branch: gsd-path/M010
                     # the router rebinds before any next-milestone file change
                     # the bound branch is never main; ship integrates it there
-archive: .project/archive/009-ci-parallel-tests
+archive: null
 integration_default: pull-request
 integration: pull-request
 integration_source: default
@@ -122,3 +122,9 @@ it on completion. If this file and the artifacts disagree, the artifacts win
 - 2026-12-27 — ship — build done; final review pending
 - 2026-12-27 — ship — final gate passed; shipping approval pending
 - 2026-12-27 — shipped — archive preflight passed; shipment recorded
+- 2026-12-27 — inspect — router bound next milestone at base 2483351c6d896c1bfd801bfe7f06b0df383e7a5b; previous integration 2483351c6d896c1bfd801bfe7f06b0df383e7a5b
+- 2026-12-27 — inspect — inspection artifacts passed
+- 2026-12-27 — define — definition started
+- 2026-12-27 — define — milestone intent approved
+- 2026-12-27 — plan — planning started
+- 2026-12-27 — plan — plan approved
