@@ -1,21 +1,14 @@
 """
 Release-prep gate for 1.0.0 (M013 T002).
 
-Reads files only -- no Sphinx build. It pins:
+Reads files only -- no Sphinx build. It pins the historical 1.0.0 release. The
+checks of the current version, of ``## [Unreleased]`` and of its compare link are
+in ``tests/test_release_1_0_1_docs_gate.py``:
 
-* the version: ``pyproject.toml``, ``uv.lock`` and README.md's status line
-  name 1.0.0 (SC1);
-* the CHANGELOG fold (SC2): ``## [Unreleased]`` still carries ``### Planned for
-  Future Releases`` with its three entries, next to any entries added since the
-  release; ``## [1.0.0] - YYYY-MM-DD`` sits directly below it and
-  directly above ``## [0.10.0]``, opens with a lead paragraph naming the four
-  breaking changes and the migration guide, and holds every entry that was
-  under ``[Unreleased]`` at b9310932 (the ``typst_template_package`` rename,
-  the ``typst_use_mitex`` / ``typst_package_imports`` removals, both #194
-  ``### Fixed`` entries, the README-simplification bullet) plus the
-  ``compile_typst_to_pdf`` removal;
-* the link block: ``[Unreleased]`` compares from v1.0.0 and ``[1.0.0]`` sits
-  directly above ``[0.10.0]``;
+* the CHANGELOG section: ``## [1.0.0] - YYYY-MM-DD`` sits directly above
+  ``## [0.10.0]``, opens with a lead paragraph naming the breaking changes and
+  the migration guide, and holds its entries;
+* the ``[1.0.0]`` tag link directly above ``[0.10.0]``;
 * ``scripts/extract_changelog_section.py 1.0.0`` (the release-notes source
   ``release.yml`` uses) exits 0 and prints the breaking changes.
 
@@ -31,16 +24,12 @@ import re
 import shutil
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CHANGELOG = REPO_ROOT / "CHANGELOG.md"
-PYPROJECT = REPO_ROOT / "pyproject.toml"
-UV_LOCK = REPO_ROOT / "uv.lock"
-README = REPO_ROOT / "README.md"
 EXTRACT_SCRIPT = REPO_ROOT / "scripts" / "extract_changelog_section.py"
 
 REPO_URL = "https://github.com/YuSabo90002/typsphinx"
@@ -105,48 +94,12 @@ def _lead_paragraph(section: list[str]) -> str:
     return " ".join(" ".join(body).split())
 
 
-# --- SC1: version -------------------------------------------------------
+# --- the 1.0.0 section --------------------------------------------------
 
 
-def test_pyproject_version_is_1_0_0() -> None:
-    assert re.search(r'^version = "1\.0\.0"$', _read(PYPROJECT), re.M)
-    data = tomllib.loads(_read(PYPROJECT))
-    assert data["project"]["version"] == "1.0.0"
-
-
-def test_uv_lock_records_typsphinx_1_0_0() -> None:
-    lock = tomllib.loads(_read(UV_LOCK))
-    versions = [pkg["version"] for pkg in lock["package"] if pkg["name"] == "typsphinx"]
-    assert versions == ["1.0.0"], versions
-
-
-def test_readme_status_names_v1_0_0() -> None:
-    text = _read(README)
-    assert "**Status**: Stable (v1.0.0)" in text
-    assert "Stable (v0.10.0)" not in text
-
-
-# --- SC2: the [Unreleased] and 1.0.0 sections ---------------------------
-
-
-def test_unreleased_keeps_planned_for_future_releases() -> None:
-    section = _section(lambda line: line == "## [Unreleased]")
-    subsections = [line for line in section if line.startswith("### ")]
-    assert subsections.count("### Planned for Future Releases") == 1, subsections
-    planned = _entries(_subsection(section, "### Planned for Future Releases"))
-    assert planned == [
-        "- Index generation",
-        "- Pre-commit hooks",
-        "- Additional Typst Universe template integration",
-    ], planned
-
-
-def test_1_0_0_sits_between_unreleased_and_0_10_0() -> None:
-    lines = _changelog_lines()
-    headings = [line for line in lines if _SECTION_RE.match(line)]
-    assert headings[0] == "## [Unreleased]", headings[:3]
-    assert _HEADING_1_0_0_RE.match(headings[1]), headings[:3]
-    assert headings[2].startswith("## [0.10.0] - "), headings[:3]
+def test_1_0_0_sits_directly_above_0_10_0() -> None:
+    _, end = _section_bounds(lambda line: line.startswith("## [1.0.0]"))
+    assert _changelog_lines()[end].startswith("## [0.10.0] - ")
 
 
 def _git(*args: str) -> str:
@@ -269,20 +222,18 @@ def test_1_0_0_documentation_keeps_readme_bullet() -> None:
     ), documentation
 
 
-# --- SC2: link block ----------------------------------------------------
+# --- link block ---------------------------------------------------------
 
 
-def test_link_block_targets_v1_0_0() -> None:
+def test_link_block_keeps_v1_0_0_tag_link() -> None:
     lines = _changelog_lines()
-    unreleased = [line for line in lines if line.startswith("[Unreleased]:")]
-    assert unreleased == [f"[Unreleased]: {REPO_URL}/compare/v1.0.0...HEAD"]
     tag_1_0_0 = f"[1.0.0]: {REPO_URL}/releases/tag/v1.0.0"
     tag_0_10_0 = f"[0.10.0]: {REPO_URL}/releases/tag/v0.10.0"
     assert tag_1_0_0 in lines
     assert lines.index(tag_1_0_0) + 1 == lines.index(tag_0_10_0)
 
 
-# --- SC1: the release-notes extraction ----------------------------------
+# --- the release-notes extraction ---------------------------------------
 
 
 def test_extracted_1_0_0_release_notes_name_the_breaking_changes() -> None:
