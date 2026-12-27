@@ -11,22 +11,12 @@ jobs:
   test:
     name: Test Python ${{ matrix.python-version }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    # macOS runs a single Python 3.14 lane (3.12/3.13 are excluded below) and is
-    # non-blocking at job level: a failed or cancelled macOS job (hosted arm64
-    # runners are often never acquired) still shows its own status on the run
-    # page, but does not turn the run conclusion red. ubuntu/windows lanes stay
-    # blocking for all three Pythons.
-    continue-on-error: ${{ matrix.os == 'macos-latest' }}
+    # macOS has its own weekly workflow, macos.yml.
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         python-version: ['3.12', '3.13', '3.14']
-        exclude:
-          - os: macos-latest
-            python-version: '3.12'
-          - os: macos-latest
-            python-version: '3.13'
         include:
           - python-version: '3.12'
             tox-env: py312
@@ -51,9 +41,8 @@ jobs:
 
       - name: Run tests with tox
         # Force Sphinx colour on every platform (tox passes FORCE_COLOR through)
-        # so colour-sensitive warning assertions fail on ubuntu (py312-py314)
-        # and the single macOS py3.14 lane too, not only on windows-latest
-        # where Sphinx always colours.
+        # so colour-sensitive warning assertions fail on ubuntu too, not only
+        # on windows-latest where Sphinx always colours.
         env:
           FORCE_COLOR: "1"
         run: uv run tox -e ${{ matrix.tox-env }}

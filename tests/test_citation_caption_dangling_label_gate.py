@@ -3,18 +3,18 @@ Phase 48 plan 01, Task 3: real-``sphinx-build``-plus-``typst.compile()`` gate
 recording the pre-fix RED for D-05 (XREF-04) -- a citation reference living
 inside a ``code-block`` directive's ``:caption:`` option.
 
-Root cause, the disagreement between TWO independent traversal mechanisms:
-``visit_caption`` raises ``SkipNode`` when ``in_captioned_code_block``
-(``translator.py:2670-2671``), which stops the live WALKER from ever running
-``visit_reference`` on the citing node inside the caption -- so no citing-site
-anchor is ever attached anywhere. But the citation DEFINITION's back-reference
-loop (``_find_citing_reference``, ``translator.py:3006``) scans the whole
-doctree via ``self.document.findall(nodes.reference)``, which does NOT consult
-walker reachability -- it structurally FINDS the citing node regardless, judges
-it ``eligible`` via ``_reference_anchor_decision``, and (pre-fix) appends a bare
-``link(<label>, ...)`` targeting an anchor nothing ever attaches. This is
-invisible at ``-b typst`` (exit 0, no warning) and fatal only once Typst
-compiles the output.
+The caption of a code block used to be written from its plain text, so
+``visit_reference`` never ran on the citing node in it and no anchor for it
+existed. But the citation DEFINITION's back-reference loop
+(``_find_citing_reference``) scans the whole doctree via
+``self.document.findall(nodes.reference)`` and found the citing node all the
+same, so it appended a bare ``link(<label>, ...)`` to an anchor that nothing
+attached. This was invisible at ``-b typst`` (exit 0, no warning) and fatal only
+once Typst compiled the output.
+
+The caption is now rendered with its markup, and the anchor exists behind the
+code block. The back-reference is still guarded, because other places can keep
+the citing node from being visited: ``.. acks::`` prints plain text.
 
 ``tests/fixtures/citation_caption_dangling_label_gate/`` reproduces this with
 a single well-formed master carrying exactly this shape. Every asserted value
@@ -102,9 +102,8 @@ def _strip_raw_literals(typ_text: str) -> str:
 class TestCitationCaptionDanglingLabelGate:
     """
     D-05 / XREF-04: a citation reference inside a captioned code block's
-    ``:caption:`` option must degrade gracefully (compile-time guard)
-    instead of emitting a dangling ``link()`` to an anchor the caption's own
-    ``SkipNode`` prevented from ever being attached.
+    ``:caption:`` option gets an anchor, and the link to it from the citation
+    is guarded at compile time.
     """
 
     def test_typst_build_clean_no_warning(self, tmp_path):
