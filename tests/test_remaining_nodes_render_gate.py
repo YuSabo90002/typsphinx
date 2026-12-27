@@ -333,7 +333,9 @@ class TestAcks:
         typ = acks_build.typ
         assert 'par({text("Alice, Bob, Carol.")})\n\n' in typ
         assert 'par({text("Alice.")})\n\n' in typ
-        assert 'par({text("Dave Smith, Eve.")})\n\n' in typ
+        assert (
+            'par({emph({text("Dave")})\ntext(" Smith, ")\nraw("Eve")\ntext(".")})\n\n'
+        ) in typ
         assert "list(" not in typ
 
     def test_pdf_text(self, acks_build):

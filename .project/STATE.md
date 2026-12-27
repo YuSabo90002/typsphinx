@@ -1,15 +1,15 @@
 ---
 pipeline: gsd-path/v2
 project: typsphinx
-milestone: docs-ogp
+milestone: field-blocks-literals
 phase: shipped
                     # inspect only for brownfield; greenfield starts at define
                     # roadmap only in program flow (CHARTER.md exists)
 status: done
-branch: gsd-path/M003
+branch: gsd-path/M008
                     # the router rebinds before any next-milestone file change
                     # the bound branch is never main; ship integrates it there
-archive: .project/archive/003-docs-ogp
+archive: .project/archive/008-field-blocks-literals
 integration_default: pull-request
 integration: pull-request
 integration_source: default
@@ -57,3 +57,58 @@ it on completion. If this file and the artifacts disagree, the artifacts win
 - 2026-12-26 — ship — build done; final review pending
 - 2026-12-26 — ship — final gate passed; shipping approval pending
 - 2026-12-26 — shipped — archive preflight passed; shipment recorded
+- 2026-12-26 — inspect — next milestone bound at base 41b70bebed3dd2ea576d03e05501610404a3b521; previous landing 41b70bebed3dd2ea576d03e05501610404a3b521
+- 2026-12-26 — inspect — inspection artifacts passed
+- 2026-12-26 — define — definition started
+- 2026-12-26 — define — milestone intent approved
+- 2026-12-26 — plan — planning started
+- 2026-12-26 — plan — plan approved
+- 2026-12-26 — build — build started
+- 2026-12-26 — ship — build done; final review pending
+- 2026-12-26 — ship — final gate passed; shipping approval pending
+- 2026-12-26 — shipped — archive preflight passed; shipment recorded
+- 2026-12-26 — inspect — next milestone bound at base 2515f8694161bb38daeacd44c0abc84bf398d23d; previous landing 2515f8694161bb38daeacd44c0abc84bf398d23d
+- 2026-12-26 — inspect — inspection artifacts passed
+- 2026-12-26 — define — definition started
+- 2026-12-26 — define — milestone intent approved
+- 2026-12-26 — plan — planning started
+- 2026-12-26 — plan — plan approved
+- 2026-12-26 — build — build started
+- 2026-12-26 — ship — build done; final review pending
+- 2026-12-26 — ship — final gate passed; shipping approval pending
+- 2026-12-26 — shipped — archive preflight passed; shipment recorded
+- 2026-12-26 — inspect — next milestone bound at base 2ede8b1ba75561c991a9ab34475ba8d4a161055d; previous landing 2ede8b1ba75561c991a9ab34475ba8d4a161055d; owner chose #235 only
+- 2026-12-26 — inspect — inspection artifacts passed
+- 2026-12-26 — define — definition started
+- 2026-12-26 — define — milestone intent approved
+- 2026-12-26 — plan — planning started
+- 2026-12-26 — plan — plan approved
+- 2026-12-26 — build — build started
+- 2026-12-26 — ship — build done; final review pending
+- 2026-12-26 — ship — final review blocked: SC3 not-met, notes cited in a footnote body can be lost near a page end
+- 2026-12-26 — plan — patch plan reopened
+- 2026-12-26 — plan — patch plan approved
+- 2026-12-26 — build — build started
+- 2026-12-26 — ship — build done; final review pending
+- 2026-12-26 — ship — final gate passed; shipping approval pending
+- 2026-12-26 — shipped — archive preflight passed; shipment recorded
+- 2026-12-26 — inspect — router bound next milestone at base 9635b66f73726bc9a4e9357ef40377c90ffc6deb; previous integration 9635b66f73726bc9a4e9357ef40377c90ffc6deb
+- 2026-12-26 — inspect — inspection artifacts passed
+- 2026-12-26 — define — definition started
+- 2026-12-26 — define — milestone intent approved
+- 2026-12-26 — plan — planning started
+- 2026-12-26 — plan — plan approved
+- 2026-12-26 — build — build started
+- 2026-12-27 — ship — build done; final review pending
+- 2026-12-27 — ship — final gate passed; shipping approval pending
+- 2026-12-27 — shipped — archive preflight passed; shipment recorded
+- 2026-12-27 — inspect — router bound next milestone at base 700a17509ee623ea964ef03699f7ba7c86a25071; previous integration 700a17509ee623ea964ef03699f7ba7c86a25071
+- 2026-12-27 — inspect — inspection artifacts passed
+- 2026-12-27 — define — definition started
+- 2026-12-27 — define — milestone intent approved
+- 2026-12-27 — plan — planning started
+- 2026-12-27 — plan — plan approved
+- 2026-12-27 — build — build started
+- 2026-12-27 — ship — build done; final review pending
+- 2026-12-27 — ship — final gate passed; shipping approval pending
+- 2026-12-27 — shipped — archive preflight passed; shipment recorded

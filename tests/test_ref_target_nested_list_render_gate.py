@@ -20,10 +20,10 @@ sibling juxtaposed with no separator"):
     and adjacent inline caption expressions juxtaposed. The corpus case is a
     *named* external hyperlink (``plantuml <https://plantuml.com>``\_), which
     docutils splits into a ``reference`` node immediately followed by an inline
-    ``target`` node -- rendered as the ``[#link(...) #label(...)]`` markup
-    wrapper -- with a trailing ``.)`` text run in the SAME caption::
+    ``target`` node -- rendered as the ``[#link(...)]`` markup wrapper, with the
+    label written in the body of the figure -- with a trailing ``.)`` text run in the SAME caption::
 
-        caption: {text("...by\n")[#link("...", text("plantuml")) #label("index:plantuml")]text(".)")}
+        caption: {text("...by\n")[#link("...", text("plantuml"))]text(".)")}
 
     The wrapper close ``]`` juxtaposed against ``text(".)")`` (and the leading
     text juxtaposed against ``[``). Fix: ``visit_caption``'s figure branch sets
@@ -172,21 +172,25 @@ class TestRefTargetNestedListRenderGate:
         # following inline text -- this is the exact corpus intl.typ:27 fatal
         # shape.
         # Labels are namespaced per source document (bug #21): this single-doc
-        # fixture's docname is `index`, so the target renders #label("index:plantuml").
-        assert '#label("index:plantuml")]' in typ_text, (
+        # fixture's docname is `index`, so the target renders <index:plantuml>. It is
+        # written in the body of the figure, because a caption can be repeated in a
+        # list of figures.
+        assert (
+            typ_text.count("<index:plantuml>") == 1
+            and "+ {\n[#metadata(none)<index:plantuml>]\n},\n  caption: {" in typ_text
+        ), f"The label is not in the figure body:\n{typ_text}"
+        assert 'text("plantuml"))]' in typ_text, (
             "The reference-with-target markup wrapper was not emitted -- the "
             f"fixture's named external link did not render a wrapper:\n{typ_text}"
         )
-        assert '#label("index:plantuml")]text(".)")' not in typ_text, (
+        assert 'text("plantuml"))]text(".)")' not in typ_text, (
             "The caption's reference-with-target wrapper close juxtaposes the "
             'following text(".)") with NO separator -- the exact '
             "intl.typ:27 'expected semicolon or line break' fatal"
         )
         # ...and the separated form (newline between wrapper close and the next
         # text run) must be present.
-        assert re.search(
-            r'#label\("index:plantuml"\)\]\s*\ntext\("\.\)"\)', typ_text
-        ), (
+        assert re.search(r'text\("plantuml"\)\)\]\s*\ntext\("\.\)"\)', typ_text), (
             "Expected a newline separator between the caption wrapper close "
             'and the following text(".)") run -- the paragraph-context fix for '
             "the figure caption did not take effect"

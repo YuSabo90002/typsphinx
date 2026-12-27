@@ -1,0 +1,49 @@
+# macOS runs here, not in ci.yml: GitHub often assigns no macOS runner, and a
+# job cancelled for that reason fails the whole run even with
+# `continue-on-error`. A red run of this workflow does not affect a CI run.
+# The steps match the `test` job of ci.yml (tests/test_ci_matrix_gate.py).
+
+name: macOS Tests
+
+on:
+  schedule:
+    # Wednesdays, 03:17 UTC
+    - cron: '17 3 * * 3'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test Python 3.14 on macos-latest
+    runs-on: macos-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: "latest"
+
+      - name: Set up Python 3.14
+        run: uv python install 3.14
+
+      - name: Install dependencies
+        run: uv sync --extra dev --locked
+
+      - name: Run tests with tox
+        # Force Sphinx colour, as in ci.yml (tox passes FORCE_COLOR through)
+        env:
+          FORCE_COLOR: "1"
+        run: uv run tox -e py314
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-results-macos-latest-py3.14
+          path: |
+            .pytest_cache
+            test-results/
