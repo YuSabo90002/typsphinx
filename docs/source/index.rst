@@ -16,7 +16,7 @@ Key Features
 
 - **Self-Contained PDF Generation**: Self-contained PDF generation via typst-py
 - **Customizable Output**: Customize Typst templates and styles
-- **Cross-References**: Reproduce Sphinx cross-references, indexes, and table of contents in Typst
+- **Cross-References**: Reproduce Sphinx cross-references and tables of contents in Typst
 - **Standard docutils Nodes**: Paragraphs, sections, lists, tables, admonitions, and more
 - **Code Highlighting**: Syntax highlighting with codly package
 

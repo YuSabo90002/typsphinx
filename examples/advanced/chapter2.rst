@@ -1,9 +1,9 @@
-Chapter 2: Figures and Tables
-==============================
+Chapter 2: Tables
+=================
 
-This chapter demonstrates figures, tables, and cross-referencing features.
+This chapter demonstrates tables and cross-referencing features.
 
-.. _figures-section:
+.. _tables-section:
 
 Tables
 ------
@@ -120,7 +120,7 @@ Referencing Sections
 
 You can reference other sections in the documentation:
 
-- See :ref:`figures-section` for information about figures
+- See :ref:`tables-section` for information about tables
 - Check :ref:`math-basics` in Chapter 1 for basic mathematics
 - Review :ref:`intro-label` in the index for an overview
 

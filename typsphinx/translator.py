@@ -23,6 +23,16 @@ from typsphinx.pathfmt import quote_path
 
 logger = logging.getLogger(__name__)
 
+
+class _acks_ids(nodes.inline):  # noqa: N801
+    """
+    The ids of a part of an ``acks`` list that is written as a sentence.
+
+    A class of its own keeps it away from a handler that is registered for
+    ``inline``.
+    """
+
+
 # Units docutils may normalize into `:width:`/`:height:` (via
 # length_or_percentage_or_unitless / length_or_unitless) that are already
 # valid Typst length units and should pass through unchanged.
@@ -67,7 +77,7 @@ _LABEL_TOKEN_INTRODUCER_RE = re.compile(r"_(?=u[0-9a-f]+(?:_|[^A-Za-z0-9_.:-]))"
 
 class _ReferenceAnchorDecision(NamedTuple):
     """
-    The single D-14 citing-site anchor judgement (WR-03, `40.1-CONTEXT.md`
+    The single D-14 citing-site anchor judgement (WR-03, ``40.1-CONTEXT.md``
     D-05/D-06/D-07): "does this ``nodes.reference`` get its own
     bracket-attached anchor, and if so what is that anchor's label?"
 
@@ -102,7 +112,7 @@ class _ReferenceAnchorDecision(NamedTuple):
             the citing site's OWN same-document anchor.
         next_is_target: whether the node's immediately-following sibling
             is a ``nodes.target`` -- has TWO consumers in
-            ``visit_reference`` (Pitfall 3, `40.1-RESEARCH.md`): the D-14
+            ``visit_reference`` (Pitfall 3, ``40.1-RESEARCH.md``): the D-14
             eligibility gate below, and the pre-existing
             target-attachment markup wrap that fires whenever the next
             sibling is a target regardless of ``ids``/``opens_wrapper``.
@@ -119,7 +129,7 @@ class _ReferenceAnchorDecision(NamedTuple):
             expression -- closing the second, independent
             ``_namespace_label`` call this phase measured (D-07).
 
-    This predicate is SILENT (Pitfall 2, `40.1-RESEARCH.md`): no
+    This predicate is SILENT (Pitfall 2, ``40.1-RESEARCH.md``): no
     ``logger`` call, no ``add_text``, no translator-state mutation. Phase
     48 deleted the build-time cross-document degrade-to-text warning this
     docstring used to reference -- no diagnostic replaces it (D-01); the
@@ -1339,19 +1349,19 @@ class TypstTranslator(SphinxTranslator):
         Generates opening code block wrapper for unified code mode.
 
         Also builds the FN-01 footnote pre-pass index (D-01): a
-        `{docutils-id: footnote-node}` dict built via
-        `self.document.findall(nodes.footnote)` BEFORE any body content is
+        ``{docutils-id: footnote-node}`` dict built via
+        ``self.document.findall(nodes.footnote)`` BEFORE any body content is
         visited, because footnote *definitions* are frequently positioned
         AFTER their citing footnote_references in source order (e.g. under
-        a trailing `.. rubric:: Footnotes` -- see 14-RESEARCH.md "Verified
-        Mechanism 2" finding 5). Uses `self.document`, not the `node`
-        argument, per 14-RESEARCH.md Pitfall 4. `findall()` is used instead
-        of D-01's literal `traverse()` wording -- `Node.traverse()` is
+        a trailing ``.. rubric:: Footnotes`` -- see 14-RESEARCH.md "Verified
+        Mechanism 2" finding 5). Uses ``self.document``, not the ``node``
+        argument, per 14-RESEARCH.md Pitfall 4. ``findall()`` is used instead
+        of D-01's literal ``traverse()`` wording -- ``Node.traverse()`` is
         deprecated in this repo's pinned docutils and raises under the
-        project's strict `error::DeprecationWarning` pytest filter
-        (pyproject.toml); `findall()` is its direct, non-deprecated
+        project's strict ``error::DeprecationWarning`` pytest filter
+        (pyproject.toml); ``findall()`` is its direct, non-deprecated
         replacement with identical semantics for this call. Deviation
-        Rule 1 (auto-fixed bug). `self._emitted_footnote_ids` tracks which
+        Rule 1 (auto-fixed bug). ``self._emitted_footnote_ids`` tracks which
         ids have already emitted their definition form (D-03).
 
         Args:
@@ -1432,11 +1442,11 @@ class TypstTranslator(SphinxTranslator):
         a section heading -- buffer its rendered inline content (via the
         standard inline visitors) so it can be attached as a code-block
         title argument at depart time instead of emitted here (see
-        _depart_admonition). A `.. contents::` topic (D-05) additionally
+        _depart_admonition). A ``.. contents::`` topic (D-05) additionally
         records the insertion point for its box-less bold label. A
-        `.. table::`/csv-table/list-table CAPTION (TBL-01, Phase 25) is
-        ALSO a title -- docutils stores it as a `title` child of
-        nodes.table -- and is buffered here too, for `depart_table` to place.
+        ``.. table::``/csv-table/list-table CAPTION (TBL-01, Phase 25) is
+        ALSO a title -- docutils stores it as a ``title`` child of
+        nodes.table -- and is buffered here too, for ``depart_table`` to place.
 
         Args:
             node: The title node
@@ -1537,10 +1547,10 @@ class TypstTranslator(SphinxTranslator):
 
         Exception: Inside an admonition or topic, capture the buffered
         inline content as the pending title and restore the main output
-        stream. A `.. contents::` topic (D-05) inserts its buffered title
+        stream. A ``.. contents::`` topic (D-05) inserts its buffered title
         as a bold label ahead of its already-streamed bullet_list instead
         of consuming it as a box title argument. A table caption (TBL-01,
-        Phase 25) goes into `self.table_caption` for `depart_table` to
+        Phase 25) goes into ``self.table_caption`` for ``depart_table`` to
         consume, instead of emitting a heading() close.
 
         Args:
@@ -1769,7 +1779,7 @@ class TypstTranslator(SphinxTranslator):
         already been ruled out -- paragraphs are not wrapped in par() to
         avoid syntax like "- par(text(...))" which is invalid. A 2nd+
         paragraph in a list item instead gets a real Typst parbreak()
-        (FID-02) -- a bare source '\\n' between code-mode statements is
+        (FID-02) -- a bare source ``"\\n"`` between code-mode statements is
         cosmetic only and produces no visual break, so consecutive
         list-item paragraphs otherwise concatenate onto one running line.
         D-13 (38-EMISSION-CONTRACT.md section 4.5): this stray parbreak()
@@ -2681,7 +2691,7 @@ class TypstTranslator(SphinxTranslator):
         Args:
             node: The manpage node
         """
-        self.visit_emphasis(node)
+        TypstTranslator.visit_emphasis(self, node)
 
     def depart_manpage(self, node: addnodes.manpage) -> None:
         """
@@ -2692,7 +2702,7 @@ class TypstTranslator(SphinxTranslator):
         Args:
             node: The manpage node
         """
-        self.depart_emphasis(node)
+        TypstTranslator.depart_emphasis(self, node)
 
     def visit_strong(self, node: nodes.strong) -> None:
         """
@@ -2760,8 +2770,8 @@ class TypstTranslator(SphinxTranslator):
         """
         Visit a literal (inline code) node.
 
-        Generates raw() function call with backtick raw string.
-        Uses backticks to avoid escaping issues.
+        Writes a call of ``raw("...")`` with the code as an escaped string. A
+        string works as an operand of ``+``, unlike a raw literal in backticks.
 
         Args:
             node: The literal node
@@ -3574,7 +3584,7 @@ class TypstTranslator(SphinxTranslator):
         Visit a doctest block (a ``>>>`` interactive example) node.
 
         docutils' parser builds a ``doctest_block`` for any line beginning
-        with ``>>> `` (``Body.doctest`` in ``docutils/parsers/rst/states.py``),
+        with ``>>>`` (``Body.doctest`` in ``docutils/parsers/rst/states.py``),
         so a reST author cannot opt out of this node appearing in a doctree.
 
         ``doctest_block`` is a sibling of ``literal_block`` under
@@ -3594,7 +3604,7 @@ class TypstTranslator(SphinxTranslator):
         Args:
             node: The doctest block node.
         """
-        self.visit_literal_block(node)
+        TypstTranslator.visit_literal_block(self, node)
 
     def depart_doctest_block(self, node: nodes.doctest_block) -> None:
         """
@@ -3606,7 +3616,7 @@ class TypstTranslator(SphinxTranslator):
         Args:
             node: The doctest block node.
         """
-        self.depart_literal_block(node)
+        TypstTranslator.depart_literal_block(self, node)
 
     def visit_definition_list(self, node: nodes.definition_list) -> None:
         """
@@ -3808,14 +3818,14 @@ class TypstTranslator(SphinxTranslator):
         Depart a term (definition list term) node.
 
         Saves buffered term content. If the term carries a docutils-assigned
-        id (e.g. a `.. glossary::` entry), emits a Typst `<label>` anchor via
-        the bracket-wrap markup form so a same-document `:term:` reference's
-        `link(<term-id>, ...)` (visit_reference's refid branch, D-03) has a
+        id (e.g. a ``.. glossary::`` entry), emits a Typst ``<label>`` anchor via
+        the bracket-wrap markup form so a same-document ``:term:`` reference's
+        ``link(<term-id>, ...)`` (visit_reference's refid branch, D-03) has a
         resolvable target instead of aborting the compile with "label does
         not exist" (XREF-01, D-04). Mirrors the visit_title/depart_title
-        bracket-wrap anchor pattern (Phase 11) -- never `+`-join a bare
-        `label(...)` onto content, which raises `TypstError: cannot add
-        content and label`.
+        bracket-wrap anchor pattern (Phase 11) -- never ``+``-join a bare
+        ``label(...)`` onto content, which raises ``TypstError: cannot add
+        content and label``.
 
         Args:
             node: The term node
@@ -3931,7 +3941,7 @@ class TypstTranslator(SphinxTranslator):
         ``depart_term`` has already restored the body and stored the term
         string in ``current_term_buffer``. Render the classifier's inline
         children in the same ``+``-concat term context and append them to
-        that stored term as `` : `` + italics, so the classifier ends up
+        that stored term as ``text(" : ")`` + italics, so the classifier ends up
         inside its own ``terms.item`` term in source order (SC2).
 
         Args:
@@ -3972,7 +3982,7 @@ class TypstTranslator(SphinxTranslator):
         Args:
             node: The option list node
         """
-        self.visit_definition_list(node)
+        TypstTranslator.visit_definition_list(self, node)
 
     def depart_option_list(self, node: nodes.option_list) -> None:
         """
@@ -3981,7 +3991,7 @@ class TypstTranslator(SphinxTranslator):
         Args:
             node: The option list node
         """
-        self.depart_definition_list(node)
+        TypstTranslator.depart_definition_list(self, node)
 
     def visit_option_list_item(self, node: nodes.option_list_item) -> None:
         """
@@ -4009,7 +4019,7 @@ class TypstTranslator(SphinxTranslator):
         (``raw``) followed, per ``option_argument``, by the argument's
         docutils ``delimiter`` (space or ``=``) in monospace and the
         argument itself in italic monospace. The options of a group are
-        joined by ``, ``. The pieces are ``+``-joined (the term is the
+        joined by ``", "``. The pieces are ``+``-joined (the term is the
         code-mode 1st argument of ``terms.item``) and stored in
         ``current_term_buffer`` for ``visit_description`` to pair, exactly
         as ``depart_term`` does for a definition-list term.
@@ -4055,7 +4065,7 @@ class TypstTranslator(SphinxTranslator):
         Args:
             node: The description node
         """
-        self.visit_definition(node)
+        TypstTranslator.visit_definition(self, node)
 
     def depart_description(self, node: nodes.description) -> None:
         """
@@ -4064,7 +4074,7 @@ class TypstTranslator(SphinxTranslator):
         Args:
             node: The description node
         """
-        self.depart_definition(node)
+        TypstTranslator.depart_definition(self, node)
 
     #: Code-mode separator between the three grid cells of a production row.
     _PRODUCTION_ASSIGN = 'raw("::=")'
@@ -4198,10 +4208,10 @@ class TypstTranslator(SphinxTranslator):
         docutils has assigned the figure an id -- which happens
         automatically whenever a figure carries a caption, for numref/
         cross-reference support, regardless of whether the user gave an
-        explicit `:name:` -- in which case the call is bracket-wrapped in
-        markup content (`[#figure(...) <label>]`). Typst's `<label>` anchor
+        explicit ``:name:`` -- in which case the call is bracket-wrapped in
+        markup content (``[#figure(...) <label>]``). Typst's ``<label>`` anchor
         syntax is only valid as a markup-mode postfix; attaching it to a
-        bare code-mode statement inside this translator's unified `#{ ... }`
+        bare code-mode statement inside this translator's unified ``#{ ... }``
         code-mode document wrapper is a Typst parse error ("expected
         semicolon or line break") that aborts the whole compile -- a real
         fatal bug discovered by Phase 11's GATE-01 real-compile acceptance
@@ -4533,9 +4543,9 @@ class TypstTranslator(SphinxTranslator):
 
         The FIRST reference to a given id renders the footnote body lazily
         via the buffer-swap idiom (never node.astext() -- mirrors
-        depart_caption above), skipping the footnote node's leading `label`
+        depart_caption above), skipping the footnote node's leading ``label``
         child (D-06), and emits the bracket-wrapped, label-attached
-        definition form `[#footnote({body})<fn-id>]`. There is no space
+        definition form ``[#footnote({body})<fn-id>]``. There is no space
         before the label, because Typst would print it after the mark. In
         content that Typst can repeat, only the reuse form below is written and
         the definition is collected.
@@ -4547,14 +4557,14 @@ class TypstTranslator(SphinxTranslator):
         behind that note in the collected ones. Each note comes before the
         notes cited in it, which gives the numbers of the nested form.
 
-        The bracket-wrap is required because Typst's `<label>` attachment
+        The bracket-wrap is required because Typst's ``<label>`` attachment
         postfix is markup-mode syntax and is a parse error as a bare statement
-        inside this translator's unified `#{ ... }` code-mode wrapper (mirrors
-        visit_figure's `[#figure(...) <label>]`; 14-RESEARCH.md Verified
+        inside this translator's unified ``#{ ... }`` code-mode wrapper (mirrors
+        visit_figure's ``[#figure(...) <label>]``; 14-RESEARCH.md Verified
         Mechanism 1).
 
         Every REPEAT reference to an already-emitted id emits the bare reuse
-        form `footnote(<fn-id>)` -- no bracket-wrap, since `<label>` used as
+        form ``footnote(<fn-id>)`` -- no bracket-wrap, since ``<label>`` used as
         a plain call ARGUMENT is a code-mode Label value, not markup-mode
         attachment syntax (14-RESEARCH.md Verified Mechanism 1, finding 1).
         Typst's native footnote() auto-numbering owns numbering entirely
@@ -4563,10 +4573,10 @@ class TypstTranslator(SphinxTranslator):
         A dangling refid (not present in the D-01 index) logs a
         logger.warning naming the refid and skips emitting anything --
         emitting a footnote(<missing-label>) call for a label that was
-        never attached is a FATAL Typst compile abort ("label `<..>` does
+        never attached is a FATAL Typst compile abort ("label ``<..>`` does
         not exist in the document"), not a cosmetic issue (14-RESEARCH.md
         Pitfall 1); this guard is load-bearing and must run before any
-        emission. `citation`/`citation_reference` are untouched (D-07).
+        emission. ``citation``/``citation_reference`` are untouched (D-07).
 
         The footnote_reference node's own child (docutils' rendered marker
         number, e.g. "1"/"2") is never rendered -- Typst supplies its own
@@ -4682,7 +4692,7 @@ class TypstTranslator(SphinxTranslator):
         break would silently split one rendered reference list into two
         independently-aligned grids with no error anywhere.
 
-        WR-02 (`40-REVIEW.md`): an ids-less ``nodes.target`` is ALSO skipped,
+        WR-02 (``40-REVIEW.md``): an ids-less ``nodes.target`` is ALSO skipped,
         for the same reason -- ``visit_target``'s "ids falsy" branch
         (``not node.get("ids")``) never writes an anchor, so treating it as a
         real (non-citation) sibling silently split one intended run into two
@@ -4697,7 +4707,7 @@ class TypstTranslator(SphinxTranslator):
         than ``comment``, whose ``visit_comment`` raises ``SkipNode`` before
         touching any separator state at all. This stays a literal,
         one-disjunct case rather than a general "does this node emit bytes"
-        predicate (G2, `40.1-CONTEXT.md`/`40.1-02-PLAN.md`): the general
+        predicate (G2, ``40.1-CONTEXT.md``/``40.1-02-PLAN.md``): the general
         claim would be false as written (per the list-item caveat just
         above), and generalising the emit-nothing concept beyond citations is
         explicitly deferred out of this phase.
@@ -4829,7 +4839,7 @@ class TypstTranslator(SphinxTranslator):
     ) -> _ReferenceAnchorDecision:
         """
         The SINGLE D-14 citing-site anchor judgement (WR-03, D-05/D-06/
-        D-07, `40.1-CONTEXT.md`): does ``node`` get its own
+        D-07, ``40.1-CONTEXT.md``): does ``node`` get its own
         bracket-attached anchor, and if so what is that anchor's label?
 
         Before Phase 40.1 this was answered independently in TWO places
@@ -4860,7 +4870,7 @@ class TypstTranslator(SphinxTranslator):
         the anchor ``visit_reference`` attaches come from the SAME
         expression.
 
-        SILENT by contract (Pitfall 2, `40.1-RESEARCH.md`): no
+        SILENT by contract (Pitfall 2, ``40.1-RESEARCH.md``): no
         ``logger`` call, no ``add_text``, no translator-state mutation.
 
         Note on ``next_is_target``'s parentless default: this differs
@@ -5053,7 +5063,7 @@ class TypstTranslator(SphinxTranslator):
 
         - Its citing site's own anchor ``_reference_anchor_decision``
           declines to grant (``decision.eligible`` is ``False`` -- WR-03,
-          D-05/D-06/D-07, `40.1-CONTEXT.md`). This is the SAME predicate
+          D-05/D-06/D-07, ``40.1-CONTEXT.md``). This is the SAME predicate
           ``visit_reference`` consults to decide whether to emit that
           anchor in the first place, so the two sites cannot silently
           disagree about whether a citing site was actually anchored
@@ -5065,14 +5075,14 @@ class TypstTranslator(SphinxTranslator):
           dangling-label fatal by a second route).
         - Its citing site cannot be located at all in the resolved doctree
           (``_find_citing_reference`` returns ``None`` -- WR-01,
-          `40-REVIEW.md`). Real, reproducible trigger: a citing
+          ``40-REVIEW.md``). Real, reproducible trigger: a citing
           ``[Label]_`` inside a ``.. only::`` block whose tag is never set.
           Sphinx's ``only``-tag filter transform runs AFTER the citation
           domain populates ``backrefs``, so a backref id can survive
           referencing a node the writer never sees; unfixed, this appended
           a ``link()`` target for a label nothing ever attaches -- a
           whole-document Typst compile fatal. Silent, deliberately (G1,
-          `40.1-GATE-EVIDENCE-01.md` § 5): the citing site genuinely is
+          ``40.1-GATE-EVIDENCE-01.md`` § 5): the citing site genuinely is
           not in the output document, so dropping its marker is the correct
           answer, not an error to report.
 
@@ -6738,9 +6748,9 @@ class TypstTranslator(SphinxTranslator):
         """
         Convert a docutils-normalized CSS length string to a Typst-valid length.
 
-        Docutils' `length_or_percentage_or_unitless`/`length_or_unitless` option
+        Docutils' ``length_or_percentage_or_unitless``/``length_or_unitless`` option
         converters (see docutils/parsers/rst/directives/__init__.py) normalize
-        `:width:`/`:height:` into a single "<value><unit>" string with no space
+        ``:width:``/``:height:`` into a single "<value><unit>" string with no space
         (e.g. "200px", "50%", "300" for bare unitless). This helper rewrites
         that string into one Typst's length grammar accepts, or returns None if
         the unit cannot be represented (caller should then omit the attribute
@@ -6802,12 +6812,12 @@ class TypstTranslator(SphinxTranslator):
 
         - Generate a compile-time state guard for each include-file entry
           (Phase 49, COMP-05/COMP-06 -- see below)
-        - D-07: apply `set heading(offset: heading.offset + 1)` -- a
+        - D-07: apply ``set heading(offset: heading.offset + 1)`` -- a
           context-relative increment, not an absolute assignment -- to
-          lower heading levels. `set` is an absolute assignment on Typst's
+          lower heading levels. ``set`` is an absolute assignment on Typst's
           style chain, so a nested toctree scope would otherwise *replace*
           its parent's offset instead of adding to it, and nested toctrees
-          would not compose. An included document's `.typ` is also a
+          would not compose. An included document's ``.typ`` is also a
           single shared file that different masters may include at
           different depths, so no single absolute value could be correct
           at every include site; a relative expression evaluated at
@@ -6818,17 +6828,17 @@ class TypstTranslator(SphinxTranslator):
         - Issue #7: Simplify toctree output with single content block
 
           - Generate single #[...] block containing all guards
-          - D-07: apply `heading.offset + 1` once per toctree, inside a
-            `context { ... }` block (required because `heading.offset` is
+          - D-07: apply ``heading.offset + 1`` once per toctree, inside a
+            ``context { ... }`` block (required because ``heading.offset`` is
             a context-dependent style query)
 
         Phase 49 (COMP-05/D-03): reads the toctree's INCLUDE-FILE list
-        (`node["includefiles"]`), never its entry list
-        (`node["entries"]`). Sphinx's own `parse_content` appends a
-        `self`/external-URL entry only to `entries`, never to
-        `includefiles` (`sphinx/directives/other.py:146-149`), so those
+        (``node["includefiles"]``), never its entry list
+        (``node["entries"]``). Sphinx's own ``parse_content`` appends a
+        ``self``/external-URL entry only to ``entries``, never to
+        ``includefiles`` (``sphinx/directives/other.py:146-149``), so those
         entries produce no guard here at all -- closing the
-        `TypstError: file not found (searched at .../self.typ)` compile
+        ``TypstError: file not found (searched at .../self.typ)`` compile
         fatal as a structural consequence of reading the right list, not a
         separate patch.
 
@@ -6841,8 +6851,8 @@ class TypstTranslator(SphinxTranslator):
             displaying the block delimiters in the output. This simplifies the
             generated Typst code and improves readability.
 
-            Phase 49: each `#include()` directive is now wrapped in its own
-            one-line compile-time guard (`render_include_guard()`), still
+            Phase 49: each ``#include()`` directive is now wrapped in its own
+            one-line compile-time guard (``render_include_guard()``), still
             emitted within that same single content block, rather than as
             an unconditional call.
         """
@@ -7343,7 +7353,7 @@ class TypstTranslator(SphinxTranslator):
         """
         Visit an acks node (``.. acks::``): one comma-separated sentence.
 
-        The items stand in source order, joined by ``, ``, with a trailing ``.``,
+        The items stand in source order, joined by commas, with a trailing ``.``,
         as in Sphinx's LaTeX writer, but with their markup. If an item holds
         something that does not fit in a sentence, such as a list, the items are
         printed as a bullet list, as in HTML. Items that print nothing are left out.
@@ -7382,6 +7392,11 @@ class TypstTranslator(SphinxTranslator):
             self.add_text("\n\n")
         raise nodes.SkipNode
 
+    def visit__acks_ids(self, node: nodes.inline) -> None:
+        """Write the anchors for the ids of a part of an acks list."""
+        self._emit_inline_anchor(node)
+        raise nodes.SkipNode
+
     def _acks_sentence(self, bullet_list: nodes.bullet_list) -> list[nodes.Node]:
         """
         Join the items of an acks list.
@@ -7401,7 +7416,7 @@ class TypstTranslator(SphinxTranslator):
 
         def add_ids(element: nodes.Element) -> None:
             if element["ids"]:
-                sentence.append(nodes.inline(ids=element["ids"]))
+                sentence.append(_acks_ids(ids=element["ids"]))
 
         add_ids(bullet_list)
         separator = ""
@@ -7528,9 +7543,11 @@ class TypstTranslator(SphinxTranslator):
         Implements Task 6.2: LaTeX math conversion (mitex)
         Implements Task 6.3: Labeled equations
         Implements Task 6.4: Typst native math support
-        Requirement 4.3: Inline math should use #mi(`...`) format (LaTeX)
-        Requirement 5.2: Inline math should use $...$ format (Typst native)
-        Requirement 4.7: Labeled equations should generate <eq:label> format
+        Requirement 4.3: Inline math is written as ``mi(...)`` with the LaTeX
+        source as a raw string
+        Requirement 5.2: Inline math with the class ``typst-native`` is written
+        as ``$...$``
+        Requirement 4.7: Math with an id gets the label ``<docname:id>``
         Design 3.3: Support both mitex and Typst native math
         MATH-01 (backlog 999.1): participates in all three separator
         protocols -- paragraph, code-mode inline concat, and list-item --
@@ -7601,9 +7618,12 @@ class TypstTranslator(SphinxTranslator):
         Implements Task 6.2: LaTeX math conversion (mitex)
         Implements Task 6.3: Labeled equations
         Implements Task 6.4: Typst native math support
-        Requirement 4.2: Block math should use #mitex(`...`) format (LaTeX)
-        Requirement 5.2: Block math should use $ ... $ format (Typst native)
-        Requirement 4.7: Labeled equations should generate <eq:label> format
+        Requirement 4.2: Block math is written as ``mitex(...)`` with the LaTeX
+        source as a raw string
+        Requirement 5.2: Block math with the class ``typst-native`` is written
+        as ``$ ... $``
+        Requirement 4.7: Labeled equations get the anchor
+        ``<docname:equation-label>``
         Design 3.3: Support both mitex and Typst native math
         MATH-01 / D-01 (backlog 999.1): participates in the list-item
         separator protocol (display math shares the inline defect's root
@@ -7690,12 +7710,12 @@ class TypstTranslator(SphinxTranslator):
         """
         Helper method to visit any admonition node.
 
-        Opens a code-mode content-block call (`clue_type({`) so the body
-        (paragraphs/text/literals emitted downstream as `par({...})`,
-        `text(...)`, `raw(...)`) evaluates instead of printing as literal
+        Opens a code-mode content-block call (``clue_type({``) so the body
+        (paragraphs/text/literals emitted downstream as ``par({...})``,
+        ``text(...)``, ``raw(...)``) evaluates instead of printing as literal
         Typst source. A title child, if present, is not read here — docutils
         will visit it normally via visit_title's admonition-aware branch,
-        which defers the rendered title to `_depart_admonition`.
+        which defers the rendered title to ``_depart_admonition``.
 
         Args:
             node: The admonition node
@@ -7762,7 +7782,7 @@ class TypstTranslator(SphinxTranslator):
         argument (if any) — a dynamic, node-derived title takes precedence
         over a static custom title. The dynamic title is buffered code-mode
         content (from visit_title's admonition branch) and MUST be wrapped
-        in a code block `{ ... }`, not a content block `[ ... ]`, so its
+        in a code block ``{ ... }``, not a content block ``[ ... ]``, so its
         inline calls (text(...), emph(...)) evaluate. The static title (now
         sourced from the sphinx.locale.admonitionlabels catalog for the ten
         real types, D-04/D-05) is routed through escape_typst_string
@@ -7821,8 +7841,8 @@ class TypstTranslator(SphinxTranslator):
     def visit_important(self, node: nodes.important) -> None:
         """Visit an important admonition (converts to #warning(title: "Important")[]).
 
-        D-04/D-05: the title now comes from the `sphinx.locale.admonitionlabels`
-        catalog lookup in `_visit_admonition`, not this static literal.
+        D-04/D-05: the title now comes from the ``sphinx.locale.admonitionlabels``
+        catalog lookup in ``_visit_admonition``, not this static literal.
         """
         self._visit_admonition(node, "warning")
 
@@ -7841,8 +7861,8 @@ class TypstTranslator(SphinxTranslator):
     def visit_seealso(self, node: addnodes.seealso) -> None:
         """Visit a seealso admonition (converts to #tip[]).
 
-        D-02: seealso joins the success bucket (the same `tip` function
-        `visit_hint`/`visit_tip` already pass), not the note bucket.
+        D-02: seealso joins the success bucket (the same ``tip`` function
+        ``visit_hint``/``visit_tip`` already pass), not the note bucket.
         """
         self._visit_admonition(node, "tip")
 
@@ -7853,8 +7873,8 @@ class TypstTranslator(SphinxTranslator):
     def visit_hint(self, node: nodes.hint) -> None:
         """Visit a hint admonition (converts to #tip[]).
 
-        D-02: hint is in the success bucket (`tip`), alongside `tip` itself
-        and (as of this phase) `seealso`.
+        D-02: hint is in the success bucket (``tip``), alongside ``tip`` itself
+        and (as of this phase) ``seealso``.
         """
         self._visit_admonition(node, "tip")
 
@@ -7864,27 +7884,28 @@ class TypstTranslator(SphinxTranslator):
 
     def visit_todo_node(self, node: nodes.Element) -> None:
         """
-        Visit a todo_node (sphinx.ext.todo). Converts to #task[] (gentle-clues).
+        Visit a todo_node (sphinx.ext.todo). Written as a call of ``task()``
+        (gentle-clues).
 
-        Gated on `config.todo_include_todos`, mirroring every official
+        Gated on ``config.todo_include_todos``, mirroring every official
         Sphinx builder (html/latex/text/man/texinfo in sphinx/ext/todo.py),
-        which each raise `nodes.SkipNode` when the config is False (the
+        which each raise ``nodes.SkipNode`` when the config is False (the
         Sphinx default) -- internal author work-notes must never silently
         leak into published output (TODO-01, T-16-01). Unlike those
         builders, typsphinx does not register a dedicated node handler via
-        `app.add_node`; docutils dispatches this method purely by the node
-        class NAME (`todo_node`), so no import of `sphinx.ext.todo` is
+        ``app.add_node``; docutils dispatches this method purely by the node
+        class NAME (``todo_node``), so no import of ``sphinx.ext.todo`` is
         needed here.
 
-        Note: todo_node carries its own `nodes.title` child (inserted by
-        `sphinx.ext.todo.Todo.run()` at parse time), which visit_title's
-        admonition-aware branch buffers and `_depart_admonition` prefers
-        over `custom_title` -- the static "Todo" below is an inert,
+        Note: todo_node carries its own ``nodes.title`` child (inserted by
+        ``sphinx.ext.todo.Todo.run()`` at parse time), which visit_title's
+        admonition-aware branch buffers and ``_depart_admonition`` prefers
+        over ``custom_title`` -- the static "Todo" below is an inert,
         non-i18n fallback, not the actual title source (16-RESEARCH.md
         Pitfall 2).
 
-        `task` is verified present in the pinned gentle-clues 1.3.1
-        (D-01a) -- no base-`clue` fallback is required.
+        gentle-clues has ``task`` (D-01a) -- no fallback to its base ``clue``
+        is required.
         """
         if not self.config.todo_include_todos:
             raise nodes.SkipNode
@@ -7907,8 +7928,8 @@ class TypstTranslator(SphinxTranslator):
 
         D-03-R (gap G-39-1): supersedes D-03. The red family is three
         pairwise-distinct gentle-clues functions, not one collapsed
-        function -- danger routes to its own `danger` id rather than to
-        the function `visit_error` passes.
+        function -- danger routes to its own ``danger`` id rather than to
+        the function ``visit_error`` passes.
         """
         self._visit_admonition(node, "danger")
 
@@ -7921,8 +7942,8 @@ class TypstTranslator(SphinxTranslator):
 
         D-03-R (gap G-39-1): supersedes D-03. The red family is three
         pairwise-distinct gentle-clues functions, not one collapsed
-        function -- attention routes to its own `memo` id rather than to
-        the function `visit_error` passes, and it is still not in the
+        function -- attention routes to its own ``memo`` id rather than to
+        the function ``visit_error`` passes, and it is still not in the
         warning bucket.
         """
         self._visit_admonition(node, "memo")
@@ -7934,11 +7955,11 @@ class TypstTranslator(SphinxTranslator):
     def visit_admonition(self, node: nodes.admonition) -> None:
         """Visit a generic ``.. admonition::`` (converts to #notify[]).
 
-        D-09: maps to the gentle-clues `notify` function (accent `#1e66f5`),
+        D-09: maps to the gentle-clues ``notify`` function (accent ``#1e66f5``),
         since the generic directive always supplies its own directive-
         derived title. The title flows through the existing admonition-aware
-        `visit_title`/`depart_title` buffer-swap automatically; no
-        `custom_title` is passed here.
+        ``visit_title``/``depart_title`` buffer-swap automatically; no
+        ``custom_title`` is passed here.
         """
         self._visit_admonition(node, "notify")
 
@@ -7949,12 +7970,12 @@ class TypstTranslator(SphinxTranslator):
     def visit_topic(self, node: nodes.topic) -> None:
         """Visit a topic node (BLK-02/D-01/D-02/D-05/D-10).
 
-        A non-contents `.. topic::` renders as a titled `abstract` box
-        (D-10), reusing the same admonition helper as `.. admonition::`
+        A non-contents ``.. topic::`` renders as a titled ``abstract`` box
+        (D-10), reusing the same admonition helper as ``.. admonition::``
         (D-01) -- the widened visit_title/depart_title buffer-swap (D-02) is
         what makes the title actually get consumed by _depart_admonition.
 
-        A `.. contents::` topic (carrying the `contents` class) is instead
+        A ``.. contents::`` topic (carrying the ``contents`` class) is instead
         box-less pass-through (D-05): its title is rendered as a bold label
         (handled entirely by visit_title/depart_title's insert-index trick)
         and its child bullet_list renders through the existing, unmodified
@@ -7982,10 +8003,10 @@ class TypstTranslator(SphinxTranslator):
         """
         Visit a line_block node (an address, epigraph, or poetry stanza).
 
-        Only the outermost line_block (depth 0) opens the `par({...})`
+        Only the outermost line_block (depth 0) opens the ``par({...})``
         wrapper -- a nested line_block (docutils nests these directly, no
         intermediate wrapper node) shares the same wrapper as its parent.
-        `self._line_block_depth` is a single integer counter; docutils' own
+        ``self._line_block_depth`` is a single integer counter; docutils' own
         visitor recursion already provides the nesting "stack" for free, so
         no separate stack data structure is needed (see 13-RESEARCH.md
         "Don't Hand-Roll").
@@ -8021,10 +8042,10 @@ class TypstTranslator(SphinxTranslator):
         """
         Visit a line node (one line inside a line_block).
 
-        Emits a per-depth `h(...)` indent spacer for nested line_blocks
+        Emits a per-depth ``h(...)`` indent spacer for nested line_blocks
         (D-03/D-04) -- a plain code-mode stdlib call, no markup-mode
-        bracket-wrap needed (unlike the Phase 11 `<label>`-anchor case,
-        `h()` never carries a label). An empty `line` node (no Text child)
+        bracket-wrap needed (unlike the Phase 11 ``<label>``-anchor case,
+        ``h()`` never carries a label). An empty ``line`` node (no Text child)
         falls through to depart_line's bare linebreak() for free -- no
         special-casing required.
         """
@@ -8037,7 +8058,7 @@ class TypstTranslator(SphinxTranslator):
         """
         Depart a line node.
 
-        Emits a REAL `linebreak()` call -- a source '\\n' between two
+        Emits a REAL ``linebreak()`` call -- a source ``"\\n"`` between two
         code-mode statements is cosmetic-only (DESC-02 precedent), so this
         is what actually produces the visible line break.
         """
@@ -8066,13 +8087,13 @@ class TypstTranslator(SphinxTranslator):
         honoring its "sourced from Sphinx, not hardcoded" intent: the
         translator only detects the already-classed inline and italicizes
         it (D-02's unboxed layout) by delegating to the proven
-        `visit_emphasis` dummy-node idiom.
+        ``visit_emphasis`` dummy-node idiom.
         """
         # MyST can give a span an id: [text]{#id}
         self._emit_inline_anchor(node)
         if "versionmodified" in node.get("classes", []):
             dummy_emph = nodes.emphasis()
-            self.visit_emphasis(dummy_emph)
+            TypstTranslator.visit_emphasis(self, dummy_emph)
             return
         # Inline nodes are transparent containers - we just process their children
         # The CSS classes (like 'xref', 'doc', 'std-ref') are mainly for HTML/CSS styling
@@ -8083,12 +8104,12 @@ class TypstTranslator(SphinxTranslator):
         """
         Depart an inline node.
 
-        VER-01 (Phase 12): mirrors `visit_inline`'s classed-dispatch branch --
+        VER-01 (Phase 12): mirrors ``visit_inline``'s classed-dispatch branch --
         see that method's docstring for the full rationale.
         """
         if "versionmodified" in node.get("classes", []):
             dummy_emph = nodes.emphasis()
-            self.depart_emphasis(dummy_emph)
+            TypstTranslator.depart_emphasis(self, dummy_emph)
             return
         pass
 
@@ -8130,12 +8151,11 @@ class TypstTranslator(SphinxTranslator):
 
     def visit_transition(self, node: nodes.transition) -> None:
         """
-        Visit a transition node (a `----` horizontal rule in RST).
+        Visit a transition node (a ``----`` horizontal rule in RST).
 
-        Emits a full-width Typst rule via ``line(length: 100%)`` -- a
-        genuine content gap otherwise, since a bare transition renders
-        nothing today (BLK-01). Self-closing node: no children to
-        descend into, so this always raises SkipNode.
+        Emits a full-width Typst rule via ``line(length: 100%)`` (BLK-01).
+        Self-closing node: no children to descend into, so this always
+        raises SkipNode.
         """
         # A propagated explicit target (``.. _t:`` before a ``----`` rule)
         # lands its id on the transition; anchor it so a same-document
@@ -8154,11 +8174,11 @@ class TypstTranslator(SphinxTranslator):
 
     def visit_glossary(self, node: addnodes.glossary) -> None:
         """
-        Visit a glossary node (`.. glossary::` directive wrapper).
+        Visit a glossary node (``.. glossary::`` directive wrapper).
 
-        Transparent pass-through (BLK-04): the wrapped `definition_list`
-        child already renders via `visit_definition_list`, and the term
-        anchor is provided by the `depart_term` fix from Plan 12-02 --
+        Transparent pass-through (BLK-04): the wrapped ``definition_list``
+        child already renders via ``visit_definition_list``, and the term
+        anchor is provided by the ``depart_term`` fix from Plan 12-02 --
         do NOT duplicate that anchor logic here.
 
         A propagated explicit target (``.. _t:`` before ``.. glossary::``)
@@ -8174,7 +8194,7 @@ class TypstTranslator(SphinxTranslator):
 
     def visit_tabular_col_spec(self, node: nodes.Node) -> None:
         """
-        Visit a tabular_col_spec node (`.. tabularcolumns::` directive).
+        Visit a tabular_col_spec node (``.. tabularcolumns::`` directive).
 
         This is a LaTeX-only column-width hint with no Typst equivalent
         (BLK-05). The node is self-closing, so raising SkipNode here
@@ -8185,7 +8205,7 @@ class TypstTranslator(SphinxTranslator):
 
     def visit_abbreviation(self, node: nodes.abbreviation) -> None:
         """
-        Visit an abbreviation node (`:abbr:` role).
+        Visit an abbreviation node (``:abbr:`` role).
 
         No-op: the term's own Text child renders via the normal chain.
         """
@@ -8198,16 +8218,16 @@ class TypstTranslator(SphinxTranslator):
         Appends the expansion inline as " (expansion)" (BLK-06). Stateless
         -- expands on every occurrence, not just the first (D-08). The
         expansion is author-controlled RST, so it is routed through a
-        dummy `nodes.Text` delegated to `visit_Text` -- inheriting the
-        existing string-escaping regime -- rather than `node.astext()` or
+        dummy ``nodes.Text`` delegated to ``visit_Text`` -- inheriting the
+        existing string-escaping regime -- rather than ``node.astext()`` or
         a raw f-string interpolation (V5 Input Validation, Pitfall 7).
 
         FID-14: the auto-generated PEP 3102 keyword-only ("*") and PEP 570
         positional-only ("/") signature separators are represented as an
-        `abbreviation` node whose OWN visible text is exactly "*" or "/" --
+        ``abbreviation`` node whose OWN visible text is exactly "*" or "/" --
         the sole reliable, narrow-scope signal (no distinguishing
         classes/ids exist). Suppress the appended explanation ONLY for
-        those two exact cases; a genuine `:abbr:` role's acronym text is
+        those two exact cases; a genuine ``:abbr:`` role's acronym text is
         never bare "*"/"/", so it keeps its inline expansion unchanged
         (D-Disc-3).
         """
@@ -8215,7 +8235,7 @@ class TypstTranslator(SphinxTranslator):
         if not explanation or node.astext() in ("*", "/"):
             return
         if self._code_text is None:
-            self.visit_Text(nodes.Text(f" ({explanation})"))
+            TypstTranslator.visit_Text(self, nodes.Text(f" ({explanation})"))
             return
         # The role keeps the line ends and the indentation of the source.
         text = escape_typst_string(f" ({' '.join(explanation.split())})")
@@ -8263,8 +8283,8 @@ class TypstTranslator(SphinxTranslator):
         """
         Visit a graphviz node; renders the DOT source as a real diagram.
 
-        Emits ``@preview/diagraph``'s ``render("<dot>")`` (declared at all
-        three import-declaration sites) so ``.. graphviz::``, ``.. digraph::``
+        Emits ``@preview/diagraph``'s ``render("<dot>")`` (imported
+        through the generated ``deps.typ``) so ``.. graphviz::``, ``.. digraph::``
         and ``.. graph::`` produce vector diagrams with no Graphviz binary
         present -- replacing the former ``[graphviz diagram omitted]``
         placeholder (Issue #114 / DEG-01).
@@ -8609,7 +8629,7 @@ class TypstTranslator(SphinxTranslator):
         Emits a real Typst parbreak() (FID-06) -- back-to-back body-less desc
         siblings (e.g. confvals with only :type:/:default: fields, no body
         paragraph) previously concatenated onto one running line because a
-        bare cosmetic "\\n\\n" produces no visual break in Typst code mode.
+        bare cosmetic ``"\\n\\n"`` produces no visual break in Typst code mode.
         Applying parbreak() (even when the desc's last content already ends
         in a par()) is verified harmless -- no double-gap artifact -- so no
         body-less-detection guard is needed for THAT case; sibling body-less
@@ -8618,7 +8638,7 @@ class TypstTranslator(SphinxTranslator):
         suppression below never fires for them (see
         tests/test_desc_bodyless_concat_render_gate.py, this fix's control).
 
-        SIG-08 (D-12, 37-EMISSION-CONTRACT.md section 8): a nested `desc`
+        SIG-08 (D-12, 37-EMISSION-CONTRACT.md section 8): a nested ``desc``
         (e.g. a py:method:: inside a py:class::) used to emit an
         unconditional parbreak() for its own departure and again for the
         outer desc's departure, producing two adjacent parbreak() statements
@@ -8633,15 +8653,15 @@ class TypstTranslator(SphinxTranslator):
 
         Phase 38 (D-10, 38-EMISSION-CONTRACT.md section 6.2/6.3): the
         sentence above is still literally true, but the REASON it stays
-        true changed once depart_desc_content stopped being `pass`.
+        true changed once depart_desc_content stopped being ``pass``.
         depart_desc_content now always appends the body wrapper's closing
-        bytes (`})\\n`) to self.body between an inner desc's departure and
+        bytes (``})\\n``) to self.body between an inner desc's departure and
         this method's own comparison, so a literal reading of "nothing has
         been appended" would be false for every nested desc -- the
         suppression would never fire again. It stays correct because
         depart_desc_content itself propagates this marker through its own
         close (records whether the marker still matched immediately before
-        emitting `})\\n`, then re-advances the marker past those bytes if it
+        emitting ``})\\n``, then re-advances the marker past those bytes if it
         did): the wrapper's closing bytes are deliberately made to count as
         nothing for this comparison, without actually being absent from the
         emitted output. depart_desc's own comparison below is therefore
@@ -8692,7 +8712,7 @@ class TypstTranslator(SphinxTranslator):
 
         Sibling desc_signatures (overloads / alias groups / multi-option
         directives) emit a real Typst linebreak() BEFORE every signature
-        after the first (FID-03) -- a source '\\n' between two code-mode
+        after the first (FID-03) -- a source ``"\\n"`` between two code-mode
         statements is cosmetic-only (produces zero visual break), so
         linebreak() (via the shared _emit_forced_break helper) is required
         to stack them on separate lines rather than concatenating onto one
@@ -8734,7 +8754,7 @@ class TypstTranslator(SphinxTranslator):
         in this block (the paragraph-separator call, the concat-element
         enter/exit pair, the in_paragraph/in_list_item/
         list_item_needs_separator save-and-restore, and the
-        `_strong_was_*` attribute names shared with
+        ``_strong_was_*`` attribute names shared with
         visit_strong/depart_strong on purpose, D-02) stays byte-identical --
         renaming those attributes is Phase 39's deferred repair and would
         change emitted bytes outside this plan's scope.
@@ -8813,7 +8833,7 @@ class TypstTranslator(SphinxTranslator):
         ``}`` closing the content block, one ``)`` closing ``par(``, one
         ``)`` closing ``block(`` (37-EMISSION-CONTRACT.md section 3),
         matching visit_desc_signature's composed wrapper open. The
-        `_strong_was_*` attribute names are shared with depart_strong on
+        ``_strong_was_*`` attribute names are shared with depart_strong on
         purpose (D-02); see visit_desc_signature's docstring for the
         deferred-repair note.
         """
@@ -8888,9 +8908,9 @@ class TypstTranslator(SphinxTranslator):
         SIG-06 / D-13 (37-EMISSION-CONTRACT.md section 7): emits a real
         rightwards-arrow glyph (U+2192) before the return type, not the
         pre-phase ASCII "->" -- the three-expression monospace form
-        `raw(" ") + raw("\\u{2192}") + raw(" ")` is the exact shape that
+        ``raw(" ") + raw("\\u{2192}") + raw(" ")`` is the exact shape that
         was compiled and pypdf-extraction-verified this session; a single
-        `raw(" -> ")`-shaped literal was not. Resolved return-type xref
+        ``raw(" -> ")``-shaped literal was not. Resolved return-type xref
         children already stream through the unmodified visit_reference
         refid branch -- no extra code needed for that case.
         """
@@ -8910,7 +8930,7 @@ class TypstTranslator(SphinxTranslator):
         signature, e.g. a C++ template declaration).
 
         Emits a real Typst linebreak() before every line after the first
-        (DESC-02) -- a source '\\n' between two code-mode statements is
+        (DESC-02) -- a source ``"\\n"`` between two code-mode statements is
         proven cosmetic-only (produces zero visual break), so linebreak()
         (Typst stdlib) is required. The first line emits nothing extra,
         keeping the single-line case (one desc_signature_line, or none)
@@ -8946,14 +8966,14 @@ class TypstTranslator(SphinxTranslator):
 
         Separator bookkeeping (D-12, decided by the fixture, section 2.6):
         desc_content structurally always follows a desc_signature departure,
-        which itself unconditionally ends in a raw "\\n" (see
+        which itself unconditionally ends in a raw ``"\\n"`` (see
         depart_desc_signature's anchor-loop spacing line) -- so, unlike
         block_quote, this leading guard is not required to avoid a Typst
         parse fatal. It is still emitted, mirroring the block-visitor
         pattern (bug #4) byte-for-byte with block_quote/field_list, because
         depart_desc_signature ALSO sets list_item_needs_separator = True
-        when in a list item -- the guard's own "\\n" then lands on top of
-        the signature's already-present "\\n" (a harmless extra blank line
+        when in a list item -- the guard's own ``"\\n"`` then lands on top of
+        the signature's already-present ``"\\n"`` (a harmless extra blank line
         in code mode, never a parse error) rather than diverging from every
         other block visitor's leading-guard shape. Falsified by
         ``tests/fixtures/desc_content_indent_render_gate/index.rst``'s
@@ -8972,7 +8992,7 @@ class TypstTranslator(SphinxTranslator):
         Depart a desc_content node.
 
         Closes the body wrapper opened in visit_desc_content: ``})\\n``
-        (38-EMISSION-CONTRACT.md section 2). The trailing "\\n" is
+        (38-EMISSION-CONTRACT.md section 2). The trailing ``"\\n"`` is
         load-bearing, not cosmetic (section 2.2): depart_desc immediately
         follows with _emit_forced_break("parbreak()"), which prepends no
         newline of its own outside a list item, so a bare "})" would
@@ -9523,11 +9543,11 @@ class TypstTranslator(SphinxTranslator):
         themselves (that pair's own sharing stays deliberate and unedited,
         D-02). Before this change, a nested inline ``strong`` firing while
         THIS rubric's state was saved under the shared name would silently
-        clobber it -- `depart_strong`'s own `delattr` calls would delete the
-        keys `depart_rubric` still needed to restore, leaving
-        `self.in_list_item` stuck `True` for the rest of the document. That
+        clobber it -- ``depart_strong``'s own ``delattr`` calls would delete the
+        keys ``depart_rubric`` still needed to restore, leaving
+        ``self.in_list_item`` stuck ``True`` for the rest of the document. That
         can no longer happen: the two save sites no longer write the same
-        `self.__dict__` keys.
+        ``self.__dict__`` keys.
 
         This commit (D-11) also closes the double-blank-line wart the
         docstring previously described as deliberately preserved: when a
@@ -9623,7 +9643,7 @@ class TypstTranslator(SphinxTranslator):
         heading (FID-04) -- a rubric option-group heading (and the
         directive-option "Options" heading) previously merged onto the same
         line as the first following option/field because a bare cosmetic
-        "\\n" produces no visual break in Typst code mode (both the rubric
+        ``"\\n"`` produces no visual break in Typst code mode (both the rubric
         and whatever follows render via strong()). A rubric always needs
         separation from what follows, so this fires unconditionally --
         verified harmless at true end-of-document (nothing follows the
@@ -9684,13 +9704,13 @@ class TypstTranslator(SphinxTranslator):
         """
         # Create a dummy emphasis node and use its visitor logic
         dummy_emph = nodes.emphasis()
-        self.visit_emphasis(dummy_emph)
+        TypstTranslator.visit_emphasis(self, dummy_emph)
 
     def depart_title_reference(self, node: nodes.title_reference) -> None:
         """Depart a title_reference node."""
         # Use emphasis's depart logic
         dummy_emph = nodes.emphasis()
-        self.depart_emphasis(dummy_emph)
+        TypstTranslator.depart_emphasis(self, dummy_emph)
 
     # Additional signature nodes (desc_sig_* family)
 
@@ -9931,9 +9951,8 @@ class TypstTranslator(SphinxTranslator):
         ``depart_literal``).
 
         No longer delegates through a dummy ``nodes.emphasis()`` node
-        to :meth:`visit_emphasis` (D-09) -- the last two dummy-node
-        delegation sites in the translator, removed for the same
-        reason ``visit_literal_strong``'s docstring gives.
+        to :meth:`visit_emphasis` (D-09), for the same reason
+        ``visit_literal_strong``'s docstring gives.
         """
         self._emit_field_body_monospace_leaf(node, "emph")
 
@@ -9949,5 +9968,6 @@ class TypstTranslator(SphinxTranslator):
         pass
 
 
-#: The visitors of typsphinx. Extensions can add theirs to the class.
+#: The visitors of typsphinx. Extensions can add theirs to the class or register
+#: them with ``app.add_node()``.
 _VISITORS = frozenset(name for name in vars(TypstTranslator) if name[:6] == "visit_")

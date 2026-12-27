@@ -68,10 +68,9 @@ def check_typst_available() -> None:
         import typst  # noqa: F401
     except ImportError as e:
         raise ImportError(
-            "typst package not found. Please install it:\n"
-            "  pip install typst\n"
-            "Or install typsphinx with PDF support:\n"
-            "  pip install typsphinx[pdf]"
+            "typst package not found. typsphinx needs it to write PDF files. "
+            "Please install it:\n"
+            "  pip install typst"
         ) from e
 
 
@@ -80,7 +79,7 @@ def get_typst_version() -> str:
     Get the version of the typst package.
 
     Returns:
-        Version string (e.g., "0.13.7")
+        Version string, ``"unknown"`` or ``"not installed"``
 
     Requirement 9.7: Version information for Typst compiler
     """

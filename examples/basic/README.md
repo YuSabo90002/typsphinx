@@ -88,7 +88,7 @@ This example demonstrates:
 - Code blocks with syntax highlighting
 - Mathematics (inline and block equations)
 - Tables
-- Cross-references and links
+- External links
 
 ## Next Steps
 

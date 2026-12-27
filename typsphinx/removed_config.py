@@ -1,10 +1,10 @@
 """
 Detection for removed ``typst_*`` configuration values.
 
-Sphinx has no built-in mechanism for announcing that a `conf.py` sets a
+Sphinx has no built-in mechanism for announcing that a ``conf.py`` sets a
 configuration name the extension no longer registers: ``add_config_value()``
 only ever adds names, and there is no reverse "this name used to be
-registered" lookup. A `conf.py` that still sets one of these values
+registered" lookup. A ``conf.py`` that still sets one of these values
 therefore builds successfully today, with zero diagnostic, while doing
 something materially different than it did before -- silently.
 
@@ -18,7 +18,7 @@ names it currently owns. And re-registering ``typst_template_assets`` as an
 inert sentinel, solely to make detection easier, would contradict this
 project's own rule against leaving inert configuration registered (see
 PROJECT.md). The only mechanism that reaches all of these names through one
-path is reading the raw, pre-lookup `conf.py` namespace directly.
+path is reading the raw, pre-lookup ``conf.py`` namespace directly.
 ``typst_debug`` (removed at v0.9.8) joined the list later through the
 same path, as did ``typst_use_mitex`` and ``typst_package_imports``
 (removed at v1.0.0).
@@ -93,9 +93,9 @@ RENAMED_CONFIG_VALUES: dict[str, str] = {
 def check_config_at_init(app: Sphinx, config: Config) -> None:
     """
     Warn, by name, about any removed configuration value still present in
-    the raw `conf.py` namespace.
+    the raw ``conf.py`` namespace.
 
-    D-06: reads ``config._raw_config`` -- the pre-lookup `conf.py`
+    D-06: reads ``config._raw_config`` -- the pre-lookup ``conf.py``
     namespace -- defensively via ``getattr(..., {})``, so a future Sphinx
     dropping this private attribute degrades to no-detection at runtime
     rather than raising. The loud failure for that disappearance is a
@@ -103,7 +103,7 @@ def check_config_at_init(app: Sphinx, config: Config) -> None:
     runtime crash here.
 
     A-03: presence of the name in the raw namespace is the trigger,
-    regardless of the value assigned to it -- a `conf.py` setting a removed
+    regardless of the value assigned to it -- a ``conf.py`` setting a removed
     value to ``None`` or an empty list still means the author wrote the
     line and still holds a wrong belief about what it does.
 

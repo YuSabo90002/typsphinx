@@ -1,15 +1,15 @@
 ---
 pipeline: gsd-path/v2
 project: typsphinx
-milestone: typst-package-updates
+milestone: docs-corrections
 phase: shipped
                     # inspect only for brownfield; greenfield starts at define
                     # roadmap only in program flow (CHARTER.md exists)
 status: done
-branch: gsd-path/M011
+branch: gsd-path/M012
                     # the router rebinds before any next-milestone file change
                     # the bound branch is never main; ship integrates it there
-archive: .project/archive/011-typst-package-updates
+archive: .project/archive/012-docs-corrections
 integration_default: pull-request
 integration: pull-request
 integration_source: default
@@ -142,3 +142,13 @@ it on completion. If this file and the artifacts disagree, the artifacts win
 - 2026-12-27 — ship — build done; final review pending
 - 2026-12-27 — ship — final gate passed; shipping approval pending
 - 2026-12-27 — shipped — archive preflight passed; shipment recorded
+- 2026-12-27 — inspect — router bound next milestone at base d3476e3c4dac4190ffaa46087621ac97062dc701; previous integration d3476e3c4dac4190ffaa46087621ac97062dc701
+- 2026-12-27 — inspect — inspection artifacts passed
+- 2026-12-27 — define — definition started
+- 2026-12-27 — define — milestone intent approved
+- 2026-12-28 — plan — planning started
+- 2026-12-28 — plan — plan approved
+- 2026-12-28 — build — build started
+- 2026-12-28 — ship — build done; final review pending
+- 2026-12-28 — ship — final gate passed; shipping approval pending
+- 2026-12-28 — shipped — archive preflight passed; shipment recorded

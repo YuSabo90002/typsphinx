@@ -1,0 +1,56 @@
+{
+  "canonical_project_dir": ".project",
+  "command": "verify-landed",
+  "head": "c808e496b5eed755e3d5ea302a298dd9d0d1f6ae",
+  "project_dir": ".project",
+  "tasks": [
+    {
+      "classification": "proven-landed",
+      "command": "reconcile",
+      "history": {
+        "branch": "gsd-path/M012",
+        "candidates": [
+          {
+            "base": "da5fc16c09b3dcd82527614b263e1192c83c1665",
+            "commit": "1d0dd214495ac0b7dec5e62198a8d1bb28d6da92",
+            "valid": true
+          }
+        ],
+        "head": "c808e496b5eed755e3d5ea302a298dd9d0d1f6ae",
+        "subject": "T001: Run registered node handlers and correct the docstrings"
+      },
+      "landed_commit": "1d0dd214495ac0b7dec5e62198a8d1bb28d6da92",
+      "reasons": [],
+      "task": {
+        "base": "da5fc16c09b3dcd82527614b263e1192c83c1665",
+        "id": "T001",
+        "status": "done",
+        "task_file": ".project/tasks/T001-node-handlers-docstrings.md"
+      }
+    },
+    {
+      "classification": "proven-landed",
+      "command": "reconcile",
+      "history": {
+        "branch": "gsd-path/M012",
+        "candidates": [
+          {
+            "base": "f7d02166dc85592395a19f5e828d3cd86b524e90",
+            "commit": "a9ad65c2d4cd26754a3c79f52a960c8698233736",
+            "valid": true
+          }
+        ],
+        "head": "c808e496b5eed755e3d5ea302a298dd9d0d1f6ae",
+        "subject": "T002: Correct the documentation and build its examples in the suite"
+      },
+      "landed_commit": "a9ad65c2d4cd26754a3c79f52a960c8698233736",
+      "reasons": [],
+      "task": {
+        "base": "f7d02166dc85592395a19f5e828d3cd86b524e90",
+        "id": "T002",
+        "status": "done",
+        "task_file": ".project/tasks/T002-documentation-corrections.md"
+      }
+    }
+  ]
+}

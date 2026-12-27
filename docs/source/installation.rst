@@ -44,20 +44,20 @@ Or with uv:
 Development Installation
 ------------------------
 
-For development with all dependencies:
+To work on typsphinx and its documentation:
 
 .. code-block:: bash
 
    git clone https://github.com/YuSabo90002/typsphinx.git
    cd typsphinx
-   uv sync --extra dev
+   uv sync --extra dev --extra docs
 
 This installs:
 
 - All runtime dependencies
-- Testing tools (pytest, pytest-cov)
+- Testing tools (pytest, pytest-cov, tox)
 - Code quality tools (black, ruff, mypy)
-- Documentation tools
+- Documentation tools (furo, myst-parser and others), from the ``docs`` extra
 
 Verifying Installation
 ----------------------

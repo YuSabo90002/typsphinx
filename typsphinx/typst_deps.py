@@ -13,8 +13,9 @@ installed, so a raw block a user writes is left to Typst's own rendering.
 Every
 content file, every wrapper, and the bundled ``templates/base.typ`` import
 that one file by the root-absolute path ``/_typsphinx/deps.typ`` instead of
-pinning versions themselves, so a version bump happens here and nowhere
-else.
+pinning versions themselves, so a version bump in the code happens only
+here. The version table in ``docs/source/user_guide/templates.rst`` changes
+with it.
 
 The package specs are full literal strings on purpose -- never a name and
 version joined at runtime -- so a plain grep for ``@preview/<name>:`` finds

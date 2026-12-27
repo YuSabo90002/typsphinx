@@ -8,7 +8,7 @@ This example demonstrates advanced features including:
 - Multi-document projects with toctree
 - Mathematical equations with mitex
 - Cross-references and labels
-- Tables and figures
+- Tables
 - Code highlighting with codly
 - Custom templates (optional)
 
@@ -81,7 +81,7 @@ Project Structure
    ├── conf.py                 # Sphinx configuration
    ├── index.rst               # This file (master document)
    ├── chapter1.rst            # Chapter 1: Mathematics
-   ├── chapter2.rst            # Chapter 2: Figures and Tables
+   ├── chapter2.rst            # Chapter 2: Tables
    ├── _typst/                 # Typst-owned template directory (optional)
    │   └── custom.typ
    ├── _templates/             # Sphinx's own templates_path override directory
@@ -107,4 +107,4 @@ See Also
 
 - :ref:`intro-label` - Link to introduction
 - :doc:`chapter1` - Mathematics chapter
-- :doc:`chapter2` - Figures and tables chapter
+- :doc:`chapter2` - Tables chapter
