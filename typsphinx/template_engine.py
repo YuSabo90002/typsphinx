@@ -75,7 +75,7 @@ class TemplateResolution:
     source: str
     """One of the three literal values ``"explicit"`` (Priority 1, an
     explicit ``template_path`` that was found), ``"search"`` (Priority 2, a
-    ``search_paths`` hit -- this is also where the ``<srcdir>/base.typ``
+    ``search_paths`` hit -- this is also where the ``<srcdir>/_typst/base.typ``
     shadow of the bundled default lives), or ``"default"`` (Priority 3, the
     bundled ``templates/base.typ``)."""
 
@@ -193,8 +193,8 @@ def resolve_package_for_engine(
     Only when no custom template is configured does the package route apply.
 
     This is the SINGLE place that decision is made. ``writer.py`` (per-document
-    rendering) and ``builder.py`` (the once-per-build shared template file) must
-    not re-derive it independently: writer/builder disagreeing about
+    rendering) and ``builder.py`` (the template bundle of each used registry key)
+    must not re-derive it independently: writer/builder disagreeing about
     package-vs-template routing is precisely the shape of BUG-A, the fatal
     defect phase 22.2 existed to fix (WR-04).
 
@@ -340,7 +340,7 @@ class TemplateEngine:
 
         1. Explicit template_path if provided
         2. Search for template_name in search_paths (first match wins) --
-           this is also where a ``<srcdir>/base.typ`` shadow of the bundled
+           this is also where a ``<srcdir>/_typst/base.typ`` shadow of the bundled
            default template is discovered (CONF-07/D-06).
         3. Default template bundled with package
 
@@ -419,7 +419,7 @@ class TemplateEngine:
 
         Returns the negation of ``self.typst_package`` -- i.e. ``True`` for
         every non-package route (the bundled default template, an explicit
-        ``typst_template``, and a ``<srcdir>/base.typ`` search-path shadow
+        ``typst_template``, and a ``<srcdir>/_typst/base.typ`` search-path shadow
         alike), ``False`` only when ``typst_package`` is configured.
 
         Why the resolution-provenance half of the old judgment (comparing

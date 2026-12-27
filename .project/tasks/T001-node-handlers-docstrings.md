@@ -3,9 +3,9 @@ id: T001
 title: Run registered node handlers and correct the docstrings
 wave: 1
 deps: []
-status: pending
-agent: null
-base: null
+status: done
+agent: build_T001
+base: da5fc16c09b3dcd82527614b263e1192c83c1665
 worktree: null
 task_branch: null
 files:
@@ -82,3 +82,31 @@ Heavy: no
 ## Log
 
 - 2026-12-28 — planner: created from the approved intent and the codebase evidence; no work done yet.
+- 2026-12-28 — build_T001: `TypstWriter._add_registered_handlers()` puts the `typst` handlers and over them, per node, those of the builder's own name on the translator instance (`builder._registry.translation_handlers`; the public `builder.app` is deprecated in Sphinx 9.1). A missing depart becomes a no-op, so the depart of typsphinx or of a base class does not run alone. Builders without Sphinx (mocks) are skipped.
+- 2026-12-28 — build_T001: 13 calls `self.visit_*/depart_*()` between translator methods now go through the class (`TypstTranslator.visit_emphasis(self, ...)`): manpage, doctest_block, option_list, description, inline, title_reference, abbreviation. The empty `inline` that carries ids in an acks sentence got a private class. An AST test forbids new `self.visit_*()` calls.
+- 2026-12-28 — build_T001: `.typ` before (git archive da5fc16c) and after, same content, `-b typst`: after the lookup change alone, all files of docs/source, examples/basic and examples/advanced identical except `api/index.typ` (the entry of the new method `visit__acks_ids`); with the docstrings only `api/index.typ` differs. examples/charged-ieee approach1 and approach2: identical (final state only).
+- 2026-12-28 — build_T001: docstrings: 157 single-backtick spans doubled, R21-R25, R27, N29-N31 corrected; R25 named one broken literal, the page test found three more (`visit_option_group`, `visit_acks`, `visit_doctest_block`), also fixed. An AST comparison without docstrings shows no other code change than the lookup, the class-qualified calls, the acks class and the message in pdf.py.
+- 2026-12-28 — build_T001: new tests against the package of the base: 8 failed (5 handler tests, 2 page tests, 1 message test). With the lookup but `self.`-calls: 3 handler tests fail. With Sphinx's all-or-nothing lookup for `typstpdf`: the typstpdf test fails.
+- 2026-12-27 — orchestrator Verify (sidecar gsd-path-verify/task-t001-verify): pass, exit 0; output tail:
+  ```
+   + sphinxcontrib-devhelp==2.0.0
+   + sphinxcontrib-htmlhelp==2.1.0
+   + sphinxcontrib-jsmath==1.0.1
+   + sphinxcontrib-qthelp==2.0.0
+   + sphinxcontrib-serializinghtml==2.0.0
+   + sphinxext-opengraph==0.13.0
+   + tomli-w==1.2.0
+   + tox==4.71.1
+   + tox-uv==1.40.1
+   + tox-uv-bare==1.40.1
+   + twine==7.0.0
+   + types-docutils==0.23.0.20261122
+   + typing-extensions==4.16.0
+   + typsphinx==1.0.1 (from file:///home/yuta/.gsd-path/projects/4018706f853274cd7713143cf7ba094e230867e5ad2bfc5891d0cd69027eb98b/4b529697c911aff5766d6b9c03f122ba2ed9565d87a00e2f51ea62f3fd0642ec/verify/task-t001-verify)
+   + typst==0.15.2
+   + urllib3==2.7.0
+   + uv==0.13.6
+   + virtualenv==21.5.1
+  All done! ✨ 🍰 ✨
+  439 files would be left unchanged.
+  ```

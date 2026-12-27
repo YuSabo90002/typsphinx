@@ -233,7 +233,7 @@ def setup(app):
     app.add_node(visited_icon)
     app.add_node(visited_block_icon)
     app.add_node(code_node)
-    # typsphinx does not use the visitors that add_node() takes.
+    # Visitors on the class work as well as those that add_node() takes.
     TypstTranslator.visit_visited_icon = visit_icon
     TypstTranslator.visit_visited_block_icon = visit_icon
     TypstTranslator.visit_code_node = visit_code_node

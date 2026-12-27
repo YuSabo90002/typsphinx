@@ -329,8 +329,8 @@ def _bound_relocation_component(
     cannot hold the prefix plus that first character.
     Every cut lands on a UTF-8 character boundary: bytes are sliced first,
     then walked back one byte at a time until ``.decode("utf-8")``
-    succeeds -- never a `str`-level slice, since the 255 limit is in
-    BYTES and a naive `str` slice gets a multi-byte character wrong.
+    succeeds -- never a ``str``-level slice, since the 255 limit is in
+    BYTES and a naive ``str`` slice gets a multi-byte character wrong.
 
     Args:
         digest: The short collision-anchor hex digest (no trailing
@@ -403,8 +403,8 @@ def _build_relocation_key(resolved_uri: str) -> str:
     ``resolved_uri`` alone, with no dependence on ``self.images`` or on
     ``write()``'s ``sorted(docnames)`` order (Phase 50 D-02); it
     introduces no parent-traversal segment (Phase 50 SC#2 outdir
-    containment); and it must be ``.encode()``\\ d first -- ``hashlib``
-    takes bytes, not `str`. Python's own built-in string hash is unusable
+    containment); and it must be encoded first -- ``hashlib``
+    takes bytes, not ``str``. Python's own built-in string hash is unusable
     here: it is randomized per process unless seeded, so two builds of
     the identical project would emit two different filenames. This is a
     non-cryptographic collision-avoidance key over a build-local path
@@ -1831,7 +1831,7 @@ class TypstBuilder(Builder):
         Collects all image nodes from the document tree and tracks them
         in self.images dictionary for later copying to the output directory.
 
-        For a `*`-glob image URI (e.g. ``.. figure:: _static/foo.*``),
+        For a ``*``-glob image URI (e.g. ``.. figure:: _static/foo.*``),
         Sphinx's read-phase ImageCollector leaves ``node["uri"]`` as the
         literal, unresolved glob string and instead records the concrete
         on-disk candidates in ``node["candidates"]`` keyed by mimetype --
@@ -2534,16 +2534,17 @@ class TypstBuilder(Builder):
         Finish the build process.
 
         This method is called once after all documents have been written.
-        Copies image files, then copies every USED registry key's
-        resolved template bundle wholesale to
+        Writes ``<outdir>/_typsphinx/deps.typ``, copies image files, then
+        copies every USED registry key's resolved template bundle wholesale to
         ``<outdir>/_template/<key>/`` (Phase 54, OUT-04) -- the ONLY
         route from a template directory to the output tree. The
         parallel asset-copy path this bundle copy superseded (three
         early returns, plus the explicit-list expander and its
-        single-asset copier) was deleted in this same plan (`54-05`);
+        single-asset copier) was deleted in this same plan (``54-05``);
         "has no bundle" is now a per-key property of
         ``_copy_used_template_bundles()`` itself, not a build-wide
-        early return.
+        early return. At the end it warns about copied templates whose
+        package versions differ from those in ``deps.typ``.
         """
         self._write_dependencies_file()
         self.copy_image_files()

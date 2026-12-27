@@ -27,7 +27,7 @@ here as two structural assertions instead:
   leaf-emission bodies (bold/italic MONOSPACE, diverging from ``strong``'s
   plain bold PROPORTIONAL emission), so the delegation this guard protected
   is no longer a viable implementation and is itself removed -- the last
-  two dummy-node delegation sites in the translator. ``NO_LONGER_
+  two sites that delegated through a dummy ``strong`` node. ``NO_LONGER_
   DELEGATING_METHODS`` below (renamed from the Phase-36-era
   ``RETAINED_DELEGATION_METHODS``) and the ``DUMMY_STRONG_LITERAL`` count
   are updated to assert the post-Phase-38 state: zero delegating calls, zero
@@ -240,8 +240,8 @@ class TestDescRubricDecouplingRenderGate:
             )
 
         # (b) Post-38-07: literal_strong/literal_emphasis must NOT delegate
-        # either -- D-09 removed the last two dummy-node delegation sites in
-        # the translator (38-TEST-CENSUS.md row A2's inversion).
+        # either -- D-09 removed the last two delegations through a dummy
+        # strong() node (38-TEST-CENSUS.md row A2's inversion).
         for method_name in NO_LONGER_DELEGATING_METHODS:
             assert method_name in functions_by_name, (
                 f"Expected typsphinx/translator.py to define {method_name!r} "

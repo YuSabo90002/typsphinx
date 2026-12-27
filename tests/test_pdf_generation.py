@@ -528,8 +528,9 @@ More content here.
                 check_typst_available()
 
             error_msg = str(exc_info.value)
-            # Should provide installation instructions
-            assert "pip install" in error_msg or "typst" in error_msg
+            # typst is a normal dependency; there is no extra for it.
+            assert "[pdf]" not in error_msg
+            assert "pip install typst" in error_msg.splitlines()[-1]
 
 
 class TestCICDEnvironment:
@@ -611,6 +612,6 @@ class TestCICDEnvironment:
                 pytest.fail("Should have raised ImportError")
             except ImportError as e:
                 error_msg = str(e)
-                # Error should mention both installation methods
+                # Error should name a command that works, and who needs typst
                 assert "pip install typst" in error_msg
                 assert "typsphinx" in error_msg

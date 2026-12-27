@@ -15,7 +15,7 @@ their own docstring examples show ``_escapes_outdir("manuals/guide")`` is
 question: "is this value legal as a SINGLE path segment" -- a value
 containing ``/`` or ``\\`` must always be rejected for a registry key,
 which is the exact shape those two functions intentionally accept. Reusing
-them here would silently accept `/`-bearing registry keys the moment
+them here would silently accept ``/``-bearing registry keys the moment
 Phase 54 turns a key into a directory name. This is ROADMAP SC#4's written-
 rationale requirement and PITFALLS.md Pitfall 1's anti-analog; registry-key
 shape validation gets its own predicates (plan 53-03), never an extension
@@ -260,7 +260,7 @@ def resolve_template_registry(
             heterogeneous registry produces this module's own accumulated
             error rather than ``sorted()``'s ``TypeError``. (53-08 Task 1,
             53-REVIEW.md WR-01) When ``typst_document_templates`` itself is
-            a TRUTHY non-``dict`` value (e.g. a `list`, the plausible
+            a TRUTHY non-``dict`` value (e.g. a ``list``, the plausible
             copy-paste-from-``typst_documents`` typo), this is raised
             IMMEDIATELY, before the accumulate loop even starts -- see the
             container-guard comment below for why this is a container-level
@@ -268,7 +268,7 @@ def resolve_template_registry(
             ``N invalid definition(s)`` summary. (53-08 Task 2,
             53-REVIEW.md WR-02) When a declared definition's ``template``
             field is truthy but neither a ``str`` nor an ``os.PathLike``
-            (e.g. a `list`), that failure joins the SAME accumulated
+            (e.g. a ``list``), that failure joins the SAME accumulated
             ``failures`` list as every other definition-level check.
     """
     declared = getattr(config, "typst_document_templates", None) or {}

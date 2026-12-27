@@ -7,6 +7,7 @@ document trees to Typst markup.
 
 import posixpath
 from pathlib import PurePosixPath
+from types import MethodType
 from typing import Any
 
 from docutils import writers
@@ -232,6 +233,40 @@ class TypstWriter(writers.Writer):
         depth = len(PurePosixPath(docname).parent.parts)
         return "".join(["../"] * depth) + "_template.typ"
 
+    def _add_registered_handlers(self, visitor: TypstTranslator) -> None:
+        """
+        Put the handlers that extensions registered on the translator.
+
+        Those of ``app.add_node(..., typst=...)`` hold for both builders. The
+        ``typstpdf`` builder prefers its own, node by node; Sphinx would look for
+        all of them under one name.
+
+        A handler replaces the methods of typsphinx for the node. Without a
+        function for the departure, nothing happens there. The methods of
+        :class:`TypstTranslator` call each other through the class, so that a
+        handler gets only nodes that it is registered for.
+
+        Args:
+            visitor: The translator of this document
+        """
+        # ``builder.app`` is deprecated.
+        registry = getattr(self.builder, "_registry", None)
+        registered = getattr(registry, "translation_handlers", None)
+        if not isinstance(registered, dict):
+            # Unit tests use a builder without Sphinx.
+            return
+        handlers = {
+            **registered.get("typst", {}),
+            **registered.get(self.builder.name, {}),
+        }
+        for name, (visit, depart) in handlers.items():
+            setattr(visitor, f"visit_{name}", MethodType(visit, visitor))
+            setattr(
+                visitor,
+                f"depart_{name}",
+                MethodType(depart or (lambda _self, _node: None), visitor),
+            )
+
     def translate(self) -> None:
         """
         Translate the document tree to the CONTENT file's Typst markup.
@@ -248,6 +283,7 @@ class TypstWriter(writers.Writer):
         """
         # Generate body content
         self.visitor = TypstTranslator(self.document, self.builder)
+        self._add_registered_handlers(self.visitor)
         self.document.walkabout(self.visitor)
         body = self.visitor.astext()
 
@@ -291,7 +327,9 @@ class TypstWriter(writers.Writer):
         Args:
             entry: The specific ``typst_documents`` tuple this wrapper
                 is being generated for
-                (docname, target, title, author[, format]).
+                (docname, target, title, author[, documentclass]); the
+                optional fifth element is a key of
+                ``typst_document_templates``.
             doctree: The master document's OWN doctree -- consulted only
                 for ``extract_toctree_options()`` (toctree display
                 options such as maxdepth/numbered/caption reach the
@@ -427,7 +465,7 @@ class TypstWriter(writers.Writer):
         # uses_bundled_default_template() is the single judgment
         # (narrowed by D-I to `not self.typst_package`), so it is now True
         # for the bundled default template, an explicit typst_template, AND
-        # a <srcdir>/base.typ shadow alike; it stays False only for the
+        # a <srcdir>/_typst/base.typ shadow alike; it stays False only for the
         # package-alone path, where typsphinx cannot introspect a
         # third-party function's signature (D-C) and so never hands it a
         # `lang` parameter that function never declared (SC#3). Read
