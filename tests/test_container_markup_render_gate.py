@@ -306,6 +306,16 @@ INLINE_CONTAINERS: dict[str, Callable[[str, int], str]] = {
         f".. py:function:: many@@{n}(arg, other)\n\n"
         f"   :param arg: {text}\n   :param other: next{n}"
     ),
+    "param-with-list": lambda text, n: (
+        f".. py:function:: solo@@{n}(arg)\n\n   :param arg: {text}\n\n      * item{n}"
+    ),
+    "later-paragraph-of-param": lambda text, n: (
+        f".. py:function:: solo@@{n}(arg)\n\n"
+        f"   :param arg: open{n}\n\n      * item{n}\n\n      {text}"
+    ),
+    "list-item-of-param": lambda text, n: (
+        f".. py:function:: solo@@{n}(arg)\n\n   :param arg: open{n}\n\n      * {text}"
+    ),
     "attribution": lambda text, n: f"open{n}\n\n   quote{n}\n\n   -- {text}",
     "heading": heading,
     "rubric": lambda text, n: f".. rubric:: {text}\n\nnext{n}",
