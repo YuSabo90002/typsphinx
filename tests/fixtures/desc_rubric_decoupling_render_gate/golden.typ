@@ -57,6 +57,8 @@ parbreak()
 
 text("First bullet text.")
 
+parbreak()
+
 
 [#metadata(none) <index:decoupling-rubric-in-list-target>]
 strong({text("A Rubric In A List Item")})
