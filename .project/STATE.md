@@ -1,15 +1,15 @@
 ---
 pipeline: gsd-path/v2
 project: typsphinx
-milestone: docs-corrections
-phase: shipped
+milestone: repeated-header-numbers
+phase: plan
                     # inspect only for brownfield; greenfield starts at define
                     # roadmap only in program flow (CHARTER.md exists)
 status: done
-branch: gsd-path/M012
+branch: gsd-path/M013
                     # the router rebinds before any next-milestone file change
                     # the bound branch is never main; ship integrates it there
-archive: .project/archive/012-docs-corrections
+archive: null
 integration_default: pull-request
 integration: pull-request
 integration_source: default
@@ -152,3 +152,9 @@ it on completion. If this file and the artifacts disagree, the artifacts win
 - 2026-12-28 — ship — build done; final review pending
 - 2026-12-28 — ship — final gate passed; shipping approval pending
 - 2026-12-28 — shipped — archive preflight passed; shipment recorded
+- 2026-12-28 — inspect — router bound M013 at base b69e5a1f6cab3e8d9f117aa4d5670565b0853893 after integration 7df67b6bc939a2f7f7146c967591cad3bdc742e9
+- 2026-12-28 — inspect — inspection artifacts passed
+- 2026-12-28 — define — definition started
+- 2026-12-28 — define — milestone intent approved
+- 2026-12-28 — plan — planning started
+- 2026-12-28 — plan — plan approved
