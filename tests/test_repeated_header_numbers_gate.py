@@ -4,7 +4,7 @@ Gate for the numbers of figures, tables, code blocks and equations in a table he
 Typst lays the header of a long table out again on each page and used to count what
 stands in it each time. The gate reads the PDF: an item in a header has one number on
 all pages, the items after the table continue from it, and all numbers are those that
-Sphinx prints for ``:numref:`` and ``:eq:``.
+Sphinx prints for ``:numref:`` and ``:eq:``. A figure without a caption has no number.
 """
 
 import base64
@@ -334,13 +334,13 @@ def test_other_templates(others, name):
     """The bundled template, and one with its own numbers, show rules and resets."""
     assert compiler_warnings(others, name) == []
     texts = pages(others, name)
-    # The copies of the header are what changes; a figure without a caption counts.
+    # The copies of the header are what changes; a figure without a caption does not count.
     chapter = {"plain": "", "own": "1-"}[name]
     printed = captions(texts, r"(?:\d-)?\d+")
     assert set(printed["Ha"]) == {f"Figure {chapter}1"}
     assert len(printed["Ha"]) >= 2
-    assert printed["Hb"] == [f"Figure {chapter}3"]
-    second = {"plain": 4, "own": "2-1"}[name]
+    assert printed["Hb"] == [f"Figure {chapter}2"]
+    second = {"plain": 3, "own": "2-1"}[name]
     assert set(printed["Hc"]) == {f"Figure {second}"}
     assert len(printed["Hc"]) >= 2
     assert not any("(1)" in text for text in texts if "see " not in text)
@@ -542,3 +542,36 @@ def test_span_without_other_numbers_is_unchanged(build):
     blocks = [grid([["h", "h"], [figure("Sa"), "x"], ["", "y"]], {(1, 0): 2}, 1)]
     out = build({"index": document("T", blocks)}, [("index", "pdf", "T", "g")])
     assert "typsphinx-ordered" not in (out / "index.typ").read_text(encoding="utf-8")
+
+
+#: Figures that Sphinx does not number, because their captions are missing or no text.
+UNNUMBERED = {
+    "plain": ".. figure:: dot.png\n",
+    "target": ".. _plain:\n\n.. figure:: dot.png\n",
+    "width": ".. figure:: dot.png\n   :figwidth: 50%\n",
+    "target-width": ".. _plain:\n\n.. figure:: dot.png\n   :figwidth: 50%\n",
+    "legend": ".. figure:: dot.png\n\n   ..\n\n   The legend\n",
+    "image": ".. |dot| image:: dot.png\n\n.. figure:: dot.png\n\n   |dot|\n",
+}
+
+
+def test_figure_without_a_caption_is_not_counted(build):
+    blocks = {
+        name: [figure("Ma"), block, figure("Mb")] for name, block in UNNUMBERED.items()
+    }
+    # A figure with a caption in the legend of one without still counts.
+    nested = ".. figure:: dot.png\n\n   ..\n\n" + indent(figure("Mb"), "   ")
+    blocks["nested"] = [figure("Ma"), nested]
+    documents = {name: document("T", parts) for name, parts in blocks.items()}
+    documents["index"] = "Gate\n====\n"
+    out = build(
+        documents, [(name, f"{name}-pdf", "T", "g", "lists") for name in blocks]
+    )
+    for name in blocks:
+        assert compiler_warnings(out, f"{name}-pdf") == [], name
+        texts = pages(out, f"{name}-pdf")
+        assert captions(texts) == {"Ma": ["Figure 1"], "Mb": ["Figure 2"]}, name
+        # Also in the list of figures, which has an entry only for these two.
+        assert re.findall(r"Figure (\d+)", texts[0]) == ["1", "2"], name
+        body = " ".join(texts[1:])
+        assert len(re.findall(r"Figure \d+", body)) == 2, name

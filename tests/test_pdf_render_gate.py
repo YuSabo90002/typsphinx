@@ -2296,7 +2296,7 @@ class TestFigureFigwidthRenderGate:
         - (WR-01) the captionless 60% :figwidth: case -- which has no
           docutils-assigned ``ids`` and so takes depart_figure's `elif
           self._figure_block_width is not None:` no-label branch -- wraps
-          the no-label `block(width: 60%)[#figure(\n  image(...)\n)]` shape
+          the no-label `block(width: 60%)[#figure(\n  image(...),\n  numbering: none\n)]` shape
           (no trailing `<label>`), proving that branch is reachable and
           correct, not just the `ids`-and-width branch every other fixture
           case exercises;
@@ -2337,9 +2337,12 @@ class TestFigureFigwidthRenderGate:
         # not None:` branch -- the only fixture case that does, proving that
         # branch (as opposed to the `ids`-and-width branch every other case
         # exercises) is reachable and emits the correct no-label shape.
-        assert 'block(width: 60%)[#figure(\n  image("image.png")\n)]' in typ_source, (
+        captionless = (
+            'block(width: 60%)[#figure(\n  image("image.png"),\n  numbering: none\n)]'
+        )
+        assert captionless in typ_source, (
             "Expected the captionless :figwidth: 60% case to wrap the "
-            "no-label 'block(width: 60%)[#figure(\\n  image(...)\\n)]' shape "
+            "no-label 'block(width: 60%)[#figure(\\n  image(...),\\n  numbering: none\\n)]' shape "
             "in the generated Typst source -- depart_figure's no-ids "
             "figwidth branch regression"
         )
