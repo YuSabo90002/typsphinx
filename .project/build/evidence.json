@@ -1,0 +1,32 @@
+{
+  "canonical_project_dir": ".project",
+  "command": "verify-landed",
+  "head": "ef80335e87bc5a8e5bac7e9567bdd803d3464dfc",
+  "project_dir": ".project",
+  "tasks": [
+    {
+      "classification": "proven-landed",
+      "command": "reconcile",
+      "history": {
+        "branch": "gsd-path/M013",
+        "candidates": [
+          {
+            "base": "28ad4164663f07011c2e99f15379b6a2bc6397cb",
+            "commit": "a9e9a720abfd18a62256a91e49303ae63026d589",
+            "valid": true
+          }
+        ],
+        "head": "ef80335e87bc5a8e5bac7e9567bdd803d3464dfc",
+        "subject": "T001: Keep numbers in repeated headers and break lines before rubric and raw blocks"
+      },
+      "landed_commit": "a9e9a720abfd18a62256a91e49303ae63026d589",
+      "reasons": [],
+      "task": {
+        "base": "28ad4164663f07011c2e99f15379b6a2bc6397cb",
+        "id": "T001",
+        "status": "done",
+        "task_file": ".project/tasks/T001-header-numbers-line-breaks.md"
+      }
+    }
+  ]
+}
