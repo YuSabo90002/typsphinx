@@ -724,6 +724,61 @@ let typsphinx-repeated(name, body, room: 0pt) = {
 """
 
 
+#: Defines ``typsphinx-ordered()``, which wraps a cell of a table in which a cell with
+#: a figure spans rows. Typst counts such a cell after other cells that follow it in
+#: the source. In front of each cell the counters move to where they would be in the
+#: order of the source, and behind it they move back.
+#:
+#: ``name`` is the same for all cells of a table, and ``rank`` is the position of the
+#: cell in the source. In a repeated header only the first copy of a cell is looked
+#: at. The markers are inside of the moves, so what is counted between them does not
+#: depend on the moves.
+_ORDERED_CELL = """\
+let typsphinx-shifts(id, rank) = {
+  let cells = (:)
+  for marker in query(id) {
+    let key = str(marker.value)
+    cells.insert(key, cells.at(key, default: ()) + (marker.location(),))
+  }
+  // A dictionary keeps the order in which Typst counts the cells.
+  let position = cells.keys().position(key => key == str(rank))
+  let shifts = (:)
+  for (index, (key, ends)) in cells.pairs().enumerate() {
+    let sign = int(int(key) < rank) - int(index < position)
+    if sign == 0 { continue }
+    let (first, last, ..) = ends
+    let found = selector(figure).or(math.equation.where(block: true))
+    let sources = (:)
+    for item in query(found.after(first).before(last)) {
+      if item.numbering == none { continue }
+      let source = counter(math.equation)
+      if item.func() == figure { source = item.counter }
+      sources.insert(repr(source), source)
+    }
+    for (key, source) in sources {
+      let inside = source.at(last).first() - source.at(first).first()
+      let (_, shift) = shifts.at(key, default: (source, 0))
+      shifts.insert(key, (source, shift + sign * inside))
+    }
+  }
+  shifts.values()
+}
+let typsphinx-ordered(name, rank, body) = {
+  let id = label(name)
+  let move(sign) = context {
+    for (source, shift) in typsphinx-shifts(id, rank) {
+      if shift != 0 { source.update((n, ..) => calc.max(0, n + sign * shift)) }
+    }
+  }
+  move(1)
+  [#metadata(rank)#id]
+  body
+  [#metadata(rank)#id]
+  move(-1)
+}
+"""
+
+
 class TypstTranslator(SphinxTranslator):
     """
     Translator class that converts docutils nodes to Typst markup.
@@ -1132,6 +1187,10 @@ class TypstTranslator(SphinxTranslator):
         self._header_labels: list[tuple[str, str | None]] = []
         #: How many header cells have _REPEATED_CELL around them.
         self._repeated_cell_count = 0
+        #: How many tables have _ORDERED_CELL around their cells.
+        self._ordered_table_count = 0
+        #: The label and the rank for the cells of these tables.
+        self._cell_order: dict[nodes.entry, tuple[str, int]] = {}
         self._table_caption_labels: list[tuple[str, str | None]] = []
         self._figure_caption_labels: list[tuple[str, str | None]] = []
         # Labels and bodies of the notes cited in the body of the open footnote,
@@ -1561,6 +1620,8 @@ class TypstTranslator(SphinxTranslator):
             self.body.insert(1, _CODE_WITH_MARKUP)
         if self._repeated_cell_count:
             self.body.insert(1, _REPEATED_CELL)
+        if self._ordered_table_count:
+            self.body.insert(1, _ORDERED_CELL)
 
     def visit_section(self, node: nodes.section) -> None:
         """
@@ -5919,6 +5980,24 @@ class TypstTranslator(SphinxTranslator):
         # Get column count from tgroup
         self.table_colcount = node.get("cols", 0)
 
+        # Without the cells of nested tables.
+        numbered = [
+            entry
+            for part in node
+            if isinstance(part, (nodes.thead, nodes.tbody))
+            for row in part
+            for entry in row
+            if self._holds_numbered(entry)
+        ]
+        if len(numbered) > 1 and any(entry.get("morerows") for entry in numbered):
+            self._ordered_table_count += 1
+            # The spaces keep it apart from the ``docname:id`` labels.
+            name = escape_typst_string(
+                f"typsphinx-order {self._current_docname()} {self._ordered_table_count}"
+            )
+            for rank, entry in enumerate(numbered):
+                self._cell_order[entry] = (name, rank)
+
     def depart_tgroup(self, node: nodes.tgroup) -> None:
         """
         Depart a tgroup (table group) node.
@@ -6068,6 +6147,9 @@ class TypstTranslator(SphinxTranslator):
         """
         cell_text = "".join(self.body).strip()
         self.body = self._saved_body_stack.pop()
+        if node in self._cell_order:
+            name, rank = self._cell_order[node]
+            cell_text = f'typsphinx-ordered("{name}", {rank}, {{{cell_text}}})'
         if self._is_repeated_cell(node) and self._holds_numbered(node):
             self._repeated_cell_count += 1
             # The spaces keep it apart from the ``docname:id`` labels.

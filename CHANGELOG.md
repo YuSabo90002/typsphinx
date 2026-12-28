@@ -34,6 +34,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   high and did not match `:numref:` and `:eq:`. Lists of figures, tables and code blocks now
   show such an item once, with the page where the table starts
   ([#243](https://github.com/YuSabo90002/typsphinx/issues/243)).
+- Captioned figures, diagrams, tables and code blocks in a table where one of their cells spans
+  rows now have the numbers that `:numref:` shows, and so have equations if your template
+  numbers them. The cell that spans rows was counted after cells that follow it, in the header
+  and in the other rows
+  ([#263](https://github.com/YuSabo90002/typsphinx/issues/263)).
 - A rubric or a raw Typst block that follows text in a list item now starts on its own line. It
   continued the line of the text before it. This holds for blocks directly in the item, fixed
   by [@frp769](https://github.com/frp769) in
