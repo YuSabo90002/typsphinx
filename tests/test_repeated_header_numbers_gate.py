@@ -394,7 +394,21 @@ def test_starts_anywhere_on_the_page(build):
 
 def test_header_keeps_its_height(build):
     """What counts the numbers takes no space and makes no paragraph."""
-    blocks = [long_table([figure("La"), equation("Lx")], 60), figure("Lb")]
+    blocks = [
+        long_table([figure("La"), equation("Lx")], 60),
+        figure("Lb"),
+        grid(
+            [
+                [figure("Lc"), figure("Ld")],
+                ["", "row60"],
+                ["text\n\n" + figure("Le"), figure("Lf") + "\ntext"],
+                ["", "row61"],
+                ["x", "row62"],
+            ],
+            {(0, 0): 2, (2, 0): 2},
+            2,
+        ),
+    ]
     out = build({"index": document("T", blocks)}, [("index", "pdf", "T", "g")])
     content = out / "index.typ"
     code = content.read_text(encoding="utf-8")
@@ -414,9 +428,11 @@ def test_header_keeps_its_height(build):
 
     before = rows()
     plain, count = re.subn(r'typsphinx-repeated\("[^"]*", ', "((it) => it)(", code)
-    assert count == 2
+    assert count == 4
+    plain, count = re.subn(r'typsphinx-ordered\("[^"]*", \d+, ', "((it) => it)(", plain)
+    assert count == 4
     content.write_text(plain, encoding="utf-8")
-    assert len(before) == 60
+    assert len(before) == 63
     assert before == rows()
 
 
@@ -429,3 +445,100 @@ def test_other_tables_are_unchanged(build):
     ]
     out = build({"index": document("T", blocks)}, [("index", "pdf", "T", "g")])
     assert "typsphinx-repeated" not in (out / "index.typ").read_text(encoding="utf-8")
+
+
+def grid(rows: list[list[str]], spans: dict[tuple[int, int], int], headers: int) -> str:
+    """Return a grid table; ``spans`` has the rows that a cell takes by its place."""
+    width = 40
+    columns = len(rows[0])
+    covered = {
+        (row + more, column)
+        for (row, column), span in spans.items()
+        for more in range(1, span)
+    }
+    height = max(len(cell.splitlines()) for row in rows for cell in row) + 1
+    lines = ["+" + ("-" * width + "+") * columns]
+    for index, row in enumerate(rows):
+        cells = [cell.splitlines() for cell in row]
+        for line in range(height):
+            texts = [cell[line] if line < len(cell) else "" for cell in cells]
+            lines.append("|" + "".join(f" {text:<{width - 1}}|" for text in texts))
+        rule = "=" if index == headers - 1 else "-"
+        line_below = "".join(
+            (" " if (index + 1, column) in covered else rule) * width + "+"
+            for column in range(columns)
+        )
+        edge = "|" if (index + 1, 0) in covered else "+"
+        lines.append(edge + line_below)
+    return "\n".join(lines) + "\n"
+
+
+def test_cells_that_span_rows(build):
+    """Typst counts a cell that spans rows after others that follow it."""
+    header = {(0, 0): 2}
+    rest = [["x", "y"]] * 30
+    nested = grid([[figure("Pa"), figure("Pb")], ["", "t"], ["x", "y"]], header, 2)
+    blocks = [
+        # The example of the issue, on one page and on several.
+        grid([[figure("Na"), figure("Nb")], ["", "t"], ["x", "y"]], header, 2),
+        grid(
+            [
+                [figure("Nc") + "\n" + code("Nd"), code("Ne")],
+                ["", figure("Nf") + "\n" + equation("Nx")],
+                [figure("Ng"), "y"],
+                *rest,
+                [figure("Nh"), "y"],
+            ],
+            header,
+            2,
+        ),
+        # In the body, with spans of different length that start and end anywhere.
+        grid(
+            [
+                ["head", "head", "head"],
+                [figure("Oa"), figure("Ob"), figure("Oc")],
+                ["", "", figure("Od")],
+                ["", figure("Oe"), equation("Ox")],
+                [figure("Of"), figure("Og"), "x"],
+                ["", figure("Oh"), "x"],
+            ],
+            {(1, 0): 3, (1, 1): 2, (4, 0): 2},
+            1,
+        ),
+        # A table in a repeated header, and one in a cell that spans rows.
+        long_table([nested, figure("Pc")], 40),
+        table([[figure("Pd"), "two"], [nested.replace("P", "Q"), figure("Pe")]]),
+        # The cells with a diagram are laid out in a function.
+        grid([[diagram("Ra"), figure("Rb")], ["", diagram("Rc")], *rest], header, 2),
+        figure("Rd"),
+        equation("Ry"),
+    ]
+    entries = [("index", "pdf", "T", "g", "lists")]
+    out = build({"index": document("T", blocks)}, entries)
+    assert compiler_warnings(out, "pdf") == []
+    # The node of a diagram can follow a caption without a space.
+    texts = [
+        text.replace("\N{MATHEMATICAL ITALIC SMALL A}", " ")
+        for text in pages(out, "pdf")
+    ]
+    body = next(i for i, text in enumerate(texts) if "Figure 1: Na" in text)
+    printed = captions(texts[body:])
+    joined_text = " ".join(texts)
+    references = dict(re.findall(r"see (\w+) is (\w+\.? \d+) end", joined_text))
+    assert len(references) == 27
+    assert printed.keys() == references.keys()
+    for name, reference in references.items():
+        (label,) = set(printed[name])
+        kind, number = label.split()
+        assert f"{KINDS[kind]} {number}" == reference, name
+    for name in ("Nc", "Nd", "Ne", "Nf", "Pa", "Pb", "Pc", "Ra", "Rb", "Rc"):
+        assert len(printed[name]) >= 2, name
+    equations = re.findall(r"see (\w+) is \((\d+)\) end", joined_text)
+    assert equations == [("Nx", "1"), ("Ox", "2"), ("Ry", "3")]
+
+
+def test_span_without_other_numbers_is_unchanged(build):
+    """A cell that spans rows needs nothing if no other cell has a number."""
+    blocks = [grid([["h", "h"], [figure("Sa"), "x"], ["", "y"]], {(1, 0): 2}, 1)]
+    out = build({"index": document("T", blocks)}, [("index", "pdf", "T", "g")])
+    assert "typsphinx-ordered" not in (out / "index.typ").read_text(encoding="utf-8")
