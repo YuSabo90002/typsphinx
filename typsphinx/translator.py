@@ -1215,6 +1215,13 @@ class TypstTranslator(SphinxTranslator):
         if self.in_list_item:
             self.list_item_needs_separator = True
 
+    def _start_list_item_block(self, node: nodes.Node) -> None:
+        """Separate a block that emits inline content from preceding item text."""
+        # Inline raw roles and nested inline contexts also use the list-item
+        # separator machinery. Only direct children start a new block here.
+        if isinstance(node.parent, nodes.list_item) and self.list_item_needs_separator:
+            self._emit_forced_break("parbreak()")
+
     def _add_paragraph_separator(self) -> None:
         """
         Add + operator for concatenation in paragraph if not first node.
@@ -2157,6 +2164,7 @@ class TypstTranslator(SphinxTranslator):
             # Output the raw Typst content directly
             content = node.astext()
             if content:  # Only add non-empty content
+                self._start_list_item_block(node)
                 self._begin_inline_leaf()
                 if self._code_text is not None:
                     self.add_text(self._beside_code(f"{{{content}\n}}"))
@@ -9561,6 +9569,7 @@ class TypstTranslator(SphinxTranslator):
         supplied. An unanchored rubric (no propagated target) takes neither
         branch differently and keeps today's byte shape exactly.
         """
+        self._start_list_item_block(node)
         # A propagated explicit target (``.. _t:`` immediately before a
         # ``.. rubric::``) lands its id on this rubric node; anchor it so a
         # same-/cross-document link(<id>, ...) resolves (no ids -> no-op).

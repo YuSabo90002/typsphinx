@@ -2323,6 +2323,27 @@ More text.
     ), "Comment text merged with following paragraph!"
 
 
+@pytest.mark.parametrize(
+    ("block", "expected"),
+    [
+        (nodes.rubric("", "Heading"), 'strong({text("Heading")})'),
+        (nodes.raw("", "[Raw content]", format="typst"), "[Raw content]"),
+    ],
+)
+def test_list_item_block_after_text(simple_document, mock_builder, block, expected):
+    """A source newline alone leaves the block on the same PDF line (#252)."""
+    from typsphinx.translator import TypstTranslator
+
+    translator = TypstTranslator(simple_document, mock_builder)
+    item = nodes.list_item("", nodes.paragraph("", "Intro"), block)
+    nodes.bullet_list("", item).walkabout(translator)
+
+    output = translator.astext()
+    between = output.split('text("Intro")', 1)[1].split(expected, 1)
+    assert len(between) == 2
+    assert between[0].strip() == "parbreak()"
+
+
 def test_raw_typst_passthrough(simple_document, mock_builder):
     """Test that raw typst content is passed through to output."""
     from typsphinx.translator import TypstTranslator
