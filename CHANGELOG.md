@@ -39,6 +39,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   numbers them. The cell that spans rows was counted after cells that follow it, in the header
   and in the other rows
   ([#263](https://github.com/YuSabo90002/typsphinx/issues/263)).
+- A figure without a caption is no longer counted, so the figures after it now have the numbers
+  that `:numref:` shows. The same holds for a figure whose caption has only an image: its
+  caption no longer starts with "Figure" and a number
+  ([#262](https://github.com/YuSabo90002/typsphinx/issues/262)).
 - A rubric or a raw Typst block that follows text in a list item now starts on its own line. It
   continued the line of the text before it. This holds for blocks directly in the item, fixed
   by [@frp769](https://github.com/frp769) in

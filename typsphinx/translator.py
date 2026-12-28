@@ -18,6 +18,7 @@ from sphinx.errors import ExtensionError
 from sphinx.locale import admonitionlabels
 from sphinx.util import logging
 from sphinx.util.docutils import SphinxTranslator
+from sphinx.util.nodes import clean_astext
 
 from typsphinx.pathfmt import quote_path
 
@@ -4547,6 +4548,14 @@ class TypstTranslator(SphinxTranslator):
                 self.add_text(f" + {{\n{labels}}}")
             if self.figure_caption:
                 self.add_text(f",\n  caption: {{{self.figure_caption}}}")
+
+        # Sphinx numbers a figure only if its caption has text. Typst counts
+        # every figure with a numbering, so the numbers would not match :numref:.
+        if not any(
+            isinstance(child, nodes.caption) and clean_astext(child)
+            for child in node.children
+        ):
+            self.add_text(",\n  numbering: none")
 
         # Add label if figure has ids. The trailing `]` closes the markup
         # bracket opened in visit_figure -- see that method's docstring for
