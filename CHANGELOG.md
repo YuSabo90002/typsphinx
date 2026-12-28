@@ -28,6 +28,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A captioned figure, diagram, table or code block in the header row of a table that is longer
+  than a page now has the same number on every page, and so has an equation if your template
+  numbers equations. It was counted again on each page, so the numbers after the table were too
+  high and did not match `:numref:` and `:eq:`. Lists of figures, tables and code blocks now
+  show such an item once, with the page where the table starts
+  ([#243](https://github.com/YuSabo90002/typsphinx/issues/243)).
+- A rubric or a raw Typst block that follows text in a list item now starts on its own line. It
+  continued the line of the text before it. This holds for blocks directly in the item, fixed
+  by [@frp769](https://github.com/frp769) in
+  [#261](https://github.com/YuSabo90002/typsphinx/pull/261), and for those inside something
+  else there, such as a container, a note, a quote, a definition or a table cell. It also holds
+  outside of lists, in the legend of a figure and in nodes that typsphinx does not know
+  ([#252](https://github.com/YuSabo90002/typsphinx/issues/252)).
 - The message for a missing `typst` package no longer names an extra that does not exist. It
   now says `pip install typst`.
 - The documentation is corrected: statements that did not match typsphinx, and examples that did

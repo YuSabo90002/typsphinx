@@ -649,6 +649,81 @@ let typsphinx-code(code, markup, ..options) = {
 """
 
 
+#: Defines ``typsphinx-repeated()``, which wraps a cell of a table header.
+#: Typst lays the header out again on each page and counts its figures each time. In
+#: every copy but the first, the counters go back to where they were in front of the
+#: first copy, and behind the cell they go forward again.
+#:
+#: ``typsphinx-tallies`` finds the steps: it counts what stands in front of each copy,
+#: without what stands in copies. With values taken from the counters instead, each
+#: page would depend on the one before it, and Typst gives up after five attempts.
+#: The result is the same for all copies, so Typst computes it once.
+#:
+#: Each cell is wrapped by itself, because Typst can place a cell that spans rows
+#: behind the body of the table. A copy is not listed in outlines.
+#:
+#: Typst finds ``here()`` again in the next attempt only if the content around it is
+#: the same. ``typsphinx-room`` is not known at first, so a cell with a diagram gets
+#: it through a style, in a function that does not change. ``repeat`` stands for any
+#: element that is not used in a cell.
+_REPEATED_CELL = """\
+let typsphinx-copy(id) = calc.quo(query(selector(id).before(here())).len(), 2)
+let typsphinx-tallies(id) = {
+  let markers = query(id)
+  let (first, last) = (markers.first().location(), markers.last().location())
+  let found = selector(metadata).or(figure).or(math.equation.where(block: true))
+  let (cell, is-copy, tally, tallies) = (none, false, (:), ())
+  for item in query(found.after(first).before(last)) {
+    if item.func() == metadata {
+      let marker = item.value
+      if type(marker) != label or item.at("label", default: none) != marker {
+        continue
+      }
+      if cell == none {
+        cell = marker
+        is-copy = item.location() != query(marker).first().location()
+        if cell == id { tallies.push(tally) }
+      } else {
+        (cell, is-copy) = (none, false)
+      }
+    } else if item.numbering != none and not is-copy {
+      let source = counter(math.equation)
+      if item.func() == figure { source = item.counter }
+      let key = repr(source)
+      let (_, inside, all) = tally.at(key, default: (source, 0, 0))
+      if cell == id { inside += 1 }
+      tally.insert(key, (source, inside, all + 1))
+    }
+  }
+  tallies
+}
+let typsphinx-repeated(name, body, room: 0pt) = {
+  set repeat(gap: room) if type(body) == function
+  let id = label(name)
+  let move(step) = context {
+    let copy = typsphinx-copy(id)
+    if copy > 0 {
+      for (source, inside, all) in typsphinx-tallies(id).at(copy, default: (:)).values() {
+        if inside > 0 { source.update((n, ..) => calc.max(0, n + step(inside, all))) }
+      }
+    }
+  }
+  [#metadata(id)#id]
+  move((inside, all) => -all)
+  context {
+    set figure(outlined: false) if typsphinx-copy(id) > 0
+    if type(body) == function {
+      let room = repeat.gap
+      set repeat(gap: 0pt)
+      body(room)
+    } else { body }
+  }
+  move((inside, all) => all - inside)
+  [#metadata(id)#id]
+}
+"""
+
+
 class TypstTranslator(SphinxTranslator):
     """
     Translator class that converts docutils nodes to Typst markup.
@@ -1055,6 +1130,8 @@ class TypstTranslator(SphinxTranslator):
         self._collected_stack: list[list[tuple[str, str | None]] | None] = []
         # What was collected, until the element around it can write it.
         self._header_labels: list[tuple[str, str | None]] = []
+        #: How many header cells have _REPEATED_CELL around them.
+        self._repeated_cell_count = 0
         self._table_caption_labels: list[tuple[str, str | None]] = []
         self._figure_caption_labels: list[tuple[str, str | None]] = []
         # Labels and bodies of the notes cited in the body of the open footnote,
@@ -1214,6 +1291,80 @@ class TypstTranslator(SphinxTranslator):
         self.add_text(f"{break_token}\n")
         if self.in_list_item:
             self.list_item_needs_separator = True
+
+    #: Nodes whose visitors only write their children, into the same flow.
+    _PASS_THROUGH = (nodes.container, nodes.compound, nodes.legend, nodes.inline)
+
+    def _start_text_block(self, node: nodes.Node) -> None:
+        """
+        Begin a rubric or raw Typst on a line of its own.
+
+        Both are text for Typst. Between ``par()`` calls they start a line anyway,
+        but paragraphs in a list item and in similar places are text as well.
+        """
+        if not (self.in_list_item and self.list_item_needs_separator):
+            return
+        if isinstance(node.parent, nodes.list_item) or (
+            # There, a part of a line is an operand of "+".
+            self._inline_concat_context() is None
+            and not self._is_in_line(node)
+            and self._follows_content(node)
+            and not self._is_after_parbreak()
+        ):
+            self._emit_forced_break("parbreak()")
+
+    def _is_in_line(self, node: nodes.Node) -> bool:
+        """
+        Return whether a rubric or raw node belongs to the text around it.
+
+        An inline node of an extension can hold blocks. What stands alone between
+        them is a block as well.
+        """
+        if isinstance(node, nodes.rubric):
+            return False
+        while isinstance(node.parent, nodes.Element):
+            parent = node.parent
+            if isinstance(parent, nodes.TextElement) and not isinstance(
+                parent, nodes.Admonition
+            ):
+                if isinstance(parent, nodes.paragraph) or not any(
+                    self._is_block(child) for child in parent.children
+                ):
+                    return True
+                for is_block, group in groupby(parent.children, self._is_block):
+                    run = list(group)
+                    if not is_block and any(child is node for child in run):
+                        return not all(self._stands_alone(child) for child in run)
+            if self._known_class(parent) is not None:
+                return False
+            # A node of an extension can itself stand in a line.
+            node = parent
+        return False
+
+    def _follows_content(self, node: nodes.Node) -> bool:
+        """Return whether something is printed in front of ``node`` in its flow."""
+        while isinstance(node.parent, nodes.Element):
+            for sibling in node.parent.children:
+                if sibling is node:
+                    break
+                # A title is printed above the block that holds this flow.
+                if not (
+                    isinstance(sibling, nodes.title) or self._is_unprinted(sibling)
+                ):
+                    return True
+            node = node.parent
+            if not (
+                isinstance(node, self._PASS_THROUGH) or self._known_class(node) is None
+            ):
+                return False
+        return False
+
+    def _is_after_parbreak(self) -> bool:
+        """Return whether nothing but anchors was written since a ``parbreak()``."""
+        for text in reversed(self.body):
+            if text.strip() and not text.startswith("\n[#metadata(none)"):
+                return text.startswith("parbreak()")
+        return False
 
     def _add_paragraph_separator(self) -> None:
         """
@@ -1408,6 +1559,8 @@ class TypstTranslator(SphinxTranslator):
         if self._has_code_with_markup:
             # Behind the opening brace.
             self.body.insert(1, _CODE_WITH_MARKUP)
+        if self._repeated_cell_count:
+            self.body.insert(1, _REPEATED_CELL)
 
     def visit_section(self, node: nodes.section) -> None:
         """
@@ -2157,6 +2310,7 @@ class TypstTranslator(SphinxTranslator):
             # Output the raw Typst content directly
             content = node.astext()
             if content:  # Only add non-empty content
+                self._start_text_block(node)
                 self._begin_inline_leaf()
                 if self._code_text is not None:
                     self.add_text(self._beside_code(f"{{{content}\n}}"))
@@ -5872,6 +6026,39 @@ class TypstTranslator(SphinxTranslator):
         self.current_morecols = node.get("morecols", 0)
         self.current_morerows = node.get("morerows", 0)
 
+    @staticmethod
+    def _is_repeated_cell(node: nodes.entry) -> bool:
+        """
+        Return whether Typst repeats a cell because of its own table.
+
+        A table in a header is repeated as a part of the outer cell.
+        """
+        headers = 0
+        parent = node.parent
+        while parent is not None:
+            headers += isinstance(parent, nodes.thead)
+            parent = parent.parent
+        return headers == 1 and isinstance(node.parent.parent, nodes.thead)
+
+    @staticmethod
+    def _holds_numbered(node: nodes.Element) -> bool:
+        """
+        Return whether something in ``node`` can step a counter of Typst.
+
+        Typst counts figures without a caption as well. Whether equations have
+        numbers depends on the template.
+        """
+        return any(
+            isinstance(element, (nodes.figure, nodes.math_block))
+            or (
+                isinstance(element, (nodes.table, nodes.container))
+                and any(
+                    isinstance(child, (nodes.title, nodes.caption)) for child in element
+                )
+            )
+            for element in node.findall(nodes.Element)
+        )
+
     def depart_entry(self, node: nodes.entry) -> None:
         """
         Depart an entry (table cell) node.
@@ -5881,6 +6068,16 @@ class TypstTranslator(SphinxTranslator):
         """
         cell_text = "".join(self.body).strip()
         self.body = self._saved_body_stack.pop()
+        if self._is_repeated_cell(node) and self._holds_numbered(node):
+            self._repeated_cell_count += 1
+            # The spaces keep it apart from the ``docname:id`` labels.
+            name = escape_typst_string(
+                f"typsphinx-cell {self._current_docname()} {self._repeated_cell_count}"
+            )
+            body = f"{{{cell_text}}}"
+            if self._has_diagram(node):
+                body = f"typsphinx-room => {body}, room: typsphinx-room"
+            cell_text = f'typsphinx-repeated("{name}", {body})'
 
         # Calculate colspan and rowspan from morecols/morerows
         # morecols=1 means 2 columns total (1 + 1 additional)
@@ -9561,6 +9758,7 @@ class TypstTranslator(SphinxTranslator):
         supplied. An unanchored rubric (no propagated target) takes neither
         branch differently and keeps today's byte shape exactly.
         """
+        self._start_text_block(node)
         # A propagated explicit target (``.. _t:`` immediately before a
         # ``.. rubric::``) lands its id on this rubric node; anchor it so a
         # same-/cross-document link(<id>, ...) resolves (no ids -> no-op).
