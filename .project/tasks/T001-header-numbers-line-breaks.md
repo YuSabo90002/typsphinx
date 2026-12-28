@@ -3,9 +3,9 @@ id: T001
 title: Keep numbers in repeated headers and break lines before rubric and raw blocks
 wave: 1
 deps: []
-status: pending
-agent: null
-base: null
+status: done
+agent: build_T001
+base: 28ad4164663f07011c2e99f15379b6a2bc6397cb
 worktree: null
 task_branch: null
 files:
@@ -120,3 +120,34 @@ Heavy: no
 ## Log
 
 - 2026-12-28 — planner: created from the approved intent and the codebase evidence; no work done yet.
+- 2026-12-28 — coder: numbers. Each header cell that holds a figure, a captioned code block, a captioned table or a displayed equation is wrapped in `typsphinx-repeated("typsphinx-cell <docname> <n>", ...)`. The definition is written once at the start of the content file, only if such a cell exists; nothing in `deps.typ`. Wrapped per cell instead of per header (prototype): Typst places a cell with a rowspan behind the body rows, outside of a pair of markers around the header. The steps for all copies of a cell are computed in one pass (memoized by Typst); counting per copy made a table of 3000 rows take 24 s instead of 7 s.
+- 2026-12-28 — coder: convergence. First version gave "did not converge" for a captioned diagram in the header plus lists of figures plus a toctree. Cause: `typsphinx-room` changes the content of the cell between two attempts, so `here()` is not found. It now reaches the cell through a style. Found only through the warnings API, the numbers were right.
+- 2026-12-28 — coder: line breaks. `_start_text_block` replaces `_start_list_item_block`: the tree says whether the node stands in a line and whether something is printed before it in the same flow; direct children of a list item keep the rule of PR #261. No second `parbreak()`, none before the first block of a wrapper that Typst lays out as a block.
+- 2026-12-28 — coder: tests added in `test_repeated_header_numbers_gate.py` (11) and `test_block_line_breaks_gate.py` (29); 6 s and 1.5 s, serial. Without the change (base sources) 28 of the 40 fail. `test_translator.py` and `golden.typ` needed no change; no other test file changed.
+- 2026-12-28 — coder: SC5, base against change, `-b typst`: 204 projects (`docs/source`, all examples and fixtures), 1003 `.typ` files. 2 files differ, 3 added `parbreak()`, nothing removed: `graphviz_fit_render_gate/fit_containers_bare.typ` (raw Typst after text in a legend) and `footnotes_bare.typ` (raw Typst after text in an admonition in a list item, and in a legend). 24 projects stop with the same error before and after (collision fixtures, `examples/charged-ieee`). In a matrix of 392 documents (25 wrappers x 8 bodies x top level/list item) only cases marked "joined" change, each by added `parbreak()` lines.
+- 2026-12-28 — coder: cost, compile time before/after: 50 tables with a figure and a code block in the header, 211 pages, 6.0 s / 7.9 s (one more layout pass, because lists and numbers change; the counting itself 0.1 s); one table of 3000 rows 7.3 s / 10.3 s; no change without such headers.
+- 2026-12-28 — coder: tried once each: numbering function with reset per chapter and show rule on figures, breakable figures, two columns, tables starting at 24 heights of the page, rowspan in the header, diagram in a note or legend in the header, table in a note, quote, list item and body cell, footnotes with figures. One number per item, no compiler warning.
+- 2026-12-28 — coder: known limits, all as before: Typst numbers a cell with a rowspan after the other cells, so its order can differ from `:numref:` also on one page; a rubric directly behind a raw block (no text between) continues its line at the top level; a list of equations in a template shows a header equation per page; figures from raw Typst in a header are not covered.
+- 2026-12-28 — orchestrator Verify (sidecar gsd-path-verify/task-t001-verify): pass, exit 0; output tail:
+  ```
+   + sphinxcontrib-devhelp==2.0.0
+   + sphinxcontrib-htmlhelp==2.1.0
+   + sphinxcontrib-jsmath==1.0.1
+   + sphinxcontrib-qthelp==2.0.0
+   + sphinxcontrib-serializinghtml==2.0.0
+   + sphinxext-opengraph==0.13.0
+   + tomli-w==1.2.0
+   + tox==4.71.1
+   + tox-uv==1.40.1
+   + tox-uv-bare==1.40.1
+   + twine==7.0.0
+   + types-docutils==0.23.0.20261122
+   + typing-extensions==4.16.0
+   + typsphinx==1.0.1 (from file:///home/yuta/.gsd-path/projects/4018706f853274cd7713143cf7ba094e230867e5ad2bfc5891d0cd69027eb98b/4b529697c911aff5766d6b9c03f122ba2ed9565d87a00e2f51ea62f3fd0642ec/verify/task-t001-verify)
+   + typst==0.15.2
+   + urllib3==2.7.0
+   + uv==0.13.6
+   + virtualenv==21.5.1
+  All done! ✨ 🍰 ✨
+  442 files would be left unchanged.
+  ```
