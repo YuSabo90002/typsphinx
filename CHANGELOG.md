@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Planned for Future Releases
+- Index generation
+- Pre-commit hooks
+- Additional Typst Universe template integration
+
+## [1.1.0] - 2026-12-30
+
+1.1.0 runs the Typst functions that extensions register for their own nodes, updates three of
+the default Typst packages, and corrects the numbers of figures, tables, code blocks and
+equations. No setting has changed, so `conf.py` can stay as it is.
+
+Documents that already built can look different:
+
+- Numbers of figures, tables, code blocks and equations can change. They now match `:numref:`
+  and `:eq:`. Correct the numbers that you wrote by hand in the text.
+- Line breaks and page breaks can move, because some formulas are set differently and rubrics
+  and raw Typst blocks in list items now start on their own line.
+- Nodes of extensions that already registered Typst functions can look different, because
+  these functions had no effect before.
+
+### Added
+
+- Typst functions that you register for a node with `app.add_node(..., typst=(visit, depart))`
+  now run. Both builders use them, and `typstpdf=(visit, depart)` replaces them for the
+  `typstpdf` builder. If your project or one of its extensions already registers such
+  functions, they had no effect before, so your output can change now. See
+  [Third-Party Extension Nodes](https://typsphinx.readthedocs.io/en/latest/user_guide/configuration.html#third-party-extension-nodes).
+
 ### Changed
 
 - The default Typst packages are updated: `mitex` to 0.2.8, `diagraph` to 0.3.8 (with
@@ -20,11 +48,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - A template that pins the previous default version of one of these packages now gets the
     `template dependency drift` warning. Import `/_typsphinx/deps.typ` instead, or change
     the version.
-- Typst functions that you register for a node with `app.add_node(..., typst=(visit, depart))`
-  now run. Both builders use them, and `typstpdf=(visit, depart)` replaces them for the
-  `typstpdf` builder. If your project or one of its extensions already registers such
-  functions, they had no effect before, so your output can change now. See
-  [Third-Party Extension Nodes](https://typsphinx.readthedocs.io/en/latest/user_guide/configuration.html#third-party-extension-nodes).
 
 ### Fixed
 
@@ -54,11 +77,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   now says `pip install typst`.
 - The documentation is corrected: statements that did not match typsphinx, and examples that did
   not build.
-
-### Planned for Future Releases
-- Index generation
-- Pre-commit hooks
-- Additional Typst Universe template integration
 
 ## [1.0.1] - 2026-12-27
 
@@ -1914,6 +1932,7 @@ untouched.
 
 ---
 
+[1.1.0]: https://github.com/YuSabo90002/typsphinx/releases/tag/v1.1.0
 [1.0.1]: https://github.com/YuSabo90002/typsphinx/releases/tag/v1.0.1
 [1.0.0]: https://github.com/YuSabo90002/typsphinx/releases/tag/v1.0.0
 [0.10.0]: https://github.com/YuSabo90002/typsphinx/releases/tag/v0.10.0
@@ -1942,4 +1961,4 @@ untouched.
 [0.2.1]: https://github.com/YuSabo90002/typsphinx/releases/tag/v0.2.1
 [0.2.0]: https://github.com/YuSabo90002/typsphinx/releases/tag/v0.2.0
 [0.1.0b1]: https://github.com/YuSabo90002/typsphinx/releases/tag/v0.1.0b1
-[Unreleased]: https://github.com/YuSabo90002/typsphinx/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/YuSabo90002/typsphinx/compare/v1.1.0...HEAD
