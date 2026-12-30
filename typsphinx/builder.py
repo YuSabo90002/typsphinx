@@ -802,6 +802,15 @@ class TypstBuilder(Builder):
             in discovery order.
         """
         toctree_includes = getattr(self.env, "toctree_includes", {}) or {}
+        # Issue #270: drop children that are not real documents (`genindex`,
+        # `modindex`, `search`), as `visit_toctree()` does, so no wrapper
+        # publishes an edge for an include that is never emitted.
+        found_docs = getattr(self.env, "found_docs", None)
+        if found_docs is not None:
+            toctree_includes = {
+                parent: [child for child in children if child in found_docs]
+                for parent, children in toctree_includes.items()
+            }
         typst_documents = getattr(self.config, "typst_documents", []) or []
         edge_map: dict[str, tuple[str, ...]] = {}
         for entry in typst_documents:

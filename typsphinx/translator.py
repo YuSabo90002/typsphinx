@@ -15,7 +15,7 @@ from docutils import nodes
 from docutils.utils import get_source_line
 from sphinx import addnodes
 from sphinx.errors import ExtensionError
-from sphinx.locale import admonitionlabels
+from sphinx.locale import __, admonitionlabels
 from sphinx.util import logging
 from sphinx.util.docutils import SphinxTranslator
 from sphinx.util.nodes import clean_astext
@@ -23,6 +23,10 @@ from sphinx.util.nodes import clean_astext
 from typsphinx.pathfmt import quote_path
 
 logger = logging.getLogger(__name__)
+
+# The names Sphinx accepts in a toctree without a source document
+# (`StandardDomain._virtual_doc_names`): pages only the HTML builders generate.
+_GENERATED_PAGE_DOCNAMES = frozenset({"genindex", "modindex", "search"})
 
 
 class _acks_ids(nodes.inline):  # noqa: N801
@@ -7178,6 +7182,37 @@ class TypstTranslator(SphinxTranslator):
         if not includefiles:
             logger.debug("Toctree has no include files, skipping")
             raise nodes.SkipNode
+
+        # Issue #270: Sphinx accepts `genindex`, `modindex` and `search` in a
+        # toctree, but they are pages the HTML builders generate -- no source
+        # document, so no content file is ever written for them, and an
+        # `include()` of one aborts the Typst compilation. Skip every entry
+        # that is not a real document. `found_docs` decides, not the name: a
+        # project may have its own `search.rst`. A stub builder without
+        # `found_docs` skips nothing.
+        #
+        # The generated pages are skipped without a warning, unlike in the
+        # `latex` builder: the entry is valid and the HTML output needs it,
+        # so there is nothing to correct. Any other missing document gets the
+        # warning (text and type) of Sphinx's own `inline_all_toctrees()`.
+        found_docs = getattr(getattr(self.builder, "env", None), "found_docs", None)
+        if found_docs is not None:
+            for docname in includefiles:
+                if docname in found_docs:
+                    continue
+                if docname in _GENERATED_PAGE_DOCNAMES:
+                    logger.debug(f"Skipping generated page in toctree: {docname}")
+                else:
+                    logger.warning(
+                        __("toctree contains ref to nonexisting file %r"),
+                        docname,
+                        location=node,
+                        type="toc",
+                        subtype="not_readable",
+                    )
+            includefiles = [d for d in includefiles if d in found_docs]
+            if not includefiles:
+                raise nodes.SkipNode
 
         # Get current document name for relative path calculation
         current_docname = getattr(self.builder, "current_docname", None)
