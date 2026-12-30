@@ -3279,6 +3279,27 @@ class TypstTranslator(SphinxTranslator):
         self.list_stack.append("enumerated")
         self.add_text("enum(")
 
+        # Preserve the list's start number, numbering style and the
+        # characters around the number (docutils ``start``, ``enumtype``,
+        # ``prefix`` and ``suffix``). A plain ``1.`` list keeps the bare
+        # ``enum(`` so existing output is unchanged.
+        enum_args: list[str] = []
+        start = node.get("start")
+        if isinstance(start, int) and start != 1:
+            enum_args.append(f"start: {start}")
+        symbol = {
+            "arabic": "1",
+            "loweralpha": "a",
+            "upperalpha": "A",
+            "lowerroman": "i",
+            "upperroman": "I",
+        }.get(node.get("enumtype", "arabic"), "1")
+        numbering = f"{node.get('prefix', '')}{symbol}{node.get('suffix', '.')}"
+        if numbering != "1.":
+            enum_args.append(f'numbering: "{escape_typst_string(numbering)}"')
+        if enum_args:
+            self.add_text(", ".join(enum_args) + ", ")
+
         # Save parent list state and start fresh for nested list
         if len(self.list_stack) > 1:  # Nested list
             self._saved_is_first_list_item = self.is_first_list_item
