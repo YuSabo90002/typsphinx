@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Enumerated lists keep their start number, their kind of numbering (letters or roman numerals)
+  and the characters around the number. Every list was numbered 1., 2., 3. before. Fixed by
+  [@DBrotkatze](https://github.com/DBrotkatze) in
+  [#281](https://github.com/YuSabo90002/typsphinx/pull/281)
+  ([#271](https://github.com/YuSabo90002/typsphinx/issues/271)).
+
 ### Planned for Future Releases
 - Index generation
 - Pre-commit hooks
