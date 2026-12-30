@@ -6424,6 +6424,9 @@ class TypstTranslator(SphinxTranslator):
             if converted_height is not None:
                 self.add_text(f", height: {converted_height}")
 
+        if "alt" in node:
+            self.add_text(f', alt: "{escape_typst_string(node["alt"])}"')
+
         self.add_text("))" if is_inline else ")")
         if anchor_with_image:
             self.add_text("\n}")

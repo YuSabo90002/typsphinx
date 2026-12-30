@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Preserve image and figure alternative text in Typst output for accessibility (#272).
+
 ### Planned for Future Releases
 - Index generation
 - Pre-commit hooks
