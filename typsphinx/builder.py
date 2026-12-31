@@ -18,6 +18,7 @@ from sphinx.builders import Builder
 from sphinx.config import Config
 from sphinx.errors import ExtensionError
 from sphinx.util import logging
+from sphinx.util.nodes import process_only_nodes
 from sphinx.util.osutil import ensuredir, make_filename_from_project
 
 from typsphinx.genindex import INDEX_FILENAME, render_index
@@ -2767,6 +2768,41 @@ class TypstPDFBuilder(TypstBuilder):
         value = getattr(self.config, "typst_compile_options", {})
         return resolve_compile_options(value, str(self.srcdir))
 
+    def _report_missing_alt(self, master: str) -> None:
+        """
+        Name the images and diagrams without ``:alt:`` in one PDF.
+
+        Typst does not say where an alternative text is missing. This reads
+        the stored doctrees, because an incremental build does not write the
+        unchanged documents again.
+
+        Args:
+            master: The docname that the PDF is made from.
+        """
+        pending, docnames = [master], {master}
+        while pending:
+            for child in self.env.toctree_includes.get(pending.pop(), []):
+                if child in self.env.found_docs and child not in docnames:
+                    docnames.add(child)
+                    pending.append(child)
+
+        for docname in sorted(docnames):
+            doctree = self.env.get_doctree(docname)
+            process_only_nodes(doctree, self.tags)
+            for node in doctree.findall(nodes.Element):
+                if node.get("alt"):
+                    continue
+                if isinstance(node, nodes.image):
+                    what = f"image {quote_path(node.get('uri', ''))}"
+                elif type(node).__name__ == "graphviz":
+                    what = "diagram"
+                else:
+                    continue
+                logger.error(
+                    f"{what} has no alternative text; describe it with the option :alt:",
+                    location=node,
+                )
+
     def finish(self) -> None:
         """
         Finish the build process by compiling Typst files to PDF.
@@ -2902,6 +2938,8 @@ class TypstPDFBuilder(TypstBuilder):
 
             except Exception as e:
                 logger.error(f"Failed to compile {typ_file}: {e}")
+                if "missing alt text" in str(e):
+                    self._report_missing_alt(docname)
                 failures.append((docname, str(e)))
 
         if failures:

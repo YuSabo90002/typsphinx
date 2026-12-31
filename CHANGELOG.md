@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `font_paths` for fonts in the project, `ignore_system_fonts`, `pdf_standards` such as
   PDF/A, and `sys_inputs` for values that a template reads from `sys.inputs`
   ([#275](https://github.com/YuSabo90002/typsphinx/issues/275)).
+- Documents with math, admonitions and code blocks can be built as PDF/UA-1. An equation has
+  its source as alternative text, and the icons are marked as decoration. If an image or a
+  Graphviz diagram has no `:alt:`, the error names it. A `typst_dependencies` file needs the
+  new definitions of the generated `deps.typ` for this
+  ([#309](https://github.com/YuSabo90002/typsphinx/issues/309)).
 
 ### Planned for Future Releases
 - Pre-commit hooks

@@ -407,6 +407,14 @@ class TestInlineMathAfterTextRenderGate:
         typ_output = temp_build_dir / "index.typ"
         assert typ_output.exists(), "index.typ was not emitted"
         typ_text = typ_output.read_text(encoding="utf-8")
+        # Each equation is in a block that gives it an alternative text (Issue
+        # #309). The separators are around the block, so take its place.
+        typ_text, blocks = re.subn(
+            r'\{set math\.equation\(alt: "(?:[^"\\]|\\.)*"\); (\$[^$]*\$)\}',
+            r"\1",
+            typ_text,
+        )
+        assert blocks == typ_text.count("$") // 2, typ_text
         assert "$E = m c^2$" in typ_text, (
             "Expected the native $...$ math form in the emitted .typ -- "
             f"the typst-native class did not apply:\n{typ_text}"
