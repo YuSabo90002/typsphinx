@@ -191,8 +191,10 @@ def test_build_succeeds(build):
 
 
 def _render_call(source: Path) -> str:
-    """The first ``render("...")`` call in an emitted Typst file."""
-    match = re.search(r'render\("(?:[^"\\]|\\.)*"\)', source.read_text("utf-8"))
+    """The first ``render("...", ...)`` call in an emitted Typst file."""
+    match = re.search(
+        r'render\("(?:[^"\\]|\\.)*", math-mode: "text"\)', source.read_text("utf-8")
+    )
     assert match, f"no render() call in {source.name}"
     return match[0]
 

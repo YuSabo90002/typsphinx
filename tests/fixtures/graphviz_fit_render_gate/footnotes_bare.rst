@@ -10,7 +10,7 @@ Before.
    .. raw:: typst
 
       // The comment ends the line that comes before.
-      render("digraph { rankdir=LR; node [width=0.3]; a -> b; }")
+      render("digraph { rankdir=LR; node [width=0.3]; a -> b; }", math-mode: "text")
 
    After.
 
@@ -25,7 +25,7 @@ Between.
      - .. raw:: typst
 
           // The comment ends the line that comes before.
-          render("digraph { rankdir=LR; node [width=0.3]; a -> b; }")
+          render("digraph { rankdir=LR; node [width=0.3]; a -> b; }", math-mode: "text")
 
    * - Row
      - Last
@@ -39,7 +39,7 @@ Between.
      .. raw:: typst
 
         // The comment ends the line that comes before.
-        render("digraph { rankdir=LR; node [width=0.3]; a -> b; }")
+        render("digraph { rankdir=LR; node [width=0.3]; a -> b; }", math-mode: "text")
 
 .. topic:: Topic *title*
 
@@ -48,7 +48,7 @@ Between.
    .. raw:: typst
 
       // The comment ends the line that comes before.
-      render("digraph { rankdir=LR; node [width=0.3]; a -> b; }")
+      render("digraph { rankdir=LR; node [width=0.3]; a -> b; }", math-mode: "text")
 
 .. figure:: pic.svg
 
@@ -59,7 +59,7 @@ Between.
    .. raw:: typst
 
       // The comment ends the line that comes before.
-      render("digraph { rankdir=LR; node [width=0.3]; a -> b; }")
+      render("digraph { rankdir=LR; node [width=0.3]; a -> b; }", math-mode: "text")
 
 .. list-table::
 
@@ -67,7 +67,7 @@ Between.
      - .. raw:: typst
 
           // The comment ends the line that comes before.
-          render("digraph { rankdir=LR; node [width=0.3]; a -> b; }")
+          render("digraph { rankdir=LR; node [width=0.3]; a -> b; }", math-mode: "text")
 
 
 .. [#a] Footnote a.

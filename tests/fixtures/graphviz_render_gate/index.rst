@@ -3,10 +3,7 @@ Graphviz Render Gate
 
 This fixture exists solely to be compiled to PDF by
 ``tests/test_graphviz_render_gate.py``. Every label asserted by that module
-is an explicitly QUOTED DOT label carrying a distinctive sentinel token.
-Bare DOT node identifiers are rendered by diagraph through Typst *math*
-mode -- ``a`` extracts as ``U+1D44E`` and ``alpha`` as ``U+03B1`` -- so an
-assertion on a bare identifier is invalid even when it happens to pass.
+is a DOT label carrying a distinctive sentinel token.
 
 Inline graphviz
 -----------------

@@ -24,16 +24,9 @@ It asserts, of one real compiled artifact, that:
    has ``dot`` -- the maintainer's devShell provisions Graphviz on purpose
    for the local HTML docs build.
 
-**The assertion trap (MEM008).** diagraph renders *unquoted* DOT node
-identifiers through Typst **math** mode. Measured by real compile plus
-pypdf extraction: node ``a`` extracts as ``U+1D44E`` (math italic) and --
-worse, because it is silent -- node ``alpha`` extracts as ``U+03B1``, since
-math mode resolves Greek-letter *names* to Greek *symbols*. Multi-character
-non-Greek identifiers such as ``bare_node`` happen to survive as ASCII,
-which makes the trap intermittent and easy to "fix" by accident. Every
-PDF-text assertion below therefore targets an explicitly QUOTED DOT label
-(``x [label="SomeSentinel"];``), never a bare node identifier. An assertion
-on a bare identifier is invalid even when it passes.
+Every PDF-text assertion below targets a distinctive label
+(``x [label="SomeSentinel"];``). Short labels, which diagraph would take for
+formulas, are the subject of ``tests/test_graphviz_label_text_gate.py``.
 
 The build and compile are done ONCE per module via a module-scoped fixture,
 mirroring ``tests/test_diagraph_escaping_render_gate.py``. A consequence
@@ -442,14 +435,13 @@ class TestGraphvizRenderGate:
 
     def test_plain_diagram_emits_no_engine_parameter(self, graphviz_render_gate_build):
         """
-        An option-less diagram emits a bare ``render("...")`` (MEM009).
+        An option-less diagram emits no ``engine:`` parameter (MEM009).
 
         diagraph's own signature already defaults ``engine: "dot"``, so a
         redundant default would be pure churn -- and churn in emitted
         ``.typ`` text is what breaks the byte-identity goldens elsewhere in
         the suite. The fixture's first four diagrams carry no options, so
-        at least four of its render() calls must open with the DOT string
-        and close immediately after it.
+        at least four of its render() calls must have no ``engine:``.
         """
         content_source = graphviz_render_gate_build["content_source"]
         total_renders = content_source.count('render("')

@@ -51,6 +51,13 @@ The file must be UTF-8. An empty file draws nothing and gives a warning. A synta
 error in the file fails the PDF build, as described in
 `Malformed DOT Fails the Build`_.
 
+Labels Are Plain Text
+~~~~~~~~~~~~~~~~~~~~~
+
+Labels appear as they do in the HTML output: Typst syntax in them has no effect, so
+``5"``, ``$x``, ``#a`` and ``x_1`` are drawn with exactly these characters. This also
+means that a label cannot be a formula.
+
 Captions and References
 ~~~~~~~~~~~~~~~~~~~~~~~
 

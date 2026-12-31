@@ -39,6 +39,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `genindex`, `modindex` or `search` in a toctree no longer aborts the PDF build. These
   pages exist only in the HTML output, so the entry is left out of the PDF
   ([#270](https://github.com/YuSabo90002/typsphinx/issues/270)).
+- Labels in Graphviz diagrams are always plain text, as in the HTML output. A short label
+  could be taken for a Typst formula before: `5"`, `$x` or `#a` aborted the PDF build, and
+  `x_1` became a subscript ([#295](https://github.com/YuSabo90002/typsphinx/issues/295)).
+  - Diagrams that already built can look different: a single letter is no longer italic,
+    `alpha` is no longer the Greek letter, and the size of such nodes can change slightly.
+  - A label can no longer be a formula.
 - `:numref:` to a figure, a table or a code block shows the number of the caption in the same
   PDF ([#283](https://github.com/YuSabo90002/typsphinx/issues/283)). The number was wrong or
   missing in these cases:

@@ -78,7 +78,12 @@ def figure(name: str) -> str:
 
 
 def diagram(name: str) -> str:
-    return f".. digraph:: d\n   :caption: {name}\n   :name: {name}\n\n   a;\n"
+    # In the extracted text, the node can follow a caption without a space, so
+    # its label is not a letter.
+    return (
+        f".. digraph:: d\n   :caption: {name}\n   :name: {name}\n\n"
+        '   a [label="@"];\n'
+    )
 
 
 def code(name: str) -> str:
@@ -516,11 +521,7 @@ def test_cells_that_span_rows(build):
     entries = [("index", "pdf", "T", "g", "lists")]
     out = build({"index": document("T", blocks)}, entries)
     assert compiler_warnings(out, "pdf") == []
-    # The node of a diagram can follow a caption without a space.
-    texts = [
-        text.replace("\N{MATHEMATICAL ITALIC SMALL A}", " ")
-        for text in pages(out, "pdf")
-    ]
+    texts = pages(out, "pdf")
     body = next(i for i, text in enumerate(texts) if "Figure 1: Na" in text)
     printed = captions(texts[body:])
     joined_text = " ".join(texts)
