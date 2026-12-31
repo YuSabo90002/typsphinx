@@ -24,6 +24,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - A file that Graphviz cannot read now fails the PDF build, as inline code does. A document
     that built with the placeholder can therefore fail until the file is corrected.
   - An empty file draws nothing and gives a warning.
+- `.. inheritance-diagram::` draws the diagram. It was a bordered placeholder with a warning
+  before ([#278](https://github.com/YuSabo90002/typsphinx/issues/278)).
+  - A class name links to the description of the class in the same PDF, or to the
+    documentation of another project that `sphinx.ext.intersphinx` finds.
+  - The settings `inheritance_graph_attrs`, `inheritance_node_attrs` and
+    `inheritance_edge_attrs` apply, except for `size`: a large diagram is scaled down to fit,
+    like other Graphviz diagrams.
 
 ### Fixed
 

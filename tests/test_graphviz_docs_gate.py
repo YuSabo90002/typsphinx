@@ -363,24 +363,18 @@ class TestPublishedGraphvizProse:
         assert "external ``.dot`` files" not in unsupported
         assert "only the inline form renders" not in text
 
-    def test_page_states_inheritance_diagram_still_degrades(self):
-        """Exclusion 2: .. inheritance-diagram:: is not routed through
-        diagraph and still degrades to a bordered placeholder."""
+    def test_page_documents_inheritance_diagrams_as_supported(self):
+        """Inheritance diagrams are listed as supported, not as an exclusion."""
         text = self._page_text()
-        assert (
-            "inheritance-diagram" in text
-        ), "diagrams.rst no longer mentions .. inheritance-diagram::."
-        assert "routed through diagraph" in text, (
-            "diagrams.rst no longer states that inheritance-diagram is NOT "
-            "routed through diagraph."
-        )
-        assert "still degrades to a bordered placeholder" in text, (
-            "diagrams.rst no longer states that inheritance-diagram still "
-            "degrades to a bordered placeholder."
-        )
+        supported, unsupported = text.split("what is not supported", 1)
+        assert ".. inheritance-diagram:: collections.ordereddict" in supported
+        assert "sphinx.ext.inheritance_diagram" in supported
+        assert "inheritance_node_attrs" in supported
+        assert "inheritance-diagram" not in unsupported
+        assert "placeholder" not in text
 
     def test_page_states_malformed_dot_fails_the_build(self):
-        """Exclusion 3: malformed DOT hard-fails the PDF build, carrying
+        """Exclusion 2: malformed DOT hard-fails the PDF build, carrying
         Graphviz's own diagnostic (the MEASURED D012/R006 behaviour -- the
         page must not claim the build succeeds or that an in-page error
         block appears)."""

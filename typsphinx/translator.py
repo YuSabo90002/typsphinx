@@ -5,6 +5,7 @@ This module implements the TypstTranslator class, which translates docutils
 nodes to Typst markup.
 """
 
+import copy
 import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -841,8 +842,8 @@ class TypstTranslator(SphinxTranslator):
         # State management variables
         self.section_level = 0
         self.in_figure = False
-        # The diagram call of a captioned graphviz figure, held back by
-        # visit_graphviz until depart_figure knows the caption.
+        # The diagram call of a captioned diagram, held back by
+        # _draw_diagram until depart_figure knows the caption.
         self._captioned_diagram: str | None = None
         # Numbers the containers of _open_diagram_box in this document.
         self._diagram_box_count = 0
@@ -4654,7 +4655,7 @@ class TypstTranslator(SphinxTranslator):
         # literally instead of evaluating them.
         labels = self._collected_code(self._figure_caption_labels)
         if self._captioned_diagram is not None:
-            # visit_graphviz held the diagram back: its size depends on the
+            # _draw_diagram held the diagram back: its size depends on the
             # caption, so the caption has to come first.
             self.add_text(
                 self._fitted_captioned_diagram(
@@ -8749,42 +8750,6 @@ class TypstTranslator(SphinxTranslator):
         self.add_text(self._beside_code(f'text("{text}")'))
         self._end_inline_leaf()
 
-    # Graceful-degrade net for out-of-scope graphical nodes (Issue #114,
-    # DEG-01/DEG-02): unlike visit_index's silent skip, these nodes must
-    # leave a reader-visible trace (D-01) -- a bordered native-Typst
-    # placeholder naming the node, plus exactly one warning -- rather than
-    # silently vanishing or leaking raw DOT/diagram-spec source.
-
-    def _visit_graphical_placeholder(self, node: nodes.Node, node_label: str) -> None:
-        """
-        Shared graceful-degrade helper for out-of-scope graphical nodes.
-
-        Emits a visible bordered placeholder block naming the node type
-        (D-01), logs exactly one warning, and skips the node's children
-        entirely -- inheritance_diagram stores its real content (the
-        class-hierarchy spec) as node attributes rather than human-readable
-        Text children, so descending would risk leaking raw source instead
-        of rendering anything useful.
-
-        Uses native Typst rect()/box() (Typst stdlib) rather than the
-        gentle-clues admonition functions used for note/warning/etc, per
-        D-01: a placeholder must not be visually confusable with a real
-        admonition.
-
-        Args:
-            node: The out-of-scope node (inheritance_diagram).
-            node_label: Human-readable node-type name for the warning and
-                placeholder text.
-        """
-        logger.warning(
-            f"{node_label} is not supported in Typst output; rendering placeholder"
-        )
-        self.add_text(
-            f'rect(text("[{node_label} diagram omitted]"), '
-            "stroke: 0.5pt, inset: 8pt, radius: 2pt)\n\n"
-        )
-        raise nodes.SkipNode
-
     def visit_graphviz(self, node: nodes.Element) -> None:
         """
         Visit a graphviz node; renders the DOT source as a real diagram.
@@ -8819,11 +8784,6 @@ class TypstTranslator(SphinxTranslator):
         own signature already defaults ``engine: "dot"``, so emitting a
         redundant default would churn every byte-identity expectation.
 
-        A diagram that is wider or taller than the space it is in is scaled
-        down to fit (see ``_fitted_diagram``). With a caption the call is held
-        back until ``depart_figure``, because the caption takes some of that
-        height.
-
         Always raises ``SkipNode``: a graphviz node keeps its DOT in
         ``node['code']`` rather than in Text children, so descending would
         leak raw source into the body.
@@ -8848,18 +8808,34 @@ class TypstTranslator(SphinxTranslator):
             params += f', alt: "{escape_typst_string(alt)}"'
 
         diagram = f'render("{escaped}"{params})'
+        self._draw_diagram(node, None if is_empty else diagram)
+        raise nodes.SkipNode
 
+    def _draw_diagram(self, node: nodes.Element, diagram: str | None) -> None:
+        """
+        Emit the diagram of a graphviz or an inheritance_diagram node.
+
+        A diagram that is wider or taller than the space it is in is scaled
+        down to fit (see ``_fitted_diagram``). With a caption the call is held
+        back until ``depart_figure``, because the caption takes some of that
+        height.
+
+        Args:
+            node: The node of the diagram.
+            diagram: Typst code-mode expression that draws the diagram, or
+                ``None`` if there is nothing to draw.
+        """
         # The enclosing figure node owns the id and emits its own
         # `[#figure(...) <label>]` anchor, so there is no _emit_id_anchors in
         # the two figure branches (D-003 -- `:name:` lands on the figure,
         # never on the graphviz node).
         if (
-            not is_empty
+            diagram is not None
             and isinstance(node.parent, nodes.figure)
             and any(isinstance(sibling, nodes.caption) for sibling in node.parent)
         ):
             self._captioned_diagram = diagram
-            raise nodes.SkipNode
+            return
 
         if not self._is_figure_body(node):
             self._emit_id_anchors(node)
@@ -8873,7 +8849,7 @@ class TypstTranslator(SphinxTranslator):
         # keeps its caption, its number and its label.
         fitted = (
             "none"
-            if is_empty
+            if diagram is None
             else self._fitted_diagram(diagram, self._diagram_room(node))
         )
         if self.in_figure:
@@ -8885,13 +8861,12 @@ class TypstTranslator(SphinxTranslator):
         if self.in_list_item:
             self.list_item_needs_separator = True
 
-        raise nodes.SkipNode
-
-    @staticmethod
-    def _has_diagram(node: nodes.Node) -> bool:
-        """Return whether a graphviz diagram is drawn anywhere inside ``node``."""
+    @classmethod
+    def _has_diagram(cls, node: nodes.Node) -> bool:
+        """Return whether a diagram is drawn anywhere inside ``node``."""
         return any(
-            type(child).__name__ == "graphviz" for child in node.findall(nodes.Element)
+            type(child).__name__ in cls._BLOCKS_OF_INLINE_CLASS
+            for child in node.findall(nodes.Element)
         )
 
     def _legend_has_diagram(self, node: nodes.figure) -> bool:
@@ -9111,9 +9086,100 @@ class TypstTranslator(SphinxTranslator):
             "}"
         )
 
-    def visit_inheritance_diagram(self, node: nodes.Node) -> None:
-        """Visit an inheritance_diagram node; renders a placeholder (DEG-02, D-01)."""
-        self._visit_graphical_placeholder(node, "inheritance diagram")
+    def visit_inheritance_diagram(self, node: nodes.Element) -> None:
+        """
+        Visit an inheritance_diagram node; draws it like a graphviz node.
+
+        The graph object in the node returns the DOT code, with the
+        ``inheritance_*_attrs`` settings applied. Two things are left out:
+
+        - The font list that Sphinx sets by default. The labels have the font
+          of the document, as in other diagrams, and Typst does not warn about
+          missing fonts. ``inheritance_node_attrs`` can still set a font.
+        - The tooltips, which a PDF does not show. They come from docstrings,
+          and Sphinx does not escape a backslash there, so one could abort the
+          build.
+
+        The alternative text is the one of the HTML output.
+
+        Raises:
+            nodes.SkipNode: Always. The children are only references for the
+                links, see ``_with_class_links``.
+        """
+        graph = copy.copy(node["graph"])
+        graph.class_info = [(*info[:3], None) for info in graph.class_info]
+        dot = graph.generate_dot(
+            "inheritance",
+            env=self.builder.env,
+            node_attrs={"fontname": '""'},
+        )
+        alt = f"Inheritance diagram of {node['content']}"
+        diagram = (
+            f'render("{escape_typst_string(dot)}", math-mode: "text", '
+            f'alt: "{escape_typst_string(alt)}")'
+        )
+        self._draw_diagram(node, self._with_class_links(node, diagram))
+        raise nodes.SkipNode
+
+    def _with_class_links(self, node: nodes.Element, diagram: str) -> str:
+        """
+        Link the class names in an inheritance diagram to their descriptions.
+
+        Sphinx puts a cross-reference for each class into the node. The text is
+        the full name, and what is still a reference was resolved. diagraph has
+        no links, so a show rule replaces the labels in it. Their look and size
+        stay as diagraph sets them. A description that is not in the same PDF
+        gets no link.
+
+        Args:
+            node: The inheritance_diagram node.
+            diagram: Typst code-mode expression that draws the diagram.
+
+        Returns:
+            One Typst code-mode expression.
+        """
+        targets: dict[str, str] = {}
+        for child in node.children:
+            if not isinstance(child, nodes.reference):
+                continue
+            decision = self._reference_anchor_decision(child)
+            refuri = decision.refuri
+            docname, anchor = self._current_docname(), decision.refid
+            if decision.xref is not None:
+                docname, anchor = decision.xref
+            elif refuri.startswith("#"):
+                anchor = refuri[1:]
+            elif refuri:
+                targets[child.astext()] = f'"{escape_typst_string(refuri)}"'
+                continue
+            if anchor:
+                label = self._namespace_label(docname, anchor)
+                targets[child.astext()] = f"<{label}>"
+
+        # The label is shorter than the full name with the ``:parts:`` option.
+        links = {
+            label: targets[fullname]
+            for label, fullname in sorted(info[:2] for info in node["graph"].class_info)
+            if fullname in targets
+        }
+        if not links:
+            return diagram
+        entries = "".join(
+            f'"{escape_typst_string(label)}": {target},\n'
+            for label, target in links.items()
+        )
+        return (
+            "{\n"
+            f"let targets = (\n{entries})\n"
+            'show regex("^.+$"): it => {\n'
+            "let target = targets.at(it.text, default: none)\n"
+            "if target == none or "
+            "(type(target) == label and query(target).len() == 0) { it }\n"
+            "else { link(target, it) }\n"
+            "}\n"
+            f"{diagram}\n"
+            "}"
+        )
 
     def visit_desc(self, node: addnodes.desc) -> None:
         """

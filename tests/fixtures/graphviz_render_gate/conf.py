@@ -5,13 +5,6 @@
 # text-extraction), that `.. graphviz::`, `.. digraph::` and `.. graph::`
 # all emit real @preview/diagraph diagrams (R001, R002) with no Graphviz
 # binary present (R010) and with Japanese labels legible (R012).
-#
-# Deliberately DISJOINT from tests/fixtures/graphviz_degrade_render_gate/:
-# that fixture proves the placeholder is still INTACT for
-# inheritance-diagram, this one proves it is GONE for graphviz. Sharing one
-# fixture between those two opposite claims is what let them contaminate
-# each other, so `sphinx.ext.inheritance_diagram` (and its `mymodule.py`)
-# are intentionally absent here.
 
 project = "Graphviz Render Gate"
 author = "Test Author"

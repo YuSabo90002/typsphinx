@@ -120,7 +120,7 @@ JAPANESE_LABEL = "日本語ラベル"
 
 # The graceful-degrade placeholder's two observable signatures, both of
 # which must now be absent for inline DOT: the rendered wording, and the
-# single warning _visit_graphical_placeholder() logs.
+# single warning that came with it.
 PLACEHOLDER_WORDING = "omitted"
 PLACEHOLDER_WARNING = "graphviz is not supported in Typst output"
 
@@ -319,7 +319,7 @@ class TestGraphvizRenderGate:
 
         Both of its observable signatures must be absent: the rendered
         ``[graphviz diagram omitted]`` wording in the PDF text, and the
-        single warning ``_visit_graphical_placeholder()`` logs to stderr.
+        single warning on stderr that came with it.
         The stderr half is the one that would still catch a regression in
         which the placeholder fired but its text happened not to extract.
         """

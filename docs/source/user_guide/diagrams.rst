@@ -116,6 +116,26 @@ Alternative Text
 ``:alt:`` reaches diagraph's ``alt:`` parameter, so the alternative text you write
 for the HTML side is carried into the Typst output too.
 
+Inheritance Diagrams
+~~~~~~~~~~~~~~~~~~~~
+
+The ``.. inheritance-diagram::`` directive of ``sphinx.ext.inheritance_diagram`` is
+drawn in the same way, without a Graphviz installation:
+
+.. code-block:: rst
+
+   .. inheritance-diagram:: collections.OrderedDict
+
+- A class name links to the description of the class if that is in the same PDF, or to
+  the documentation of another project that ``sphinx.ext.intersphinx`` finds.
+- The settings ``inheritance_graph_attrs``, ``inheritance_node_attrs`` and
+  ``inheritance_edge_attrs`` apply. The ``size`` attribute has no effect: the diagram is
+  scaled down only as described in `Size`_.
+- The labels have the font of the document unless ``inheritance_node_attrs`` sets a
+  ``fontname``.
+- The alternative text is "Inheritance diagram of" and the names in the directive, as in
+  the HTML output.
+
 What Is Not Supported
 ---------------------
 
@@ -133,13 +153,6 @@ Images in a Diagram
 
 An image that the DOT code names, as in ``image="logo.png"``, is left out without a
 warning, both in inline code and in an external file: the diagram is drawn without it.
-
-``.. inheritance-diagram::``
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-``.. inheritance-diagram::`` is **not** routed through diagraph. It still degrades
-to a bordered placeholder, with its own single warning, exactly as it did before
-diagram rendering was added.
 
 Malformed DOT Fails the Build
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

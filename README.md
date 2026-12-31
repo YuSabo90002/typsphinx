@@ -26,7 +26,7 @@ typsphinx is a Sphinx extension that enables generating Typst documents from reS
 - **Customizable templates**: Use default or custom Typst templates
 - **Direct PDF generation**: Self-contained PDF generation via typst-py (no external Typst CLI required)
 - **Multi-document support**: Generate multiple Typst files with toctree integration using `#include()`
-- **Graphviz diagrams**: `.. graphviz::`, `.. digraph::` and `.. graph::` DOT diagrams compile into Typst/PDF output without a Graphviz installation ([guide](https://typsphinx.readthedocs.io/en/latest/user_guide/diagrams.html))
+- **Graphviz diagrams**: `.. graphviz::`, `.. digraph::` and `.. graph::` DOT diagrams and `.. inheritance-diagram::` compile into Typst/PDF output without a Graphviz installation ([guide](https://typsphinx.readthedocs.io/en/latest/user_guide/diagrams.html))
 - **Bibliographies and citations**: Plain reStructuredText citations and sphinxcontrib-bibtex `:cite:` / `.. bibliography::` render in the output ([guide](https://typsphinx.readthedocs.io/en/latest/user_guide/bibliography.html))
 
 ## Requirements
