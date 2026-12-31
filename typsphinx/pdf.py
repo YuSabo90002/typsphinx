@@ -6,6 +6,13 @@ using the typst Python package (Requirement 9).
 """
 
 import logging
+import os
+from collections.abc import Mapping
+from typing import Any
+
+from sphinx.errors import ExtensionError
+
+from typsphinx.pathfmt import quote_path
 
 logger = logging.getLogger(__name__)
 
@@ -104,7 +111,109 @@ def get_typst_version() -> str:
         return "not installed"
 
 
-def compile_typst_file_to_pdf(typ_path: str, root_dir: str | None = None) -> bytes:
+#: The keys of ``typst_compile_options``. They are parameters of
+#: ``typst.compile()`` with the same names.
+COMPILE_OPTION_KEYS = (
+    "font_paths",
+    "ignore_system_fonts",
+    "pdf_standards",
+    "sys_inputs",
+)
+
+
+def resolve_compile_options(value: object, srcdir: str) -> dict[str, Any]:
+    """
+    Check ``typst_compile_options`` and resolve its font paths.
+
+    typst-py ignores a font directory that does not exist, and its messages for
+    a wrong type do not name the option, so both are errors here. The names of
+    the PDF standards are left to typst-py, which knows the ones it supports.
+
+    Args:
+        value: The value of ``typst_compile_options``.
+        srcdir: The source directory, where relative font paths start.
+
+    Returns:
+        Keyword arguments for ``typst.compile()``.
+
+    Raises:
+        ExtensionError: The value is not valid. The message starts with
+            ``typst_compile_options``.
+    """
+    if not isinstance(value, dict):
+        raise ExtensionError(
+            f"typst_compile_options: expected a dict, got {type(value).__name__} "
+            f"{value!r}"
+        )
+
+    options: dict[str, Any] = {}
+    for key, option in value.items():
+        if key not in COMPILE_OPTION_KEYS:
+            raise ExtensionError(
+                f"typst_compile_options: unknown key {key!r} -- the supported keys "
+                f"are {', '.join(COMPILE_OPTION_KEYS)}"
+            )
+        if key == "font_paths":
+            options[key] = _resolve_font_paths(option, srcdir)
+        elif key == "ignore_system_fonts":
+            if not isinstance(option, bool):
+                raise ExtensionError(
+                    f"typst_compile_options[{key!r}]: expected a bool, got {option!r}"
+                )
+            options[key] = option
+        elif key == "pdf_standards":
+            if not isinstance(option, (list, tuple)) or not all(
+                isinstance(standard, str) for standard in option
+            ):
+                raise ExtensionError(
+                    f'typst_compile_options[{key!r}]: expected a list of str such as ["a-2b"], '
+                    f"got {option!r}"
+                )
+            options[key] = list(option)
+        else:
+            if not isinstance(option, dict) or not all(
+                isinstance(item, str) for pair in option.items() for item in pair
+            ):
+                raise ExtensionError(
+                    f"typst_compile_options[{key!r}]: expected a dict with str keys and str values such "
+                    f'as {{"draft": "true"}}, got {option!r}'
+                )
+            options[key] = dict(option)
+    return options
+
+
+def _resolve_font_paths(value: object, srcdir: str) -> list[str]:
+    """Return the font directories as paths that start at ``srcdir``."""
+    if not isinstance(value, (list, tuple)) or not all(
+        isinstance(item, (str, os.PathLike)) for item in value
+    ):
+        raise ExtensionError(
+            "typst_compile_options['font_paths']: expected a list of directories "
+            'such as ["_fonts"], '
+            f"got {value!r}"
+        )
+
+    resolved_paths = []
+    for item in value:
+        if not os.fspath(item):
+            raise ExtensionError(
+                f"typst_compile_options['font_paths']: empty path in {value!r}"
+            )
+        resolved = os.path.join(srcdir, item)
+        if not os.path.isdir(resolved):
+            raise ExtensionError(
+                f"typst_compile_options['font_paths']: not a directory: {quote_path(item)} "
+                f"(resolved to {quote_path(resolved)})"
+            )
+        resolved_paths.append(resolved)
+    return resolved_paths
+
+
+def compile_typst_file_to_pdf(
+    typ_path: str,
+    root_dir: str | None = None,
+    options: Mapping[str, Any] | None = None,
+) -> bytes:
     """
     Compile a Typst FILE (already on disk) to PDF bytes.
 
@@ -117,6 +226,8 @@ def compile_typst_file_to_pdf(typ_path: str, root_dir: str | None = None) -> byt
     Args:
         typ_path: Path to an existing .typ file to compile.
         root_dir: Typst project root (bounds relative/absolute path escape).
+        options: More keyword arguments for ``typst.compile()``, as
+            ``resolve_compile_options()`` returns them.
 
     Returns:
         PDF content as bytes.
@@ -136,7 +247,7 @@ def compile_typst_file_to_pdf(typ_path: str, root_dir: str | None = None) -> byt
     import typst
 
     try:
-        pdf_bytes = typst.compile(typ_path, root=root_dir)
+        pdf_bytes = typst.compile(typ_path, root=root_dir, **(options or {}))
         return pdf_bytes
     except Exception as typst_error:
         error_msg = _parse_typst_error(typst_error)

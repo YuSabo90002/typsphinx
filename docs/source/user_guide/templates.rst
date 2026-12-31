@@ -135,7 +135,9 @@ for ``show`` and ``set`` rules: at the top level, they have no effect:
    }
 
 **Fonts.** Name a font by its family, not by its file. The font must be installed
-on the system that builds the PDF: Typst does not find a font file in the bundle.
+on the system that builds the PDF, or be in a directory that ``font_paths`` in
+``typst_compile_options`` names (see :doc:`configuration`): Typst does not find a
+font file in the bundle by itself.
 A missing font does not stop the build, Typst takes another one instead, without a
 message in the build output. ``Libertinus Serif`` and ``New Computer Modern`` come
 with Typst.

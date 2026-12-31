@@ -49,6 +49,8 @@ def setup(app: Sphinx) -> dict[str, Any]:
     # Path (srcdir-relative or absolute) to one file copied byte-identical
     # to <outdir>/_typsphinx/deps.typ in place of the generated default.
     app.add_config_value("typst_dependencies", None, "html", [str, type(None)])
+    # Options for the Typst compiler, used by the typstpdf builder only.
+    app.add_config_value("typst_compile_options", {}, "html", [dict])
     app.add_config_value("typst_template_mapping", None, "html", [dict, type(None)])
     app.add_config_value("typst_elements", {}, "html", [dict])
     # Task 13.4: Other configuration options (Requirement 8.6)

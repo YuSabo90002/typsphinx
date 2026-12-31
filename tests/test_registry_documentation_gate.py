@@ -96,7 +96,7 @@ REMOVED_NAME_TO_PHRASE = {
 # published surface. This is the exact four-word phrase that named it.
 RETRACTED_ELEMENT_FOUR_PHRASE = "accepted and ignored"
 
-# Phase 56 plan 01 (D-06): the three ExtensionError shapes that are
+# Phase 56 plan 01 (D-06): the ExtensionError shapes that are
 # deliberately OUT OF SCOPE for the registry/bundle catalogue above, with
 # the measured reason each is excluded. Every key must still match a real
 # discovered shape (TestErrorCatalogueAgreesWithCode's stale-exclusion
@@ -114,6 +114,11 @@ EXCLUDED_ERROR_SHAPES = {
         "guard, already documented in this page's own typst_elements "
         "coverage (the 'Paper Size and Format' / 'Document Language' "
         "sections). Unrelated to the typst_document_templates registry."
+    ),
+    "typst_compile_options": (
+        "pdf.py, resolve_compile_options() -- the options of the Typst "
+        "compiler, documented in this page's own 'Compiler Options' section. "
+        "Unrelated to the typst_document_templates registry."
     ),
     "the include chain for master document": (
         "translator.py:415 -- BLD-08's toctree include-chain depth "

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `typst_compile_options` sets options of the Typst compiler for the `typstpdf` builder:
+  `font_paths` for fonts in the project, `ignore_system_fonts`, `pdf_standards` such as
+  PDF/A, and `sys_inputs` for values that a template reads from `sys.inputs`
+  ([#275](https://github.com/YuSabo90002/typsphinx/issues/275)).
+
 ### Planned for Future Releases
 - Pre-commit hooks
 - Additional Typst Universe template integration
