@@ -53,7 +53,8 @@ directory, next to ``_template/``. Every content file and every wrapper
 starts by importing it as ``/_typsphinx/deps.typ`` and applying
 ``#show: typsphinx-init`` -- see :doc:`templates` for what the file
 exports, and :doc:`configuration` for replacing it with
-``typst_dependencies``.
+``typst_dependencies``. The index, ``_typsphinx/index.typ``, is written to the
+same directory; see :ref:`template-index`.
 
 Both ``_template/`` and ``_typsphinx/`` are reserved: typsphinx owns
 them, so a docname or a ``typst_documents`` target whose output path
@@ -172,7 +173,7 @@ falling back, and stops before writing anything.
 
 A path can be claimed by any of three things: the reserved ``_template/``
 output directory typsphinx writes template bundles into (or the reserved
-``_typsphinx/`` directory it writes ``deps.typ`` into), any document's own
+``_typsphinx/`` directory it writes ``deps.typ`` and ``index.typ`` into), any document's own
 content file (named after its docname, and written for every document
 whether or not it appears in ``typst_documents``), or any other entry's own
 wrapper.
@@ -217,7 +218,8 @@ run inside a scope that applies ``set heading(offset: heading.offset + 1)``, so 
 document's headings sit one level below the document that includes it.
 
 ``genindex``, ``modindex`` and ``search`` in a toctree are left out, because Sphinx
-generates these pages only for the HTML output. The PDF has no index.
+generates these pages only for the HTML output. The index of the PDF does not depend on
+a ``genindex`` entry: the template prints it, see :ref:`template-index`.
 
 Documents Shared by Several Masters
 ------------------------------------
@@ -236,7 +238,7 @@ target, and a content file at the path of its docname. If none of these
 names contains a directory, all the files are at the output directory's
 root: a three-master project over six documents then
 writes nine root-level ``.typ`` files -- three wrappers plus six content
-files. The template bundles and ``_typsphinx/deps.typ`` are in their own
+files. The template bundles and the files in ``_typsphinx/`` are in their own
 directories and do not add to this number.
 
 See Also

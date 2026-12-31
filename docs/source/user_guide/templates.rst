@@ -29,6 +29,7 @@ Features:
 
 - Title page with project name and author
 - Table of contents
+- Index
 - Section numbering
 - Professional styling
 
@@ -259,6 +260,67 @@ default versions, so output built with a replaced ``deps.typ`` is not
 guaranteed to compile or to render correctly; a replaced file is used at
 your own risk. A replaced file must still export every name in the table
 above.
+
+.. _template-index:
+
+Index (``index.typ``)
+~~~~~~~~~~~~~~~~~~~~~
+
+The default template prints an index with page numbers on a new page at the end of the
+PDF. The entries come from the ``index`` directive and role, from the descriptions of
+functions, classes and other objects, and from glossaries, as in the HTML output of Sphinx.
+Only entries with a target in the same PDF are printed. If there are none, there is no
+index.
+
+A template of your own decides itself whether and where it prints the index. Call
+``typsphinx-index()`` at that place, as you call ``outline()`` for the table of contents:
+
+.. code-block:: typst
+
+   // _typst/custom.typ
+   #import "/_typsphinx/index.typ": typsphinx-index
+
+   #let project(title: "", authors: (), date: none, body, ..rest) = {
+     body
+     typsphinx-index()
+   }
+
+To leave the index out, do not call the function. The function has two parameters:
+
+- ``title``: the heading of the index. The default is "Index" in the language of the
+  project. ``none`` prints no heading.
+- ``columns``: the number of columns, 2 by default.
+
+To change the look, put ``set`` and ``show`` rules around the call. Within the braces they
+apply to the index only:
+
+.. code-block:: typst
+
+   {
+     set text(size: 8pt)
+     set columns(gutter: 1cm)
+     // Explanations such as "in module m", and the word "see"
+     show emph: it => text(fill: gray, it.body)
+     // Page numbers
+     show link: set text(fill: blue)
+     // The heading of the index
+     show heading: it => align(right, upper(it.body))
+     typsphinx-index(title: [Words], columns: 3)
+   }
+
+``show pagebreak: none`` prints the index directly behind the text. The indentation and the
+space between the entries are fixed.
+
+The index starts with a page break, so Typst does not accept the call inside of a
+container such as ``block()``. The page numbers of main entries (``.. index:: ! word``)
+are bold.
+
+With a template package from Typst Universe there is no index, unless you call the
+function in a template that wraps the package, see `Wrapping External Packages`_.
+
+Every build writes ``<outdir>/_typsphinx/index.typ``. Its path and ``typsphinx-index``
+are a public contract like those of ``deps.typ``; the other names in the file are not.
+``typst_dependencies`` does not replace this file.
 
 Basic Structure
 ~~~~~~~~~~~~~~~

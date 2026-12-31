@@ -299,7 +299,8 @@ def test_output_layout(tmp_path):
     names = {file.relative_to(built.out).as_posix() for file in built.out.rglob("*.*")}
     typ = {name for name in names if name.endswith(".typ")}
     template = "_template/typst/base.typ"
-    assert typ == {"manual.typ", "index.typ", template, "_typsphinx/deps.typ"}
+    generated = {"_typsphinx/deps.typ", "_typsphinx/index.typ"}
+    assert typ == {"manual.typ", "index.typ", template} | generated
 
     section = " ".join(
         _section(page(OUTPUT_LAYOUT), "Wrapper and Content Files").split()

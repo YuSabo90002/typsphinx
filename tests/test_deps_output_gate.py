@@ -263,6 +263,9 @@ class TestInlineDefaultTemplateRouteCompiles:
         (tmp_path / DEPS_OUTPUT_DIR / DEPS_FILENAME).write_bytes(
             render_default_deps().encode("utf-8")
         )
+        (tmp_path / DEPS_OUTPUT_DIR / "index.typ").write_text(
+            "#let typsphinx-index() = none\n", encoding="utf-8"
+        )
         body = (
             "#{\n"
             "[Inline route body]\n"

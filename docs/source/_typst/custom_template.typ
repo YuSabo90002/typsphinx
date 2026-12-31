@@ -42,6 +42,7 @@
 // applies the typsphinx-init show rule (codly language
 // registration) itself.
 #import "/_typsphinx/deps.typ": *
+#import "/_typsphinx/index.typ": typsphinx-index
 
 // FID-13: distinguish external hyperlinks with color + underline (D-01).
 // Scoped to external URLs only -- `it.dest` is a `str` for an external
@@ -115,4 +116,7 @@
   // Document body
   // Requirement 13: body contains #include() directives from toctree
   body
+
+  // Index, on a new page. Prints nothing if this PDF has no index entries.
+  typsphinx-index()
 }

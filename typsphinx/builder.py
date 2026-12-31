@@ -20,6 +20,7 @@ from sphinx.errors import ExtensionError
 from sphinx.util import logging
 from sphinx.util.osutil import ensuredir, make_filename_from_project
 
+from typsphinx.genindex import INDEX_FILENAME, render_index
 from typsphinx.pathfmt import quote_path
 from typsphinx.pdf import compile_typst_file_to_pdf
 from typsphinx.template_registry import (
@@ -2543,7 +2544,8 @@ class TypstBuilder(Builder):
         Finish the build process.
 
         This method is called once after all documents have been written.
-        Writes ``<outdir>/_typsphinx/deps.typ``, copies image files, then
+        Writes ``deps.typ`` and ``index.typ`` to ``<outdir>/_typsphinx/``,
+        copies image files, then
         copies every USED registry key's resolved template bundle wholesale to
         ``<outdir>/_template/<key>/`` (Phase 54, OUT-04) -- the ONLY
         route from a template directory to the output tree. The
@@ -2556,6 +2558,7 @@ class TypstBuilder(Builder):
         package versions differ from those in ``deps.typ``.
         """
         self._write_dependencies_file()
+        self._write_index_file()
         self.copy_image_files()
         copied_bundle_files = self._copy_used_template_bundles()
         self._warn_template_dependency_drift(copied_bundle_files)
@@ -2649,6 +2652,19 @@ class TypstBuilder(Builder):
         else:
             # Byte copy: no re-encoding, no newline change (N3).
             shutil.copyfile(user_deps, dest)
+
+    def _write_index_file(self) -> None:
+        """
+        Write ``<outdir>/_typsphinx/index.typ``, which holds the index.
+
+        Written on every build, also without any entry, because the bundled
+        ``base.typ`` imports it. It is not part of ``deps.typ``, which a project can
+        replace by its own file.
+        """
+        deps_dir = Path(self.outdir) / DEPS_OUTPUT_DIR
+        deps_dir.mkdir(parents=True, exist_ok=True)
+        text = render_index(self.env)
+        (deps_dir / INDEX_FILENAME).write_bytes(text.encode("utf-8"))
 
     def _resolve_typst_dependencies(self) -> str | None:
         """Resolve ``typst_dependencies`` to the file it names.
