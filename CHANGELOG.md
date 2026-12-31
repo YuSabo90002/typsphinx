@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [@DBrotkatze](https://github.com/DBrotkatze) in
   [#281](https://github.com/YuSabo90002/typsphinx/pull/281)
   ([#271](https://github.com/YuSabo90002/typsphinx/issues/271)).
+- The table of an `autosummary` directive is in the output, and so are the pages that its
+  `:toctree:` option generates. Both were missing without a warning. As in the HTML output,
+  the first column is as wide as the longest name
+  ([#269](https://github.com/YuSabo90002/typsphinx/issues/269)).
 - `genindex`, `modindex` or `search` in a toctree no longer aborts the PDF build. These
   pages exist only in the HTML output, so the entry is left out of the PDF
   ([#270](https://github.com/YuSabo90002/typsphinx/issues/270)).
