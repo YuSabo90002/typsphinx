@@ -107,7 +107,8 @@ Directory structure:
 
 Reference assets in your template using paths relative to the template file,
 **inside** the template function. Content at the top level of the file does not
-reach the document, because the wrapper only imports the function:
+reach the document, because the wrapper only imports the function. The same is true
+for ``show`` and ``set`` rules: at the top level, they have no effect:
 
 .. code-block:: typst
 

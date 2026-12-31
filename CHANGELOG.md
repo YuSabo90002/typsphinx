@@ -44,6 +44,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   move its `show link` rule into `project()` and replace `it.body` with `it`: with `it.body`
   the links no longer open the URL
   ([#302](https://github.com/YuSabo90002/typsphinx/issues/302)).
+- The styles in the template of the advanced example, `examples/advanced/_typst/custom.typ`,
+  have an effect: headings, links, paragraphs and lists looked like the default of Typst
+  before. If your template is a copy of it, move the `show` and `set` rules from the top
+  level of the file into `project()`
+  ([#306](https://github.com/YuSabo90002/typsphinx/issues/306)).
 - The table of contents in the default PDF template has one title without a number. As in
   the LaTeX output of Sphinx, it is the `:caption:` of the first toctree, or "Contents" in
   the `language` of the project if that toctree has none. The first section is now 1, not 2,

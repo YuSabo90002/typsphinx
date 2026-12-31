@@ -14,52 +14,6 @@
 // Custom styling
 #let primary-color = rgb(0, 102, 204)
 
-// Heading styling
-#show heading.where(level: 1): it => block(
-  width: 100%,
-  above: 1.5em,
-  below: 1em,
-)[
-  #set text(size: 20pt, weight: "bold", fill: primary-color)
-  #it.body
-]
-
-#show heading.where(level: 2): it => block(
-  width: 100%,
-  above: 1.2em,
-  below: 0.8em,
-)[
-  #set text(size: 16pt, weight: "bold", fill: primary-color.lighten(20%))
-  #it.body
-]
-
-#show heading.where(level: 3): it => block(
-  width: 100%,
-  above: 1em,
-  below: 0.6em,
-)[
-  #set text(size: 14pt, weight: "bold")
-  #it.body
-]
-
-// Link styling
-#show link: set text(fill: primary-color)
-
-// Code block styling
-// Note: Using default Typst theme (custom themes require theme file in project directory)
-// #set raw(theme: "halcyon.tmTheme")
-
-// Paragraph spacing
-#set par(
-  first-line-indent: 0pt,
-  justify: true,
-  leading: 0.65em,
-)
-
-// List styling
-#set list(indent: 1em, marker: [•])
-#set enum(indent: 1em)
-
 // Title page function
 #let title-page(title, author, date) = {
   set page(numbering: none)
@@ -125,6 +79,56 @@
     size: fontsize,
     lang: lang,
   )
+
+  // The show and set rules of a template must be in this function. Typst does
+  // not apply the rules at the top level of an imported file to the document
+  // that imports it, so they would have no effect there.
+
+  // Heading styling
+  show heading.where(level: 1): it => block(
+    width: 100%,
+    above: 1.5em,
+    below: 1em,
+  )[
+    #set text(size: 20pt, weight: "bold", fill: primary-color)
+    #it.body
+  ]
+
+  show heading.where(level: 2): it => block(
+    width: 100%,
+    above: 1.2em,
+    below: 0.8em,
+  )[
+    #set text(size: 16pt, weight: "bold", fill: primary-color.lighten(20%))
+    #it.body
+  ]
+
+  show heading.where(level: 3): it => block(
+    width: 100%,
+    above: 1em,
+    below: 0.6em,
+  )[
+    #set text(size: 14pt, weight: "bold")
+    #it.body
+  ]
+
+  // Link styling
+  show link: set text(fill: primary-color)
+
+  // Code block styling
+  // Note: Using default Typst theme (custom themes require theme file in project directory)
+  // set raw(theme: "halcyon.tmTheme")
+
+  // Paragraph spacing
+  set par(
+    first-line-indent: 0pt,
+    justify: true,
+    leading: 0.65em,
+  )
+
+  // List styling
+  set list(indent: 1em, marker: [•])
+  set enum(indent: 1em)
 
   // Display title page
   // Convert authors array to string for title page
