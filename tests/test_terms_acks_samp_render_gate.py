@@ -1313,7 +1313,10 @@ def test_emitted_code_of_samp_and_acks(builds):
         + '{\nshow raw.line: _ => {\ntext("a")\nemph({text("var")})\n}\n'
         'raw("avar")\n}\ntext(".")})\n'
     ) in code, code
-    assert 'par({text("Ann ")\nbox(image("dot.png"))\ntext(" ")\n[#foot' in code, code
+    assert (
+        'par({text("Ann ")\nbox(image("dot.png", alt: "img"))\ntext(" ")\n[#foot'
+        in code
+    ), code
 
 
 def test_code_without_markup_does_not_change(builds):

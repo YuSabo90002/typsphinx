@@ -44,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   empty with a `:numbered:` toctree, and the reference was the raw label without one. If the
   section is not in the same PDF or its heading has no number, the reference shows the title
   of the section ([#285](https://github.com/YuSabo90002/typsphinx/issues/285)).
+- Preserve image and figure alternative text in Typst output for accessibility
+  ([#272](https://github.com/YuSabo90002/typsphinx/issues/272)).
 
 ### Planned for Future Releases
 - Pre-commit hooks
