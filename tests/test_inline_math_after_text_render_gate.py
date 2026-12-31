@@ -571,6 +571,18 @@ class TestInlineMathAfterTextRenderGate:
             assert pages.pop().startswith("Index\n")
             full_text = re.sub(r"\nIndex[ .]+4(?=\n)", "", "\n".join(pages))
             baseline_text = baseline_path.read_text(encoding="utf-8")
+            # The historical golden predates #293. Only the default template's
+            # duplicate TOC title and shifted heading numbers are intentional
+            # changes; keep the original golden and all math/body text intact.
+            baseline_text = baseline_text.replace(
+                "\n1 Contents\nContents\n2 Inline Math After Text Render Gate ",
+                "\nContents\n1 Inline Math After Text Render Gate ",
+                1,
+            ).replace(
+                "\n2 Inline Math After Text Render Gate\n",
+                "\n1 Inline Math After Text Render Gate\n",
+                1,
+            )
 
             if full_text != baseline_text:
                 diff = "\n".join(

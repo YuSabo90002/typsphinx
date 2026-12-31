@@ -105,8 +105,8 @@ def build(request, tmp_path_factory):
 @pytest.mark.parametrize(
     "name, heading, two, install",
     [
-        ("a", "2.2.1 Install", "2.2", "2.2.1"),
-        ("b", "2.1.1 Install", "2.1", "2.1.1"),
+        ("a", "1.2.1 Install", "1.2", "1.2.1"),
+        ("b", "1.1.1 Install", "1.1", "1.1.1"),
         ("dot", "1.2.1. Install", "1.2", "1.2.1"),
         ("function", "(A.2.1) Install", "A.2", "A.2.1"),
         ("content", "3 Install", "2", "3"),
@@ -133,5 +133,5 @@ def test_heading_without_number(build, name):
 
 def test_section_in_another_pdf(build):
     """The title stands in, also for "One", which Sphinx numbers in ``index``."""
-    assert "other Only, Section 2.1 end" in build("a")
-    assert "other Section 2.2, One end" in build("b")
+    assert "other Only, Section 1.1 end" in build("a")
+    assert "other Section 1.2, One end" in build("b")

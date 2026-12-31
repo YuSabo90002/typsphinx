@@ -27,6 +27,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The default PDF template uses a single unnumbered table of contents title,
+  following the toctree caption or Typst's localized default. Section numbers now
+  start at 1 rather than 2; existing PDFs and their references may have different
+  section numbers. Custom templates are unchanged
+  ([#293](https://github.com/YuSabo90002/typsphinx/issues/293)).
+
 - Enumerated lists keep their start number, their kind of numbering (letters or roman numerals)
   and the characters around the number. Every list was numbered 1., 2., 3. before. Fixed by
   [@DBrotkatze](https://github.com/DBrotkatze) in
