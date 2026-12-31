@@ -11,18 +11,6 @@
 #import "/_typsphinx/deps.typ": *
 #import "/_typsphinx/index.typ": typsphinx-index
 
-// FID-13: distinguish external hyperlinks with color + underline (D-01).
-// Scoped to external URLs only -- `it.dest` is a `str` for an external
-// `link("url", ...)` call and a `label` for an internal cross-reference
-// (`link(<label>, ...)`), so internal refs stay unstyled (D-02).
-#show link: it => {
-  if type(it.dest) == str {
-    underline(text(fill: blue, it.body))
-  } else {
-    it
-  }
-}
-
 #let project(
   title: "",
   authors: (),
@@ -47,6 +35,19 @@
 
   // Text setup
   set text(size: fontsize, lang: lang)
+
+  // External links are blue and underlined. `it.dest` is a `str` for a URL and
+  // a `label` for an internal cross-reference, which stays unstyled. The rule
+  // must be in this function: Typst does not apply the show rules at the top
+  // level of an imported file to the document that imports it. Return `it`, not
+  // `it.body`: without the link element, the PDF has no link.
+  show link: it => {
+    if type(it.dest) == str {
+      underline(text(fill: blue, it))
+    } else {
+      it
+    }
+  }
 
   // Heading setup
   set heading(numbering: "1.1")
