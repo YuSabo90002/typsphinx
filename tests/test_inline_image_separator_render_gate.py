@@ -31,8 +31,8 @@ goldens are unfixed-tree captures the fixed translator reproduces
 byte-for-byte; the ninth (``pass_c_image_first_in_paragraph``) is a
 post-fix capture whose delta against its own committed pre-fix capture is
 pinned by a separate assertion to exactly one added empty line plus the
-``box()`` around the inline image, so a future reader does not mistake the
-asymmetry for an oversight. Every
+``box()`` around the inline image and its preserved substitution alt text, so a future reader
+does not mistake the asymmetry for an oversight. Every
 comparison in this class is a text-mode read with an explicit utf-8
 encoding on both sides -- never a binary read -- for the same Windows
 CR-newline write-mode reason as the rest of this module.
@@ -310,8 +310,8 @@ class TestInlineImageSeparatorGoldens:
     (``pass_c_image_first_in_paragraph``) is a post-fix capture whose
     delta against its own committed pre-fix capture is pinned by a separate
     assertion below to exactly one added empty line plus the ``box()`` around
-    the inline image, so a future reader does not mistake the asymmetry for
-    an oversight.
+    the inline image and its preserved substitution alt text, so a future reader
+    does not mistake the asymmetry for an oversight.
     """
 
     @pytest.mark.parametrize("docname", PASS_DOCNAMES)
@@ -351,7 +351,7 @@ class TestInlineImageSeparatorGoldens:
             )
         )
 
-    def test_pass_c_delta_against_unfixed_capture_is_exactly_blank_line_and_box(
+    def test_pass_c_delta_against_unfixed_capture_is_exactly_blank_line_box_and_alt(
         self, inline_image_separator_render_gate_dir
     ):
         """
@@ -360,7 +360,8 @@ class TestInlineImageSeparatorGoldens:
         delta against its own unfixed-tree capture is pinned to an exact
         shape rather than waived: one added empty line, and the image line
         rewritten from ``image(...)`` to ``box(image(...))`` because Typst
-        ignores a bare ``image()`` inside ``par()``. Another changed line
+        ignores a bare ``image()`` inside ``par()``. The boxed image also preserves
+        the substitution alt text. Another changed line
         anywhere, or a change of any other kind, turns this red.
         """
         goldens_dir = inline_image_separator_render_gate_dir / "goldens"
@@ -396,8 +397,11 @@ class TestInlineImageSeparatorGoldens:
             "Expected the image line to be the only removed line between "
             "pass_c's pre-fix and post-fix goldens:\n" + "\n".join(diff_lines)
         )
-        assert sorted(added_lines) == ["", 'par({box(image("_static/pic.png"))'], (
-            "Expected one empty line and the boxed image line to be the only "
+        assert sorted(added_lines) == [
+            "",
+            'par({box(image("_static/pic.png", alt: "sub"))',
+        ], (
+            "Expected one empty line and the boxed image with alt text to be the only "
             "added lines between pass_c's pre-fix and post-fix goldens:\n"
             + "\n".join(diff_lines)
         )

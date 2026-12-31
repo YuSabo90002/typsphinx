@@ -563,7 +563,9 @@ def test_labels_stay_in_the_body(builds):
         assert f"[#metadata(none){label}]" in body, code
         assert label not in rest.replace(f"link({label}", ""), code
     assert "link(<labels:cit>" in body and '#label("labels:id' in body, code
-    assert 'image("dot.png")' in body and "footnote(<labels:fn-in>)" in body, code
+    assert (
+        'image("dot.png", alt: "img")' in body and "footnote(<labels:fn-in>)" in body
+    ), code
     assert "<labels:fn-in>]" in rest, code
     read(builds, "labels")
 

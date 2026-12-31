@@ -1148,7 +1148,7 @@ lang: "python"), (
 strong({typsphinx-slice(0, 4)})
 }),),
 (2, (4, 4, (typsphinx-slice, typsphinx-beside) => {
-box(image("dot.png"))
+box(image("dot.png", alt: "img"))
 }),),
 ), offset: 4, highlighted: (6,))
 """ in code, code

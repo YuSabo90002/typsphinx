@@ -1740,7 +1740,7 @@ CODE = {
         "      |img| last\n   :returns:\n      .. image:: dot.png\n\n      * item",
         'strong(raw("x")) + text(" -- ")\n'
         'par({box(image("dot.png"))\n})\n'
-        'par({box(image("dot.png"))\ntext(" last")})\n'
+        'par({box(image("dot.png", alt: "img"))\ntext(" last")})\n'
         "parbreak()\n"
         'strong(text("Returns") + text(": "))\n'
         'par({box(image("dot.png"))\n})\n'
