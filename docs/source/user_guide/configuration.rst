@@ -780,9 +780,16 @@ directory that does not exist stops the build before a file is written.
    it does not meet them. The `Typst documentation
    <https://typst.app/docs/reference/pdf/>`__ describes the standards.
 
-   PDF/UA-1 works only for simple documents at present. Each image needs an
-   ``:alt:`` text, and a document with math, an admonition or a code block fails
-   with ``missing alt text``, because typsphinx has no alternative text for these.
+   PDF/UA-1 needs an alternative text for each image, diagram and equation. Write
+   it in the ``:alt:`` option of each image and each Graphviz diagram. If one is
+   missing, the build fails and names the place. For an equation, typsphinx uses
+   its source, which is LaTeX, or Typst with the class ``typst-native``. The icons
+   of admonitions and code blocks are marked as decoration, which a screen reader
+   skips.
+
+   With a ``typst_dependencies`` file of your own, equations, admonitions and code
+   blocks fail with ``missing alt text``, unless the file has the same definitions
+   as the generated ``deps.typ``.
 
 ``sys_inputs``
    A dict of values that a template can read from ``sys.inputs``. The keys and

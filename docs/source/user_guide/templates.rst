@@ -213,6 +213,12 @@ and every wrapper imports ``deps.typ`` and applies
 ``#show: typsphinx-init`` itself. A template does not need to apply
 ``typsphinx-init``; the wrapper already does.
 
+``deps.typ`` also adds to some of these names what PDF/UA-1 needs: ``mi`` and
+``mitex`` pass the LaTeX source to the equation as its alternative text, and
+the icons of the clues in the table and of ``codly-languages`` are artifacts,
+which a screen reader skips. An ``alt`` or an ``icon`` that you pass yourself
+replaces these. An icon needs ``pdf.artifact(...)`` or an alternative text.
+
 **Migrating from codly 1.3.** Earlier releases imported codly 1.3.0 with
 ``*`` and exported ``codly-init`` and the state-style ``codly``
 configuration function. Both are gone. A template that used them changes

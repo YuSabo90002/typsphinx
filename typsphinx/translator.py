@@ -8097,6 +8097,17 @@ class TypstTranslator(SphinxTranslator):
             self.list_item_needs_separator = was_needs_separator
             self.add_text("\n")
 
+    @staticmethod
+    def _native_math(equation: str, source: str) -> str:
+        """
+        Return ``equation`` with its source as alternative text, for PDF/UA-1.
+
+        ``$...$`` takes no arguments, so a ``set`` rule gives it the text. For
+        LaTeX math, ``mi`` and ``mitex`` in ``deps.typ`` do so themselves.
+        """
+        alt = escape_typst_string(source.strip())
+        return f'{{set math.equation(alt: "{alt}"); {equation}}}'
+
     def visit_math(self, node: nodes.math) -> None:
         """
         Visit an inline math node.
@@ -8143,7 +8154,8 @@ class TypstTranslator(SphinxTranslator):
         # `typst_use_mitex` option and its LaTeX converter are gone).
         if is_typst_native:
             # Requirement 5.2: Typst native inline math syntax
-            self.add_text(self._beside_code(f"${math_content}$"))
+            native = self._native_math(f"${math_content}$", math_content)
+            self.add_text(self._beside_code(native))
         else:
             # Requirement 4.3: LaTeX math via mitex (no # prefix in code mode)
             self.add_text(self._beside_code(f"mi(`{math_content}`)"))
@@ -8226,7 +8238,7 @@ class TypstTranslator(SphinxTranslator):
         # `typst-native` class is written as native Typst math.
         if is_typst_native:
             # Requirement 5.2: Typst native block math syntax
-            self.add_text(f"$ {math_content} $")
+            self.add_text(self._native_math(f"$ {math_content} $", math_content))
         else:
             # Requirement 4.2: LaTeX math via mitex (no # prefix in code mode)
             self.add_text(f"mitex(`{math_content}`)")
