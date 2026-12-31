@@ -22,8 +22,8 @@ What Is Supported
 
 The three Graphviz directives Sphinx ships -- ``.. graphviz::``,
 ``.. digraph::`` and ``.. graph::`` -- all render as real vector diagrams in
-Typst and PDF output, provided the DOT source is written **inline** in the
-directive body.
+Typst and PDF output. The DOT source is written **inline** in the directive body,
+or, with ``.. graphviz::``, kept in a separate file.
 
 No Graphviz Installation Is Needed
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -34,6 +34,22 @@ dot binary are needed for Typst or PDF output.** That is typsphinx's defining
 guarantee for diagrams: the Typst and PDF builders draw your graphs on a machine
 that has never had Graphviz installed, and the package is fetched and cached by
 Typst like any other ``@preview`` dependency.
+
+External ``.dot`` Files
+~~~~~~~~~~~~~~~~~~~~~~~
+
+``.. graphviz::`` also takes the path of a file, relative to the document or, with a
+leading ``/``, to the source directory. The diagram and its options work as they do
+for inline DOT:
+
+.. code-block:: rst
+
+   .. graphviz:: diagrams/architecture.dot
+      :caption: Architecture
+
+The file must be UTF-8. An empty file draws nothing and gives a warning. A syntax
+error in the file fails the PDF build, as described in
+`Malformed DOT Fails the Build`_.
 
 Captions and References
 ~~~~~~~~~~~~~~~~~~~~~~~
@@ -105,14 +121,11 @@ Each of the exclusions below is deliberate, not an oversight.
 state of alignment in typsphinx: alignment options are not carried into Typst
 output for any node type, and diagrams are not treated as a special case.
 
-External ``.dot`` Files
-~~~~~~~~~~~~~~~~~~~~~~~
+Images in a Diagram
+~~~~~~~~~~~~~~~~~~~
 
-Only the inline form renders. Pointing the directive at a file on disk --
-``.. graphviz:: path/to/file.dot`` -- is **not supported**: the diagram falls back
-to a bordered placeholder in the output and the build emits exactly one warning
-explaining that only inline DOT is supported. If you keep your graphs in separate
-``.dot`` files today, paste the DOT into the directive body to have it rendered.
+An image that the DOT code names, as in ``image="logo.png"``, is left out without a
+warning, both in inline code and in an external file: the diagram is drawn without it.
 
 ``.. inheritance-diagram::``
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -135,7 +148,8 @@ So a syntactically broken diagram currently fails the whole PDF build rather tha
 degrading to an error block inside the page. That is the honest current behaviour;
 the intended handling of this case is still an open decision. Until it changes,
 treat a Typst compile failure mentioning ``Diagraph error`` as a DOT syntax error
-in your own source, at the line the diagnostic names.
+in your own source, at the line the diagnostic names. For an external file, that is
+the line in the file.
 
 HTML Output
 -----------
