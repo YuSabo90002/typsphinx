@@ -1232,6 +1232,8 @@ class TypstTranslator(SphinxTranslator):
         self._ordered_table_count = 0
         #: The label and the rank for the cells of these tables.
         self._cell_order: dict[nodes.entry, tuple[str, int]] = {}
+        # The cells in the columns of ``:stub-columns:``.
+        self._stub_entries: set[nodes.entry] = set()
         self._table_caption_labels: list[tuple[str, str | None]] = []
         self._figure_caption_labels: list[tuple[str, str | None]] = []
         # Labels and bodies of the notes cited in the body of the open footnote,
@@ -5893,8 +5895,11 @@ class TypstTranslator(SphinxTranslator):
         """
         Format a table cell with optional colspan/rowspan.
 
+        A cell of a stub column gets the label ``typsphinx-stub``, which is a
+        public contract: templates use it to change the style.
+
         Args:
-            cell: Cell dictionary with 'content', 'colspan', 'rowspan'
+            cell: Cell dictionary with 'content', 'colspan', 'rowspan', 'is_stub'
             indent: Indentation string
 
         Returns:
@@ -5903,20 +5908,26 @@ class TypstTranslator(SphinxTranslator):
         content = cell["content"]
         colspan = cell.get("colspan", 1)
         rowspan = cell.get("rowspan", 1)
+        is_stub = cell.get("is_stub", False)
 
         # Normal cell (no spanning)
-        if colspan == 1 and rowspan == 1:
+        if colspan == 1 and rowspan == 1 and not is_stub:
             return f"{indent}{{{content}}},\n"
 
-        # Cell with spanning - use table.cell()
-        params = []
+        # Cell with spanning or a label - use table.cell()
+        params = [f"{{{content}}}"]
         if colspan > 1:
             params.append(f"colspan: {colspan}")
         if rowspan > 1:
             params.append(f"rowspan: {rowspan}")
 
         params_str = ", ".join(params)
-        return f"{indent}table.cell({{{content}}}, {params_str}),\n"
+        code = f"table.cell({params_str})"
+        if is_stub:
+            # Without spaces, or Typst takes the brackets for the content of a
+            # new cell.
+            code = f"[#{code}<typsphinx-stub>]"
+        return f"{indent}{code},\n"
 
     def depart_table(self, node: nodes.table) -> None:
         """
@@ -5991,6 +6002,13 @@ class TypstTranslator(SphinxTranslator):
                 )
             elif isinstance(node.parent, nodes.comment):
                 table_code = self._autosummary_table(body_cells)
+
+            if any(cell.get("is_stub") for cell in self.table_cells):
+                table_code = (
+                    "{\n"
+                    'show <typsphinx-stub>: set text(weight: "bold")\n'
+                    f"{table_code}\n}}"
+                )
 
             # Before the table, and not in its first body row, so that they are
             # on the page where the table starts.
@@ -6136,6 +6154,7 @@ class TypstTranslator(SphinxTranslator):
         """
         # Get column count from tgroup
         self.table_colcount = node.get("cols", 0)
+        self._stub_entries.update(self._find_stub_entries(node))
 
         # Without the cells of nested tables.
         numbered = [
@@ -6154,6 +6173,41 @@ class TypstTranslator(SphinxTranslator):
             )
             for rank, entry in enumerate(numbered):
                 self._cell_order[entry] = (name, rank)
+
+    @staticmethod
+    def _find_stub_entries(node: nodes.tgroup) -> Iterator[nodes.entry]:
+        """
+        Yield the cells that start in a stub column.
+
+        An entry does not know its column: a cell from a row above can take the
+        first columns of a row.
+
+        Args:
+            node: The tgroup node
+        """
+        stubs = [
+            bool(child.get("stub"))
+            for child in node
+            if isinstance(child, nodes.colspec)
+        ]
+        if not any(stubs):
+            return
+        for part in node:
+            if not isinstance(part, (nodes.thead, nodes.tbody)):
+                continue
+            # For each column, the first row that is free again.
+            free_from = [0] * len(stubs)
+            for row_index, row in enumerate(part):
+                column = 0
+                for entry in row:
+                    while column < len(stubs) and free_from[column] > row_index:
+                        column += 1
+                    if column < len(stubs) and stubs[column]:
+                        yield entry
+                    end = column + entry.get("morecols", 0) + 1
+                    for taken in range(column, min(end, len(stubs))):
+                        free_from[taken] = row_index + entry.get("morerows", 0) + 1
+                    column = end
 
     def depart_tgroup(self, node: nodes.tgroup) -> None:
         """
@@ -6328,6 +6382,7 @@ class TypstTranslator(SphinxTranslator):
             {
                 "content": cell_text,
                 "is_header": self.in_thead,
+                "is_stub": node in self._stub_entries,
                 "colspan": colspan,
                 "rowspan": rowspan,
             }

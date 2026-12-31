@@ -322,6 +322,34 @@ Every build writes ``<outdir>/_typsphinx/index.typ``. Its path and ``typsphinx-i
 are a public contract like those of ``deps.typ``; the other names in the file are not.
 ``typst_dependencies`` does not replace this file.
 
+.. _template-stub-columns:
+
+Stub Columns of Tables
+~~~~~~~~~~~~~~~~~~~~~~
+
+The option ``:stub-columns:`` of a table marks the first columns as the headings of the
+rows. The text in these cells is bold. Each of them has the label ``<typsphinx-stub>``, so
+a template can change the look of the text with a ``show`` rule:
+
+.. code-block:: typst
+
+   // _typst/custom.typ
+   #let project(title: "", authors: (), date: none, body, ..rest) = {
+     show <typsphinx-stub>: it => {
+       set text(weight: "regular", style: "italic")
+       it
+     }
+     body
+   }
+
+To change the weight, use a function as above: ``show <typsphinx-stub>: set text(weight:
+"regular")`` has no effect, because the rule of typsphinx is applied after it. Typst does
+not apply settings of the cell itself, such as ``set table.cell(fill: gray)``, in such a
+rule.
+
+The label is a public contract like the names in ``deps.typ``. The cells of the header rows
+(``:header-rows:``) outside of the stub columns have no style of their own.
+
 Basic Structure
 ~~~~~~~~~~~~~~~
 
