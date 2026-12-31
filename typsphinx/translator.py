@@ -789,9 +789,9 @@ let typsphinx-ordered(name, rank, body) = {
 _NUMBER_LABEL_SUFFIX = ":__tsx-number__"
 
 #: Defines ``typsphinx-number()``, which prints the text of a ``:numref:``.
-#: The number is that of the caption, shown as if it stood there, because the numbering
-#: of a template can depend on the place. ``fallback`` is for a target that is not in
-#: this PDF or has no number.
+#: The number is that of the caption or heading, shown as if it stood there, because the
+#: numbering of a template can depend on the place. ``fallback`` is for a target that is
+#: not in this PDF or has no number. A heading numbered ``1.`` is ``1`` in a sentence.
 #:
 #: A code block has its label in front of the figure: codly adds a hidden figure for
 #: each line if the figure has a label. ``ref()`` finds neither this figure nor one in
@@ -804,11 +804,16 @@ let typsphinx-number(name, body, fallback) = context {{
     let code = figure.where(kind: raw).after(item.location())
     item = query(code).at(0, default: none)
   }}
-  if item == none or item.func() != figure or item.numbering == none {{
-    fallback
-  }} else {{
-    body(item.counter.display(item.numbering, at: item.location()))
+  let number = none
+  if item != none and item.func() in (figure, heading) and item.numbering != none {{
+    let source = counter(heading)
+    if item.func() == figure {{ source = item.counter }}
+    number = source.display(item.numbering, at: item.location())
+    if item.func() == heading and type(number) == str {{
+      number = number.trim(regex("[\\s.:()]+"))
+    }}
   }}
+  if number in (none, "", []) {{ fallback }} else {{ body(number) }}
 }}
 """
 
@@ -7540,7 +7545,7 @@ class TypstTranslator(SphinxTranslator):
 
     def visit_caption_number(self, node: caption_number) -> None:
         """
-        Visit the text of a ``:numref:`` to a caption.
+        Visit the text of a ``:numref:`` to a caption or a section.
 
         Args:
             node: The text, always the only child of a reference
@@ -7556,7 +7561,7 @@ class TypstTranslator(SphinxTranslator):
         items: list[str] = []
         for index, part in enumerate(node["parts"]):
             items += ["number"] * (index > 0) + [text(part)] * bool(part)
-        label = self._namespace_label(node["docname"], node["figure_id"])
+        label = self._namespace_label(node["docname"], node["target_id"])
         self._has_caption_number = True
 
         self._add_paragraph_separator()
