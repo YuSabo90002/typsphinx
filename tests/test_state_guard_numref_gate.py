@@ -1,43 +1,15 @@
 """
-Phase 49 plan 06: the two-case ``:numref:`` MEASUREMENT gate for open
-question #2 / D-01.
+Two masters, two figures: ``:numref:`` shows the number of the caption in each PDF.
 
-D-01 fixes the fix-or-document decision IN ADVANCE: a divergence is
-recorded as a documented limitation and handed forward to Phase 51 (docs)
-and Phase 52 (CHANGELOG) -- it is NOT fixed in this phase. This module is
-therefore a MEASUREMENT gate, not an assertion gate for the numbering
-outcome itself: it asserts only what is INVARIANT regardless of which way
-the measurement comes out (the build succeeds, both PDFs exist, both
-``:numref:`` reference sites render SOME text, and both figures render
-with SOME Typst-assigned caption number), and EXTRACTS the rest -- the
-reference's own rendered text and the figure's own Typst-assigned number,
-per case, per master -- for the record in
-``.planning/phases/49-per-master-include-graph-with-state-guarded-includes/49-EVIDENCE.md``'s
-``## numref measurement`` section, which this module's own printed output
-feeds verbatim.
+Fixture: ``tests/fixtures/state_guard_numref_two_case_gate``.
 
-Fixture: ``tests/fixtures/state_guard_numref_two_case_gate`` (per
-``49-EXPECTED-STRUCTURE.md`` fixture specification entry 10, the ONLY
-source of this fixture's docnames, figure names, captions, reference sites
-and traversal positions).
+Case (a): ``fig-x`` is in both PDFs, at different positions, so its captions have
+different numbers.
 
-Case (a) -- differing numbers: figure ``fig-x`` (in ``shared_fig_doc``) is
-reachable from BOTH masters, at DIFFERENT traversal positions. Sphinx's
-own ``env.toc_fignumbers`` is populated by a SINGLE walk rooted only at
-``root_doc`` (``index``), so it bakes ONE literal number into both
-masters' ``:numref:`` reference text, while Typst's own ``figure()``
-numbering is a separate per-compiled-wrapper counter.
+Case (b): ``fig-y`` is reachable only through ``other_master``, never through
+``root_doc``, so Sphinx itself has no number for it.
 
-Case (b) -- no number assigned at all: figure ``fig-y`` (in ``only_doc``)
-is reachable ONLY through ``other_master`` (never through ``root_doc``),
-so Sphinx's root-rooted walk never visits it and ``:numref:`` falls back
-to the reference's own literal ``contnode`` text -- this module records
-whatever text actually appears rather than asserting a predicted string
-(research traced the fallback MECHANISM but not the exact node content
-typsphinx's own pipeline renders in that position), and separately
-records whether a warning accompanies the fallback (research's own
-"zero warning" characterization is a hypothesis this module measures,
-not assumes).
+The other forms of ``:numref:`` are in ``test_numref_caption_number_gate.py``.
 """
 
 import re
@@ -153,14 +125,12 @@ def _figure_number_for_caption(text: str, caption_suffix: str) -> int:
 
 @dataclass
 class _NumrefMeasurement:
-    """One (case, master) pair's own extracted values -- the row shape
-    ``49-EVIDENCE.md``'s own table mirrors."""
+    """One (case, master) pair's own extracted values."""
 
     case: str
     master: str
     reference_text: str
     figure_number: int
-    agrees: bool
 
 
 @pytest.fixture(scope="module")
@@ -177,10 +147,8 @@ def pdf_build(tmp_path_factory):
 
 class TestNumrefTwoCaseBuildInvariants:
     """
-    Invariant assertions ONLY -- what must hold regardless of which way
-    the numref divergence measurement comes out. The numbering OUTCOME
-    itself is not asserted here (D-01: it is recorded, not fixed or
-    gated on).
+    The build, the references and the captions. That the numbers agree is
+    asserted in ``TestNumrefTwoCaseAgreement``.
     """
 
     def test_build_succeeds_and_both_pdfs_exist(self, pdf_build):
@@ -270,17 +238,12 @@ class TestOnlyDocUnreachableFromRoot:
             app.cleanup()
 
 
-class TestNumrefTwoCaseExtractionForRecord:
+class TestNumrefTwoCaseAgreement:
     """
-    The extraction/recording half (not an assertion gate for the
-    numbering outcome): per case, per master, extracts the reference's
-    own rendered text and the target figure's own Typst-assigned caption
-    number, and prints them for the record -- this test's own printed
-    output is what ``49-EVIDENCE.md``'s ``## numref measurement`` table
-    transcribes verbatim.
+    Per case and master, the number in the reference is that of the caption.
     """
 
-    def test_extract_and_print_both_cases_both_masters(self, pdf_build):
+    def test_reference_shows_the_number_of_the_caption(self, pdf_build):
         build_dir, result = pdf_build
         assert result.returncode == 0
 
@@ -305,45 +268,23 @@ class TestNumrefTwoCaseExtractionForRecord:
                 master="index",
                 reference_text=index_case_a_ref,
                 figure_number=fig_x_num_index,
-                agrees=(str(fig_x_num_index) in index_case_a_ref),
             ),
             _NumrefMeasurement(
                 case="a",
                 master="other_master",
                 reference_text=other_case_a_ref,
                 figure_number=fig_x_num_other,
-                agrees=(str(fig_x_num_other) in other_case_a_ref),
             ),
             _NumrefMeasurement(
                 case="b",
                 master="other_master",
                 reference_text=other_case_b_ref,
                 figure_number=fig_y_num_other,
-                agrees=(str(fig_y_num_other) in other_case_b_ref),
             ),
         ]
 
-        print("\n=== numref two-case measurement (for 49-EVIDENCE.md) ===")
-        for m in measurements:
-            print(
-                f"case={m.case} master={m.master} "
-                f"reference_text={m.reference_text!r} "
-                f"typst_figure_number={m.figure_number} agrees={m.agrees}"
-            )
-
-        # Full warning list from the SAME build's captured stderr, for the
-        # record -- case (b)'s defining research hypothesis is "zero
-        # warning"; this prints the actual list rather than assuming it.
-        print("--- stderr (full, verbatim) ---")
-        print(result.stderr)
-        print("=== end measurement ===\n")
-
-        # Load-bearing assertions (not merely a print statement): every
-        # extracted reference text is non-empty and every figure number
-        # is a positive int -- proven again here (redundant with the
-        # invariants class above) so THIS test's own extraction path is
-        # independently verified to have captured real values, not an
-        # empty/garbage slice.
         for m in measurements:
             assert m.reference_text, f"empty reference_text for {m}"
             assert m.figure_number >= 1, f"non-positive figure_number for {m}"
+            assert m.reference_text.startswith(f"Fig. {m.figure_number}."), m
+        assert "Any number is not assigned" not in result.stderr

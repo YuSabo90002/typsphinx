@@ -1077,6 +1077,8 @@ def test_repeated_content(builds, name):
         for code in repeated_code(path.read_text(encoding="utf-8")):
             # A label is attached to something, and not the argument of a call.
             labels = re.findall(r"(?<!\()<[\w.:-]+>|#label\(", code)
+            # Only looked up for a number, never the target of a link.
+            labels = [x for x in labels if not x.endswith(":__tsx-number__>")]
             assert not labels, f"{name}: {labels} in repeated content:\n{code}"
 
 
