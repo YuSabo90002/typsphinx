@@ -86,20 +86,10 @@ class CaptionNumberResolver(SphinxPostTransform):
         except (KeyError, IndexError, TypeError, ValueError):
             return None
 
-        number = None
-        if figtype != "section":
-            try:
-                number = domain.get_fignumber(
-                    self.env, builder, figtype, docname, target
-                )
-            except ValueError:
-                pass
-        # A section has no number from Sphinx, as in the LaTeX builder: where Typst has
-        # none, it would be the number of another heading in the PDF.
-        # Without any number, the caption or title says more than the label.
-        text = name or node["reftarget"]
-        if number or len(parts) == 1:
-            text = ".".join(map(str, number or ())).join(parts)
+        # Never the number from Sphinx, as in the LaTeX builder: where Typst has none, it
+        # would be the number of another caption or heading in the PDF.
+        # The caption or title says more than the label.
+        text = parts[0] if len(parts) == 1 else name or node["reftarget"]
 
         reference = domain.build_reference_node(
             node.get("refdoc", self.env.docname),

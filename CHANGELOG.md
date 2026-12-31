@@ -25,8 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     To get the number of the section in the captions as well, see
     [#284](https://github.com/YuSabo90002/typsphinx/issues/284).
 
-  If the target is not in the same PDF and Sphinx has no number for it, the reference shows
-  the caption.
+  If the target is not in the same PDF or its caption has no number, the reference shows the
+  caption ([#287](https://github.com/YuSabo90002/typsphinx/issues/287)).
 - `:numref:` to a section shows the number of the heading in the same PDF, without the
   punctuation around it: `Section 2.1` for a heading numbered `2.1.`. The number was wrong or
   empty with a `:numbered:` toctree, and the reference was the raw label without one. If the
