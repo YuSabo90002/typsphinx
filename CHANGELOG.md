@@ -34,12 +34,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- The default PDF template uses a single unnumbered table of contents title,
-  following the toctree caption or Typst's localized default. Section numbers now
-  start at 1 rather than 2; existing PDFs and their references may have different
-  section numbers. Custom templates are unchanged
+- The table of contents in the default PDF template has one title without a number. As in
+  the LaTeX output of Sphinx, it is the `:caption:` of the first toctree, or "Contents" in
+  the `language` of the project if that toctree has none. The first section is now 1, not 2,
+  so the section numbers in existing PDFs change. Custom templates are unchanged. Fixed by
+  [@sunxiuguo](https://github.com/sunxiuguo) in
+  [#297](https://github.com/YuSabo90002/typsphinx/pull/297)
   ([#293](https://github.com/YuSabo90002/typsphinx/issues/293)).
-
+- The PDF of the typsphinx documentation has one table of contents title without a number as
+  well, and its first section is 1
+  ([#299](https://github.com/YuSabo90002/typsphinx/issues/299)).
 - Enumerated lists keep their start number, their kind of numbering (letters or roman numerals)
   and the characters around the number. Every list was numbered 1., 2., 3. before. Fixed by
   [@DBrotkatze](https://github.com/DBrotkatze) in
