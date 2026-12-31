@@ -20,6 +20,7 @@ from sphinx.util import logging
 from sphinx.util.docutils import SphinxTranslator
 from sphinx.util.nodes import clean_astext
 
+from typsphinx.numref import caption_number
 from typsphinx.pathfmt import quote_path
 
 logger = logging.getLogger(__name__)
@@ -784,6 +785,34 @@ let typsphinx-ordered(name, rank, body) = {
 """
 
 
+#: Added to the label of a caption where the label itself does not lead to the figure.
+_NUMBER_LABEL_SUFFIX = ":__tsx-number__"
+
+#: Defines ``typsphinx-number()``, which prints the text of a ``:numref:``.
+#: The number is that of the caption, shown as if it stood there, because the numbering
+#: of a template can depend on the place. ``fallback`` is for a target that is not in
+#: this PDF or has no number.
+#:
+#: A code block has its label in front of the figure: codly adds a hidden figure for
+#: each line if the figure has a label. ``ref()`` finds neither this figure nor one in
+#: the header of a table, which exists once per page.
+_CAPTION_NUMBER = f"""\
+let typsphinx-number(name, body, fallback) = context {{
+  let found = query(label(name + "{_NUMBER_LABEL_SUFFIX}")) + query(label(name))
+  let item = found.at(0, default: none)
+  if item != none and item.func() == metadata {{
+    let code = figure.where(kind: raw).after(item.location())
+    item = query(code).at(0, default: none)
+  }}
+  if item == none or item.func() != figure or item.numbering == none {{
+    fallback
+  }} else {{
+    body(item.counter.display(item.numbering, at: item.location()))
+  }}
+}}
+"""
+
+
 class TypstTranslator(SphinxTranslator):
     """
     Translator class that converts docutils nodes to Typst markup.
@@ -899,6 +928,7 @@ class TypstTranslator(SphinxTranslator):
         # The code in the current markup of a code block, see _code_expression.
         self._code_text: list[str] | None = None
         self._has_code_with_markup = False
+        self._has_caption_number = False
         # Whether the content of a literal is printed in its one raw().
         self._in_literal = False
 
@@ -1276,6 +1306,18 @@ class TypstTranslator(SphinxTranslator):
         self._collected.append((label, None))
         return True
 
+    def _figure_label(self, node: nodes.Element) -> str:
+        """
+        Return the label for the figure around ``node``, which has an id.
+
+        In repeated content a link needs the label outside. The figure gets another
+        one, only for ``typsphinx-number``, which can stand on several copies.
+        """
+        label = self._namespace_label(self._current_docname(), node["ids"][0])
+        if self._collect_label(label):
+            return label + _NUMBER_LABEL_SUFFIX
+        return label
+
     def _take_inner_notes(
         self, collected: list[tuple[str, str | None]]
     ) -> list[tuple[str, str | None]]:
@@ -1623,6 +1665,8 @@ class TypstTranslator(SphinxTranslator):
         if self._has_code_with_markup:
             # Behind the opening brace.
             self.body.insert(1, _CODE_WITH_MARKUP)
+        if self._has_caption_number:
+            self.body.insert(1, _CAPTION_NUMBER)
         if self._repeated_cell_count:
             self.body.insert(1, _REPEATED_CELL)
         if self._ordered_table_count:
@@ -3519,6 +3563,14 @@ class TypstTranslator(SphinxTranslator):
 
         if self.in_captioned_code_block and self._code_caption is not None:
             expression = self._code_figure(expression, self._code_caption)
+            wrapper = self._code_caption.parent
+            if self._collected is not None and wrapper.get("names"):
+                # The anchor from visit_container is outside of repeated content.
+                label = self._namespace_label(
+                    self._current_docname(), wrapper["ids"][0]
+                )
+                anchor = f"[#metadata(none) <{label}{_NUMBER_LABEL_SUFFIX}>]"
+                expression = f"{{\n{anchor}\n{expression}\n}}"
 
         self.add_text(f"{expression}\n")
 
@@ -4590,8 +4642,7 @@ class TypstTranslator(SphinxTranslator):
         # what the `]` here closes (visit_figure opened exactly one bracket
         # in either case -- see that method).
         if node.get("ids"):
-            label = self._namespace_label(self._current_docname(), node["ids"][0])
-            postfix = "" if self._collect_label(label) else f" <{label}>"
+            postfix = f" <{self._figure_label(node)}>"
             self.add_text(f"\n){postfix}]\n\n")
         elif self._figure_block_width is not None:
             # LEN-01: the no-ids branch normally has no markup bracket to
@@ -5888,10 +5939,7 @@ class TypstTranslator(SphinxTranslator):
                 # of width; width alone (no ids) closes a bracket with no
                 # label; neither -> bare figure(...) statement.
                 if node.get("ids"):
-                    label = self._namespace_label(
-                        self._current_docname(), node["ids"][0]
-                    )
-                    postfix = "" if self._collect_label(label) else f" <{label}>"
+                    postfix = f" <{self._figure_label(node)}>"
                     if converted_width is not None:
                         emission_str = (
                             f"block(width: {converted_width})[#{figure_code}"
@@ -7489,6 +7537,42 @@ class TypstTranslator(SphinxTranslator):
 
         # Store state to restore in depart
         self._reference_was_list_item_needs_separator = was_list_item_needs_separator
+
+    def visit_caption_number(self, node: caption_number) -> None:
+        """
+        Visit the text of a ``:numref:`` to a caption.
+
+        Args:
+            node: The text, always the only child of a reference
+
+        Raises:
+            nodes.SkipNode: Always, after the expression is emitted.
+        """
+
+        def text(content: str) -> str:
+            content = escape_typst_string(content.replace("\n", " "))
+            return f'text("{content}")'
+
+        items: list[str] = []
+        for index, part in enumerate(node["parts"]):
+            items += ["number"] * (index > 0) + [text(part)] * bool(part)
+        label = self._namespace_label(node["docname"], node["figure_id"])
+        self._has_caption_number = True
+
+        self._add_paragraph_separator()
+        if not self._emit_inline_concat_separator():
+            if self.in_list_item and self.list_item_needs_separator:
+                self.add_text("\n")
+        self.add_text(
+            self._beside_code(
+                f'typsphinx-number("{label}", number => {" + ".join(items)}, '
+                f"{text(node.astext())})"
+            )
+        )
+        if not self._mark_inline_concat_content():
+            if self.in_list_item:
+                self.list_item_needs_separator = True
+        raise nodes.SkipNode
 
     def _enter_link_body(self, node: nodes.reference) -> None:
         """

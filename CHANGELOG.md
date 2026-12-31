@@ -17,6 +17,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `genindex`, `modindex` or `search` in a toctree no longer aborts the PDF build. These
   pages exist only in the HTML output, so the entry is left out of the PDF
   ([#270](https://github.com/YuSabo90002/typsphinx/issues/270)).
+- `:numref:` to a figure, a table or a code block shows the number of the caption in the same
+  PDF ([#283](https://github.com/YuSabo90002/typsphinx/issues/283)). The number was wrong or
+  missing in these cases:
+  - `typst_documents` has several documents. This was the known limitation NUM-01.
+  - The toctree is `:numbered:`. The reference was `Fig. 2.1` where the caption is `Figure 2`.
+    To get the number of the section in the captions as well, see
+    [#284](https://github.com/YuSabo90002/typsphinx/issues/284).
+
+  If the target is not in the same PDF and Sphinx has no number for it, the reference shows
+  the caption.
 
 ### Planned for Future Releases
 - Index generation

@@ -23,6 +23,7 @@ except importlib.metadata.PackageNotFoundError:
 __author__ = "YuSabo"
 
 from typsphinx.builder import TypstBuilder, TypstPDFBuilder, _default_typst_documents
+from typsphinx.numref import CaptionNumberResolver
 from typsphinx.removed_config import check_config_at_init
 
 
@@ -40,6 +41,7 @@ def setup(app: Sphinx) -> dict[str, Any]:
     """
     app.add_builder(TypstBuilder)
     app.add_builder(TypstPDFBuilder)
+    app.add_post_transform(CaptionNumberResolver)
 
     # Register configuration values
     app.add_config_value("typst_documents", _default_typst_documents, "html", [list])
