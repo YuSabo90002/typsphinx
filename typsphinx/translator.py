@@ -8761,10 +8761,10 @@ class TypstTranslator(SphinxTranslator):
 
         Emits a visible bordered placeholder block naming the node type
         (D-01), logs exactly one warning, and skips the node's children
-        entirely -- graphviz/inheritance_diagram store their real content
-        (DOT source / class-hierarchy spec) as node attributes rather than
-        human-readable Text children, so descending would risk leaking raw
-        source instead of rendering anything useful.
+        entirely -- inheritance_diagram stores its real content (the
+        class-hierarchy spec) as node attributes rather than human-readable
+        Text children, so descending would risk leaking raw source instead
+        of rendering anything useful.
 
         Uses native Typst rect()/box() (Typst stdlib) rather than the
         gentle-clues admonition functions used for note/warning/etc, per
@@ -8772,7 +8772,7 @@ class TypstTranslator(SphinxTranslator):
         admonition.
 
         Args:
-            node: The out-of-scope node (graphviz or inheritance_diagram).
+            node: The out-of-scope node (inheritance_diagram).
             node_label: Human-readable node-type name for the warning and
                 placeholder text.
         """
@@ -8795,11 +8795,11 @@ class TypstTranslator(SphinxTranslator):
         present -- replacing the former ``[graphviz diagram omitted]``
         placeholder (Issue #114 / DEG-01).
 
-        The external-file form (``.. graphviz:: some.dot``) stays on the
-        graceful-degrade placeholder path (D-005): Sphinx has already read
-        the file into ``node['code']`` by the time this visitor runs, so
-        without the explicit refusal the scoped-out form would silently
-        start working.
+        The external-file form (``.. graphviz:: some.dot``) takes the same
+        path: Sphinx has already read the file into ``node['code']``. Two
+        things only a file can bring are handled here, because Graphviz fails
+        on both: a byte order mark is removed, and an empty file draws nothing
+        and gives one warning, like an empty directive body in Sphinx.
 
         DOT is escaped once, via the shared ``escape_typst_string`` helper --
         no second escaping layer. ``:align:`` is discarded without a warning,
@@ -8823,10 +8823,16 @@ class TypstTranslator(SphinxTranslator):
         ``node['code']`` rather than in Text children, so descending would
         leak raw source into the body.
         """
-        if "filename" in node:
-            self._visit_graphical_placeholder(node, "graphviz")
+        code = node["code"].removeprefix("\ufeff")
+        is_empty = not code.strip()
+        if is_empty:
+            logger.warning(
+                f"Graphviz file {quote_path(node.get('filename', ''))} is empty; "
+                "no diagram is drawn",
+                location=node,
+            )
 
-        escaped = escape_typst_string(node["code"])
+        escaped = escape_typst_string(code)
 
         params = ""
         engine = node["options"].get("graphviz_dot")
@@ -8842,8 +8848,10 @@ class TypstTranslator(SphinxTranslator):
         # `[#figure(...) <label>]` anchor, so there is no _emit_id_anchors in
         # the two figure branches (D-003 -- `:name:` lands on the figure,
         # never on the graphviz node).
-        if isinstance(node.parent, nodes.figure) and any(
-            isinstance(sibling, nodes.caption) for sibling in node.parent
+        if (
+            not is_empty
+            and isinstance(node.parent, nodes.figure)
+            and any(isinstance(sibling, nodes.caption) for sibling in node.parent)
         ):
             self._captioned_diagram = diagram
             raise nodes.SkipNode
@@ -8856,7 +8864,13 @@ class TypstTranslator(SphinxTranslator):
         if self.in_list_item and self.list_item_needs_separator:
             self.add_text("\n")
 
-        fitted = self._fitted_diagram(diagram, self._diagram_room(node))
+        # A figure needs a body, so an empty diagram is ``none``: the figure
+        # keeps its caption, its number and its label.
+        fitted = (
+            "none"
+            if is_empty
+            else self._fitted_diagram(diagram, self._diagram_room(node))
+        )
         if self.in_figure:
             # Two-space indent mirrors visit_image's figure branch.
             self.add_text(f"  {fitted}")
@@ -8872,8 +8886,7 @@ class TypstTranslator(SphinxTranslator):
     def _has_diagram(node: nodes.Node) -> bool:
         """Return whether a graphviz diagram is drawn anywhere inside ``node``."""
         return any(
-            type(child).__name__ == "graphviz" and "filename" not in child
-            for child in node.findall(nodes.Element)
+            type(child).__name__ == "graphviz" for child in node.findall(nodes.Element)
         )
 
     def _legend_has_diagram(self, node: nodes.figure) -> bool:

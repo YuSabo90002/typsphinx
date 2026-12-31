@@ -18,6 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     `/_typsphinx/index.typ`. If it does not, its PDF stays as it is. To leave the index out,
     use a template without the call. See
     [Index](https://typsphinx.readthedocs.io/en/latest/user_guide/templates.html#template-index).
+- `.. graphviz:: file.dot` draws the diagram, like DOT code in the directive body. It was a
+  bordered placeholder with a warning before
+  ([#277](https://github.com/YuSabo90002/typsphinx/issues/277)).
+  - A file that Graphviz cannot read now fails the PDF build, as inline code does. A document
+    that built with the placeholder can therefore fail until the file is corrected.
+  - An empty file draws nothing and gives a warning.
 
 ### Fixed
 

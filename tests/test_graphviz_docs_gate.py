@@ -323,7 +323,7 @@ class TestPublishedGraphvizProse:
 
     def test_page_names_the_three_supported_directives(self):
         """The page names all three Sphinx graphviz directives as supported
-        in their inline form."""
+        and says where the DOT source can be."""
         text = self._page_text()
         for directive in (".. graphviz::", ".. digraph::", ".. graph::"):
             assert directive in text, (
@@ -331,7 +331,7 @@ class TestPublishedGraphvizProse:
                 f"{directive!r}."
             )
         assert "inline" in text, (
-            "diagrams.rst no longer states that the DOT source must be "
+            "diagrams.rst no longer states that the DOT source can be "
             "written inline in the directive body."
         )
 
@@ -353,23 +353,18 @@ class TestPublishedGraphvizProse:
             "silently and without a warning."
         )
 
-    def test_page_states_external_dot_files_are_unsupported(self):
-        """Exclusion 2: external .dot files are not supported -- the diagram
-        degrades to a placeholder and the build warns."""
+    def test_page_documents_external_dot_files_as_supported(self):
+        """External .dot files are listed as supported, not as an exclusion."""
         text = self._page_text()
-        assert (
-            "only the inline form renders" in text
-        ), "diagrams.rst no longer states that only the inline form renders."
-        assert "only inline dot is supported" in text, (
-            "diagrams.rst no longer quotes the build's own warning that only "
-            "inline DOT is supported."
-        )
-        assert (
-            ".dot" in text
-        ), "diagrams.rst no longer names external ``.dot`` files at all."
+        supported, unsupported = text.split("what is not supported", 1)
+        assert "external ``.dot`` files" in supported
+        assert ".. graphviz:: diagrams/architecture.dot" in supported
+        assert "an empty file draws nothing and gives a warning" in supported
+        assert "external ``.dot`` files" not in unsupported
+        assert "only the inline form renders" not in text
 
     def test_page_states_inheritance_diagram_still_degrades(self):
-        """Exclusion 3: .. inheritance-diagram:: is not routed through
+        """Exclusion 2: .. inheritance-diagram:: is not routed through
         diagraph and still degrades to a bordered placeholder."""
         text = self._page_text()
         assert (
@@ -385,7 +380,7 @@ class TestPublishedGraphvizProse:
         )
 
     def test_page_states_malformed_dot_fails_the_build(self):
-        """Exclusion 4: malformed DOT hard-fails the PDF build, carrying
+        """Exclusion 3: malformed DOT hard-fails the PDF build, carrying
         Graphviz's own diagnostic (the MEASURED D012/R006 behaviour -- the
         page must not claim the build succeeds or that an in-page error
         block appears)."""
