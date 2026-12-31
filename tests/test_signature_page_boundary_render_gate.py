@@ -144,7 +144,8 @@ PAGE_MARGIN_PT = 20.0
 # survives Phase 38 by absence of applicable content, not by coincidence.
 # This is a MEASUREMENT taken against the real post-phase build, never a
 # hand-derived or regenerated expected string (milestone invariant #4).
-EXPECTED_PAGE_COUNT_CEILING = 7
+# The index of the signatures is one more page behind these seven.
+EXPECTED_PAGE_COUNT_CEILING = 7 + 1
 
 
 def _run_sphinx_build_typst(

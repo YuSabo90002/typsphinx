@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The PDF has an index with page numbers at the end, like the LaTeX output of Sphinx. It is
+  built from the `index` directive and role, from object descriptions and from glossaries,
+  including subentries, `see`, `seealso` and main entries, and holds only the entries of
+  the documents in the same PDF ([#273](https://github.com/YuSabo90002/typsphinx/issues/273)).
+  - With the default template, a PDF that has such entries now gets additional pages.
+  - A template of your own prints the index if it calls `typsphinx-index()` from
+    `/_typsphinx/index.typ`. If it does not, its PDF stays as it is. To leave the index out,
+    use a template without the call. See
+    [Index](https://typsphinx.readthedocs.io/en/latest/user_guide/templates.html#template-index).
+
 ### Fixed
 
 - Enumerated lists keep their start number, their kind of numbering (letters or roman numerals)
@@ -34,7 +46,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of the section ([#285](https://github.com/YuSabo90002/typsphinx/issues/285)).
 
 ### Planned for Future Releases
-- Index generation
 - Pre-commit hooks
 - Additional Typst Universe template integration
 

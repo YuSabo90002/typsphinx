@@ -1149,7 +1149,9 @@ def test_everything_is_in_the_pdf(builds, name):
     reader = pypdf.PdfReader(pdf)
     pages = [squeeze(page.extract_text()) for page in reader.pages]
     body = page_with(name, pages, "BODY")
-    text = "".join(pages[body:])
+    # The index repeats the terms.
+    index = [i for i, page in enumerate(pages) if page.startswith("Index")]
+    text = "".join(pages[body : index[0] if index else None])
     position = 0
     for words in case.flow:
         found = text.find(words, position)

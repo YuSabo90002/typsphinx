@@ -112,7 +112,8 @@ except ImportError:
 # either of this phase's effects. This is a MEASUREMENT taken against the
 # real post-phase build, never a hand-derived or regenerated expected
 # string (milestone invariant #4).
-EXPECTED_PAGE_COUNT = 4
+# The index of the signatures is one more page behind these four.
+EXPECTED_PAGE_COUNT = 4 + 1
 
 # Expected number of desc_signature wrappers in the fixture.
 # Counted by the pattern "block(sticky: true, par(hanging-indent:"
@@ -158,7 +159,7 @@ class TestSignatureTypographyMultiSignaturePageCountGate:
         Signature wrapper spacing does not compound across a 13-signature
         multi-signature document when compiled at real A4 geometry.
 
-        Assertion: page count == 4 (measured 2026-08-01).
+        Assertion: page count == 4, and one page for the index (measured 2026-08-01).
         Degenerate-pass guard: wrapper count == 13 (cannot pass silently on
         a changed fixture).
         """

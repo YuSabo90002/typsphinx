@@ -8569,7 +8569,8 @@ class TypstTranslator(SphinxTranslator):
         """
         Visit an index node.
 
-        Index entries are skipped in Typst/PDF output as we don't generate indices.
+        The entries are not part of the text: ``typsphinx.genindex`` writes them to
+        ``_typsphinx/index.typ``. The target next to the node has the label.
         """
         raise nodes.SkipNode
 
