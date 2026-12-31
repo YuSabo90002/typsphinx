@@ -1,43 +1,57 @@
-"""Default-template TOC title must not advance section numbering (#293)."""
+"""The TOC has one title, without a section number (#293, #299).
 
+As in Sphinx's LaTeX output (``LaTeXBuilder.get_contentsname()``), the title is the
+caption of the first toctree, also if there are several toctrees (#300).
+"""
+
+import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
 pytest.importorskip("typst")
 pypdf = pytest.importorskip("pypdf")
 
+DOCS_TEMPLATE = Path(__file__).parent.parent / "docs/source/_typst/custom_template.typ"
 
+
+@pytest.mark.parametrize("template", ["default", "docs"])
 @pytest.mark.parametrize(
-    "toctree, caption, language, expected",
+    "captions, language, expected",
     [
-        (True, None, "en", "Contents"),
-        (True, "Guide", "en", "Guide"),
-        (False, None, "en", "Contents"),
-        (False, None, "de", "Inhaltsverzeichnis"),
+        ([None], "en", "Contents"),
+        (["Guide"], "en", "Guide"),
+        (["Getting Started", "User Guide"], "en", "Getting Started"),
+        ([None, "User Guide"], "en", "Contents"),
+        (["Guide"], "de", "Guide"),
+        ([], "en", "Contents"),
+        ([], "de", "Inhaltsverzeichnis"),
     ],
 )
-def test_default_outline_title_is_unnumbered(
-    tmp_path, toctree, caption, language, expected
-):
+def test_outline_title(tmp_path, template, captions, language, expected):
     source = tmp_path / "source"
     source.mkdir()
     output = tmp_path / "out"
-    (source / "conf.py").write_text(
+    conf = (
         'extensions = ["typsphinx"]\n'
         'typst_documents = [("index", "manual", "Title", "Author")]\n'
-        f"language = {language!r}\n",
-        encoding="utf-8",
+        f"language = {language!r}\n"
     )
+    if template == "docs":
+        (source / "_typst").mkdir()
+        shutil.copy(DOCS_TEMPLATE, source / "_typst")
+        conf += f'typst_template = "_typst/{DOCS_TEMPLATE.name}"\n'
+    (source / "conf.py").write_text(conf, encoding="utf-8")
     rst = "Top\n===\n\nText.\n"
-    if toctree:
+    for number, caption in enumerate(captions, 1):
         rst += "\n.. toctree::\n"
         if caption:
             rst += f"   :caption: {caption}\n"
-        rst += "\n   page\n"
-        (source / "page.rst").write_text(
-            "Child\n=====\n\nChild body.\n", encoding="utf-8"
+        rst += f"\n   page{number}\n"
+        (source / f"page{number}.rst").write_text(
+            f"Child {number}\n=======\n\nBody {number}.\n", encoding="utf-8"
         )
     (source / "index.rst").write_text(rst, encoding="utf-8")
     result = subprocess.run(
@@ -54,7 +68,8 @@ def test_default_outline_title_is_unnumbered(
     assert outline.count(expected) == 1
     body = pages[2].extract_text().splitlines()
     assert body[0] == "1 Top"
-    if toctree:
-        assert outline[2].startswith("1.1 Child ")
-        assert "1.1 Child" in body
-        assert "Child body." in body
+    for number, caption in enumerate(captions, 1):
+        assert outline[1 + number].startswith(f"1.{number} Child {number} ")
+        assert f"1.{number} Child {number}" in body
+        assert f"Body {number}." in body
+        assert caption == expected or caption not in outline

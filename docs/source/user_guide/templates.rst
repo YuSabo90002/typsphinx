@@ -400,7 +400,10 @@ emission condition:
   section).
 - ``toctree_maxdepth``, ``toctree_numbered``, ``toctree_caption`` -- only when the
   master document's own toctree is present. A master with no toctree receives none of
-  these three.
+  these three. If the master has several toctrees, the values come from the first one.
+  As in the LaTeX output of Sphinx, the bundled default template uses
+  ``toctree_caption`` as the title of the whole table of contents. Without a caption, the
+  title is the default one of ``outline()``.
 
 A master document with **no toctree and no** ``typst_elements`` therefore receives
 only the unconditional subset: ``title``, ``authors``, ``date``, and ``lang``, plus
