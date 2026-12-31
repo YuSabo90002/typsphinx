@@ -31,6 +31,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - The settings `inheritance_graph_attrs`, `inheritance_node_attrs` and
     `inheritance_edge_attrs` apply, except for `size`: a large diagram is scaled down to fit,
     like other Graphviz diagrams.
+- The cells in the columns of the `:stub-columns:` option of a table are bold. They looked
+  like all other cells before. A template can change their style with a `show` rule for the
+  label `<typsphinx-stub>`, see
+  [Stub Columns of Tables](https://typsphinx.readthedocs.io/en/latest/user_guide/templates.html#template-stub-columns)
+  ([#279](https://github.com/YuSabo90002/typsphinx/issues/279)).
 
 ### Fixed
 
