@@ -29,7 +29,7 @@
   date: none,
   toctree_maxdepth: 2,
   toctree_numbered: false,
-  toctree_caption: "Contents",
+  toctree_caption: none,
   papersize: "a4",
   fontsize: 11pt,
   lang: "en",
@@ -65,10 +65,10 @@
   // Table of Contents
   // Requirement 13.8: #outline() managed at template level, not in body
   // Requirement 8.12, 8.13: toctree options mapped to #outline() parameters
-  if toctree_caption != "" [
-    #heading(outlined: false)[#toctree_caption]
-  ]
+  // Use the outline's own unnumbered title so it cannot consume a section
+  // number. With no caption, auto supplies the localized default title.
   outline(
+    title: if toctree_caption == none or toctree_caption == "" { auto } else { [#toctree_caption] },
     depth: toctree_maxdepth,
     indent: auto
   )

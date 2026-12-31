@@ -252,9 +252,12 @@ class TestToctreeHeadingDepthRenderGate:
         `(template caption, "Contents", "Nested Toctree Test", "Chapter 1",
         "Section 1", "Content of section 1", "Section 2",
         "Content of section 2")`.
+        Issue #293 removes the redundant template caption, so the full
+        sequence is now `[1, 1, 2, 3, 4, 3, 4]`: one Contents title and
+        the same master, child, grandchild and body heading levels in order.
         """
         levels, outline, _master_typ, _build_dir = nested_toctree_heading_outline
-        expected = [1, 1, 1, 2, 3, 4, 3, 4]
+        expected = [1, 1, 2, 3, 4, 3, 4]
         assert levels == expected, (
             f"resolved level sequence mismatch: got {levels}, "
             f"expected {expected}; outline={outline}"

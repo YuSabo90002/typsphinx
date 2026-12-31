@@ -279,7 +279,8 @@ class TestSidebar:
         _assert_compiled(sidebar_control_build)
         outline = sidebar_build.outline()
         assert outline == sidebar_control_build.outline()
-        assert (1, "3.1 Subsection") in outline, outline
+        # The default outline title no longer takes a section number (#293).
+        assert (1, "2.1 Subsection") in outline, outline
 
     def test_pdf_text(self, sidebar_build):
         _assert_pdf_contains(
