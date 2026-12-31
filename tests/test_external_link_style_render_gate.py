@@ -8,14 +8,15 @@ so a single compile exercises the ``show link:`` rule's external-vs-internal
 scoping AND the boundary fix in one pass (21-CONTEXT.md's "shared fixture"
 default, RESEARCH.md's D-09/D-10 verification split).
 
-FID-13 styling (D-01/D-02, structural-only per D-10 -- color+underline is not
-text-extractable): the translator keeps emitting ``link(...)`` unchanged; the
-DEFAULT template ``typsphinx/templates/base.typ`` carries a new
-``#show link:`` rule that colors + underlines a link ONLY when ``it.dest`` is
-a ``str`` (an external URL) -- an internal cross-reference's dest is a
-``label``, so it stays unstyled. Verified structurally: the rule is present
-in the rendered bundled template (Phase 54: ``_template/typst/base.typ``),
-and the external reference emits a ``link("http...`` call in ``index.typ``.
+FID-13 styling (D-01/D-02): the translator keeps emitting ``link(...)``
+unchanged; ``project()`` in the DEFAULT template
+``typsphinx/templates/base.typ`` has a ``show link:`` rule that colors +
+underlines a link ONLY when ``it.dest`` is a ``str`` (an external URL) -- an
+internal cross-reference's dest is a ``label``, so it stays unstyled. Verified
+in the PDF: the rule was once in the template without any effect (#302), so its
+presence in the source proves nothing. The gate reads the fill colors and the
+lines inside the rectangle of each link annotation. The template of the
+project's own documentation is a copy of the default one and gets the same test.
 
 FID-13 boundary (D-03, structural + pypdf adjacency per D-09): docutils
 generates a ``reference`` node followed by a sibling ``target`` node for
@@ -38,6 +39,7 @@ period); post-fix it reads ``"FIDTHIRTEENSENTINEL external reference ."``
 
 import subprocess
 import sys
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
@@ -56,6 +58,79 @@ try:
 except ImportError:
     PYPDF_AVAILABLE = False
 
+DOCS_TEMPLATE = (
+    Path(__file__).parents[1] / "docs" / "source" / "_typst" / "custom_template.typ"
+)
+
+# Typst's `blue`, #0074d9, as the PDF writes it
+BLUE = (0.0, 0.455, 0.851)
+
+
+@dataclass
+class LinkStyle:
+    """What the PDF draws inside the rectangle of one link annotation."""
+
+    uri: str | None
+    rect: tuple[float, float, float, float]
+    fills: set[tuple[float, ...]] = field(default_factory=set)
+    lines: int = 0
+
+    def contains(self, x: float, y: float) -> bool:
+        left, bottom, right, top = self.rect
+        # The underline can be slightly below the rectangle
+        return left - 0.5 <= x < right - 0.5 and bottom - 2 <= y <= top
+
+
+def _read_link_styles(pdf: Path) -> tuple[list[LinkStyle], list[LinkStyle]]:
+    """Return the external links and the internal links in the body of the PDF."""
+    # Page 1 is the title page, page 2 the table of contents
+    links: list[LinkStyle] = []
+    for page in pypdf.PdfReader(str(pdf)).pages[2:]:
+        links += _read_page_link_styles(page)
+    return (
+        [link for link in links if link.uri is not None],
+        [link for link in links if link.uri is None],
+    )
+
+
+def _read_page_link_styles(page) -> list[LinkStyle]:
+    links = [
+        LinkStyle(
+            uri=annotation.get("/A", {}).get("/URI"),
+            rect=tuple(float(value) for value in annotation["/Rect"]),
+        )
+        for annotation in (ref.get_object() for ref in page.get("/Annots", []))
+        if annotation["/Subtype"] == "/Link"
+    ]
+    fill: tuple[float, ...] = (0.0,)
+    saved: list[tuple[float, ...]] = []
+
+    def visit(operator, operands, cm, tm):
+        nonlocal fill
+        if operator == b"q":
+            saved.append(fill)
+        elif operator == b"Q":
+            fill = saved.pop()
+        elif operator in (b"g", b"rg", b"sc", b"scn"):
+            fill = tuple(round(float(value), 3) for value in operands)
+        elif operator in (b"Tj", b"TJ", b"m"):
+            # The start of a text run or of a line, in page coordinates
+            x, y = operands if operator == b"m" else (tm[4], tm[5])
+            x, y = float(x), float(y)
+            x, y = (
+                x * cm[0] + y * cm[2] + cm[4],
+                x * cm[1] + y * cm[3] + cm[5],
+            )
+            for link in links:
+                if link.contains(x, y):
+                    if operator == b"m":
+                        link.lines += 1
+                    else:
+                        link.fills.add(fill)
+
+    page.extract_text(visitor_operand_before=visit)
+    return links
+
 
 @pytest.fixture
 def external_link_style_render_gate_dir():
@@ -70,7 +145,7 @@ def temp_build_dir(tmp_path):
 
 
 def _run_sphinx_build_typstpdf(
-    source_dir: Path, build_dir: Path
+    source_dir: Path, build_dir: Path, *options: str
 ) -> subprocess.CompletedProcess:
     """
     Run ``sphinx-build -b typstpdf`` as a subprocess and return the completed
@@ -87,6 +162,7 @@ def _run_sphinx_build_typstpdf(
             "sphinx",
             "-b",
             "typstpdf",
+            *options,
             str(source_dir),
             str(build_dir),
         ],
@@ -96,8 +172,8 @@ def _run_sphinx_build_typstpdf(
 
 
 @pytest.mark.skipif(
-    not TYPST_AVAILABLE,
-    reason="typst-py is required for the external-link-style render gate",
+    not (TYPST_AVAILABLE and PYPDF_AVAILABLE),
+    reason="typst-py and pypdf are required for the external-link-style render gate",
 )
 class TestExternalLinkStyleRenderGate:
     """
@@ -108,78 +184,39 @@ class TestExternalLinkStyleRenderGate:
     Requirements: FID-13, GATE-01.
     """
 
-    def test_typstpdf_show_link_rule_present_and_scoped_to_external(
-        self, external_link_style_render_gate_dir, temp_build_dir
+    @pytest.mark.parametrize("template", [None, DOCS_TEMPLATE], ids=["default", "docs"])
+    def test_pdf_styles_external_links_only(
+        self, external_link_style_render_gate_dir, temp_build_dir, template
     ):
         """
-        Build the fixture through ``-b typstpdf`` and confirm, at the
-        SOURCE (``.typ``/template) level (D-10, structural-only -- styling
-        is not text-extractable):
-
-        - the build exits cleanly and did not report a compile failure;
-        - the rendered bundled default template (Phase 54:
-          ``_template/typst/base.typ``) contains a ``show link:`` rule
-          scoped by ``type(it.dest) == str`` (D-01/D-02);
-        - the emitted ``index.typ`` contains a ``link("http...`` call for
-          the external reference (the translator keeps emitting `link(...)`
-          unchanged -- D-01);
-        - ``index.pdf`` exists, is non-empty, and begins with the ``%PDF``
-          magic bytes.
+        In the PDF, the external link is blue and underlined and still has its
+        URL, and the internal reference looks like the text around it.
         """
+        options = [] if template is None else ["-D", f"typst_template={template}"]
         result = _run_sphinx_build_typstpdf(
-            external_link_style_render_gate_dir, temp_build_dir
+            external_link_style_render_gate_dir, temp_build_dir, *options
         )
         assert result.returncode == 0, (
             f"sphinx-build -b typstpdf failed:\n"
             f"stdout: {result.stdout}\n"
             f"stderr: {result.stderr}"
         )
-        assert "Typst compilation failed" not in result.stderr, (
-            "TypstPDFBuilder.finish() logged a compilation failure:\n"
-            f"stderr: {result.stderr}"
-        )
+        if template is not None:
+            assert (temp_build_dir / "_template" / "typst" / template.name).exists()
 
-        # D-10: the show link: rule's presence in the rendered template is the
-        # structural proof for the (non-text-extractable) styling half.
-        # Phase 54 (OUT-04): the built-in "typst" key's bundled default
-        # template is copied to _template/typst/base.typ, not a root-level
-        # _template.typ (the single-file writer that wrote there is deleted).
-        template_output = temp_build_dir / "_template" / "typst" / "base.typ"
-        assert template_output.exists(), "_template/typst/base.typ was not emitted"
-        template_text = template_output.read_text(encoding="utf-8")
-        assert "show link:" in template_text, (
-            "Expected a 'show link:' rule in the rendered default template -- "
-            f"the FID-13 styling fix is not applied:\n{template_text}"
-        )
-        assert "type(it.dest) == str" in template_text, (
-            "Expected the show link: rule to scope by 'type(it.dest) == str' "
-            "(external-URL-only, D-02) -- an unscoped rule would also style "
-            f"internal cross-references:\n{template_text}"
-        )
+        external, internal = _read_link_styles(temp_build_dir / "master.pdf")
 
-        # The translator itself keeps emitting link(...) unchanged (D-01) --
-        # the external reference must still produce a plain string-url link.
-        typ_output = temp_build_dir / "index.typ"
-        assert typ_output.exists(), "index.typ was not emitted"
-        typ_text = typ_output.read_text(encoding="utf-8")
-        assert 'link("https://example.com/"' in typ_text, (
-            'Expected the external reference to emit a link("http..." call '
-            f"unchanged by the styling fix:\n{typ_text}"
+        assert [link.uri for link in external] == ["https://example.com/"], (
+            "The external reference is not a link in the PDF. Does the show rule "
+            "return it.body instead of it?"
         )
+        assert external[0].fills == {BLUE}, "The external link is not blue"
+        assert external[0].lines == 1, "The external link is not underlined"
 
-        # Phase 47: TypstPDFBuilder compiles only wrapper files (R4). This
-        # fixture's typst_documents entry targets "master.typ" (de-collided
-        # from the pre-Phase-47 "index", which self-collided with the
-        # docname-derived content file, index.typ) -- so the compiled PDF
-        # is master.pdf, not index.pdf.
-        pdf_output = temp_build_dir / "master.pdf"
-        assert pdf_output.exists(), (
-            "master.pdf was not produced:\n" f"stderr: {result.stderr}"
-        )
-        assert pdf_output.stat().st_size > 0, "PDF file is empty"
-        with open(pdf_output, "rb") as f:
-            magic = f.read(4)
-            assert magic == b"%PDF", "Generated file is not a valid PDF"
+        assert internal, "The fixture has no internal link in the PDF"
+        for link in internal:
+            assert link.fills and BLUE not in link.fills, link
+            assert link.lines == 0, link
 
 
 @pytest.mark.skipif(

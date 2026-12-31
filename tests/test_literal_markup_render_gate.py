@@ -675,6 +675,9 @@ COLORED_KINDS: dict[str, Callable[[str], str]] = {
 #: Note marks, explanations and raw content in the documents of ``COLORED_KINDS``.
 ADDITION = re.compile(r"\(§§\)|§")
 
+#: Color of external links in the default template, Typst's ``blue``.
+LINK_COLOR = ("0", "0.45490196", "0.8509804")
+
 
 def colored_case(language: str, kind: str, options: str = "") -> Case:
     """Put a block without markup and the same one with markup in a document."""
@@ -1296,13 +1299,18 @@ def styled_text(page: pypdf.PageObject) -> list[tuple[str, tuple[str, ...], bool
 
 @pytest.mark.parametrize("name", [n for n in CASES if n.startswith("colors-")])
 def test_markup_changes_no_color(builds, name):
-    """Neither the markup nor the code around it."""
+    """Neither the markup nor the code around it.
+
+    An exception is a link: the default template makes external links blue. That shows
+    in code without a highlighting color, and the other code keeps its color.
+    """
     pages = pypdf.PdfReader(builds[name][0]).pages
     characters = [entry[:2] for page in pages for entry in styled_text(page)]
     text = "".join(character for character, _ in characters)
     start, middle, end = (text.index(w) for w in ("BODY", "MIDDLE", "CLOSE"))
     plain = characters[start + len("BODY") : middle]
     kind = name.split("-", 2)[2].removesuffix("-numbered")
+    is_link = kind.startswith("link")
     marked = []
     position = middle + len("MIDDLE")
     additions = list(ADDITION.finditer(text, position, end))
@@ -1311,8 +1319,8 @@ def test_markup_changes_no_color(builds, name):
         marked += characters[position:first]
         position = last
         beside = {characters[first - 1][1], characters[last][1]}
-        if kind == "footnote-strong":
-            # The code in front can be a space, which has no color.
+        if kind == "footnote-strong" or is_link:
+            # The code in front can be a space, which has no color, or a blue link.
             beside.add(("0",))
         for character, color in characters[first:last]:
             assert color in beside, f"{name}: {character!r} at {first}\n{text}"
@@ -1326,6 +1334,7 @@ def test_markup_changes_no_color(builds, name):
         (place, one, other)
         for place, (one, other) in enumerate(zip(plain, marked, strict=False))
         if one != other
+        and not (is_link and one == (other[0], ("0",)) and other[1] == LINK_COLOR)
     ]
     assert not different and len(plain) == len(marked), f"{name}: {different}\n{text}"
     assert content(builds, name).count("typsphinx-code(raw(") == 1
