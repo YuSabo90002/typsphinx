@@ -15,14 +15,19 @@ from docutils import nodes
 from docutils.utils import get_source_line
 from sphinx import addnodes
 from sphinx.errors import ExtensionError
-from sphinx.locale import admonitionlabels
+from sphinx.locale import __, admonitionlabels
 from sphinx.util import logging
 from sphinx.util.docutils import SphinxTranslator
 from sphinx.util.nodes import clean_astext
 
+from typsphinx.numref import caption_number
 from typsphinx.pathfmt import quote_path
 
 logger = logging.getLogger(__name__)
+
+# The names Sphinx accepts in a toctree without a source document
+# (`StandardDomain._virtual_doc_names`): pages only the HTML builders generate.
+_GENERATED_PAGE_DOCNAMES = frozenset({"genindex", "modindex", "search"})
 
 
 class _acks_ids(nodes.inline):  # noqa: N801
@@ -780,6 +785,39 @@ let typsphinx-ordered(name, rank, body) = {
 """
 
 
+#: Added to the label of a caption where the label itself does not lead to the figure.
+_NUMBER_LABEL_SUFFIX = ":__tsx-number__"
+
+#: Defines ``typsphinx-number()``, which prints the text of a ``:numref:``.
+#: The number is that of the caption or heading, shown as if it stood there, because the
+#: numbering of a template can depend on the place. ``fallback`` is for a target that is
+#: not in this PDF or has no number. A heading numbered ``1.`` is ``1`` in a sentence.
+#:
+#: A code block has its label in front of the figure: codly adds a hidden figure for
+#: each line if the figure has a label. ``ref()`` finds neither this figure nor one in
+#: the header of a table, which exists once per page.
+_CAPTION_NUMBER = f"""\
+let typsphinx-number(name, body, fallback) = context {{
+  let found = query(label(name + "{_NUMBER_LABEL_SUFFIX}")) + query(label(name))
+  let item = found.at(0, default: none)
+  if item != none and item.func() == metadata {{
+    let code = figure.where(kind: raw).after(item.location())
+    item = query(code).at(0, default: none)
+  }}
+  let number = none
+  if item != none and item.func() in (figure, heading) and item.numbering != none {{
+    let source = counter(heading)
+    if item.func() == figure {{ source = item.counter }}
+    number = source.display(item.numbering, at: item.location())
+    if item.func() == heading and type(number) == str {{
+      number = number.trim(regex("[\\s.:()]+"))
+    }}
+  }}
+  if number in (none, "", []) {{ fallback }} else {{ body(number) }}
+}}
+"""
+
+
 class TypstTranslator(SphinxTranslator):
     """
     Translator class that converts docutils nodes to Typst markup.
@@ -895,6 +933,7 @@ class TypstTranslator(SphinxTranslator):
         # The code in the current markup of a code block, see _code_expression.
         self._code_text: list[str] | None = None
         self._has_code_with_markup = False
+        self._has_caption_number = False
         # Whether the content of a literal is printed in its one raw().
         self._in_literal = False
 
@@ -1272,6 +1311,18 @@ class TypstTranslator(SphinxTranslator):
         self._collected.append((label, None))
         return True
 
+    def _figure_label(self, node: nodes.Element) -> str:
+        """
+        Return the label for the figure around ``node``, which has an id.
+
+        In repeated content a link needs the label outside. The figure gets another
+        one, only for ``typsphinx-number``, which can stand on several copies.
+        """
+        label = self._namespace_label(self._current_docname(), node["ids"][0])
+        if self._collect_label(label):
+            return label + _NUMBER_LABEL_SUFFIX
+        return label
+
     def _take_inner_notes(
         self, collected: list[tuple[str, str | None]]
     ) -> list[tuple[str, str | None]]:
@@ -1619,6 +1670,8 @@ class TypstTranslator(SphinxTranslator):
         if self._has_code_with_markup:
             # Behind the opening brace.
             self.body.insert(1, _CODE_WITH_MARKUP)
+        if self._has_caption_number:
+            self.body.insert(1, _CAPTION_NUMBER)
         if self._repeated_cell_count:
             self.body.insert(1, _REPEATED_CELL)
         if self._ordered_table_count:
@@ -3279,6 +3332,27 @@ class TypstTranslator(SphinxTranslator):
         self.list_stack.append("enumerated")
         self.add_text("enum(")
 
+        # Preserve the list's start number, numbering style and the
+        # characters around the number (docutils ``start``, ``enumtype``,
+        # ``prefix`` and ``suffix``). A plain ``1.`` list keeps the bare
+        # ``enum(`` so existing output is unchanged.
+        enum_args: list[str] = []
+        start = node.get("start")
+        if isinstance(start, int) and start != 1:
+            enum_args.append(f"start: {start}")
+        symbol = {
+            "arabic": "1",
+            "loweralpha": "a",
+            "upperalpha": "A",
+            "lowerroman": "i",
+            "upperroman": "I",
+        }.get(node.get("enumtype", "arabic"), "1")
+        numbering = f"{node.get('prefix', '')}{symbol}{node.get('suffix', '.')}"
+        if numbering != "1.":
+            enum_args.append(f'numbering: "{escape_typst_string(numbering)}"')
+        if enum_args:
+            self.add_text(", ".join(enum_args) + ", ")
+
         # Save parent list state and start fresh for nested list
         if len(self.list_stack) > 1:  # Nested list
             self._saved_is_first_list_item = self.is_first_list_item
@@ -3494,6 +3568,14 @@ class TypstTranslator(SphinxTranslator):
 
         if self.in_captioned_code_block and self._code_caption is not None:
             expression = self._code_figure(expression, self._code_caption)
+            wrapper = self._code_caption.parent
+            if self._collected is not None and wrapper.get("names"):
+                # The anchor from visit_container is outside of repeated content.
+                label = self._namespace_label(
+                    self._current_docname(), wrapper["ids"][0]
+                )
+                anchor = f"[#metadata(none) <{label}{_NUMBER_LABEL_SUFFIX}>]"
+                expression = f"{{\n{anchor}\n{expression}\n}}"
 
         self.add_text(f"{expression}\n")
 
@@ -4565,8 +4647,7 @@ class TypstTranslator(SphinxTranslator):
         # what the `]` here closes (visit_figure opened exactly one bracket
         # in either case -- see that method).
         if node.get("ids"):
-            label = self._namespace_label(self._current_docname(), node["ids"][0])
-            postfix = "" if self._collect_label(label) else f" <{label}>"
+            postfix = f" <{self._figure_label(node)}>"
             self.add_text(f"\n){postfix}]\n\n")
         elif self._figure_block_width is not None:
             # LEN-01: the no-ids branch normally has no markup bracket to
@@ -5863,10 +5944,7 @@ class TypstTranslator(SphinxTranslator):
                 # of width; width alone (no ids) closes a bracket with no
                 # label; neither -> bare figure(...) statement.
                 if node.get("ids"):
-                    label = self._namespace_label(
-                        self._current_docname(), node["ids"][0]
-                    )
-                    postfix = "" if self._collect_label(label) else f" <{label}>"
+                    postfix = f" <{self._figure_label(node)}>"
                     if converted_width is not None:
                         emission_str = (
                             f"block(width: {converted_width})[#{figure_code}"
@@ -7161,6 +7239,37 @@ class TypstTranslator(SphinxTranslator):
             logger.debug("Toctree has no include files, skipping")
             raise nodes.SkipNode
 
+        # Issue #270: Sphinx accepts `genindex`, `modindex` and `search` in a
+        # toctree, but they are pages the HTML builders generate -- no source
+        # document, so no content file is ever written for them, and an
+        # `include()` of one aborts the Typst compilation. Skip every entry
+        # that is not a real document. `found_docs` decides, not the name: a
+        # project may have its own `search.rst`. A stub builder without
+        # `found_docs` skips nothing.
+        #
+        # The generated pages are skipped without a warning, unlike in the
+        # `latex` builder: the entry is valid and the HTML output needs it,
+        # so there is nothing to correct. Any other missing document gets the
+        # warning (text and type) of Sphinx's own `inline_all_toctrees()`.
+        found_docs = getattr(getattr(self.builder, "env", None), "found_docs", None)
+        if found_docs is not None:
+            for docname in includefiles:
+                if docname in found_docs:
+                    continue
+                if docname in _GENERATED_PAGE_DOCNAMES:
+                    logger.debug(f"Skipping generated page in toctree: {docname}")
+                else:
+                    logger.warning(
+                        __("toctree contains ref to nonexisting file %r"),
+                        docname,
+                        location=node,
+                        type="toc",
+                        subtype="not_readable",
+                    )
+            includefiles = [d for d in includefiles if d in found_docs]
+            if not includefiles:
+                raise nodes.SkipNode
+
         # Get current document name for relative path calculation
         current_docname = getattr(self.builder, "current_docname", None)
 
@@ -7436,6 +7545,42 @@ class TypstTranslator(SphinxTranslator):
 
         # Store state to restore in depart
         self._reference_was_list_item_needs_separator = was_list_item_needs_separator
+
+    def visit_caption_number(self, node: caption_number) -> None:
+        """
+        Visit the text of a ``:numref:`` to a caption or a section.
+
+        Args:
+            node: The text, always the only child of a reference
+
+        Raises:
+            nodes.SkipNode: Always, after the expression is emitted.
+        """
+
+        def text(content: str) -> str:
+            content = escape_typst_string(content.replace("\n", " "))
+            return f'text("{content}")'
+
+        items: list[str] = []
+        for index, part in enumerate(node["parts"]):
+            items += ["number"] * (index > 0) + [text(part)] * bool(part)
+        label = self._namespace_label(node["docname"], node["target_id"])
+        self._has_caption_number = True
+
+        self._add_paragraph_separator()
+        if not self._emit_inline_concat_separator():
+            if self.in_list_item and self.list_item_needs_separator:
+                self.add_text("\n")
+        self.add_text(
+            self._beside_code(
+                f'typsphinx-number("{label}", number => {" + ".join(items)}, '
+                f"{text(node.astext())})"
+            )
+        )
+        if not self._mark_inline_concat_content():
+            if self.in_list_item:
+                self.list_item_needs_separator = True
+        raise nodes.SkipNode
 
     def _enter_link_body(self, node: nodes.reference) -> None:
         """
@@ -8427,7 +8572,8 @@ class TypstTranslator(SphinxTranslator):
         """
         Visit an index node.
 
-        Index entries are skipped in Typst/PDF output as we don't generate indices.
+        The entries are not part of the text: ``typsphinx.genindex`` writes them to
+        ``_typsphinx/index.typ``. The target next to the node has the label.
         """
         raise nodes.SkipNode
 

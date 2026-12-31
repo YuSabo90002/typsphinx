@@ -104,7 +104,6 @@ def test_unreleased_keeps_the_planned_items() -> None:
     section = _section(lambda line: line == "## [Unreleased]")
     planned = _subsection(section, "### Planned for Future Releases")
     assert [line for line in planned if line] == [
-        "- Index generation",
         "- Pre-commit hooks",
         "- Additional Typst Universe template integration",
     ]

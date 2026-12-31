@@ -7,11 +7,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The PDF has an index with page numbers at the end, like the LaTeX output of Sphinx. It is
+  built from the `index` directive and role, from object descriptions and from glossaries,
+  including subentries, `see`, `seealso` and main entries, and holds only the entries of
+  the documents in the same PDF ([#273](https://github.com/YuSabo90002/typsphinx/issues/273)).
+  - With the default template, a PDF that has such entries now gets additional pages.
+  - A template of your own prints the index if it calls `typsphinx-index()` from
+    `/_typsphinx/index.typ`. If it does not, its PDF stays as it is. To leave the index out,
+    use a template without the call. See
+    [Index](https://typsphinx.readthedocs.io/en/latest/user_guide/templates.html#template-index).
+
 ### Fixed
-- Preserve image and figure alternative text in Typst output for accessibility (#272).
+
+- Enumerated lists keep their start number, their kind of numbering (letters or roman numerals)
+  and the characters around the number. Every list was numbered 1., 2., 3. before. Fixed by
+  [@DBrotkatze](https://github.com/DBrotkatze) in
+  [#281](https://github.com/YuSabo90002/typsphinx/pull/281)
+  ([#271](https://github.com/YuSabo90002/typsphinx/issues/271)).
+- `genindex`, `modindex` or `search` in a toctree no longer aborts the PDF build. These
+  pages exist only in the HTML output, so the entry is left out of the PDF
+  ([#270](https://github.com/YuSabo90002/typsphinx/issues/270)).
+- `:numref:` to a figure, a table or a code block shows the number of the caption in the same
+  PDF ([#283](https://github.com/YuSabo90002/typsphinx/issues/283)). The number was wrong or
+  missing in these cases:
+  - `typst_documents` has several documents. This was the known limitation NUM-01.
+  - The toctree is `:numbered:`. The reference was `Fig. 2.1` where the caption is `Figure 2`.
+    To get the number of the section in the captions as well, see
+    [#284](https://github.com/YuSabo90002/typsphinx/issues/284).
+
+  If the target is not in the same PDF or its caption has no number, the reference shows the
+  caption ([#287](https://github.com/YuSabo90002/typsphinx/issues/287)).
+- `:numref:` to a section shows the number of the heading in the same PDF, without the
+  punctuation around it: `Section 2.1` for a heading numbered `2.1.`. The number was wrong or
+  empty with a `:numbered:` toctree, and the reference was the raw label without one. If the
+  section is not in the same PDF or its heading has no number, the reference shows the title
+  of the section ([#285](https://github.com/YuSabo90002/typsphinx/issues/285)).
+- Preserve image and figure alternative text in Typst output for accessibility
+  ([#272](https://github.com/YuSabo90002/typsphinx/issues/272)).
 
 ### Planned for Future Releases
-- Index generation
 - Pre-commit hooks
 - Additional Typst Universe template integration
 

@@ -617,11 +617,16 @@ def builds(tmp_path_factory) -> dict[str, tuple[Path, str]]:
     return result
 
 
+#: The start of the first page of the index, which repeats words of the text.
+INDEX = re.compile(r"Index\n")
+
+
 def body_pages(pdf: Path) -> list[pypdf.PageObject]:
-    """Return the pages behind the title page and the contents page."""
+    """Return the pages between the contents page and the index."""
     pages = list(pypdf.PdfReader(pdf).pages)
     first = next(i for i, page in enumerate(pages) if "BODY" in page.extract_text())
-    return pages[first:]
+    index = [i for i, page in enumerate(pages) if INDEX.match(page.extract_text())]
+    return pages[first : index[0] if index else None]
 
 
 def squeeze(text: str) -> str:

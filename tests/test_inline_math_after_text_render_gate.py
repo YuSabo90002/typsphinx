@@ -565,7 +565,11 @@ class TestInlineMathAfterTextRenderGate:
             )
 
             reader = pypdf.PdfReader(str(pdf_output))
-            full_text = "\n".join(page.extract_text() for page in reader.pages)
+            # The baseline is older than the index: its page and its line in the
+            # contents.
+            pages = [page.extract_text() for page in reader.pages]
+            assert pages.pop().startswith("Index\n")
+            full_text = re.sub(r"\nIndex[ .]+4(?=\n)", "", "\n".join(pages))
             baseline_text = baseline_path.read_text(encoding="utf-8")
 
             if full_text != baseline_text:

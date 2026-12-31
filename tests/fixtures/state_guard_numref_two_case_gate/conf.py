@@ -9,8 +9,8 @@
 # DIFFERENT traversal positions -- directly under `index` (master A) and,
 # under `other_master` (master B), AFTER `only_doc`. Sphinx's own
 # `env.toc_fignumbers` is populated by a SINGLE walk rooted only at
-# `root_doc` (`index`), so it bakes ONE literal number into both masters'
-# `:numref:` reference text -- while Typst's own `figure()` numbering is a
+# `root_doc` (`index`), so it has ONE number for both masters (typsphinx
+# does not print it, #283) -- while Typst's own `figure()` numbering is a
 # separate, per-compiled-wrapper counter, so `fig-x` is Typst's figure 1 in
 # `index`'s own compile but a LATER figure in `other_master`'s compile
 # (`only_doc`'s own filler figure and `fig-y` both precede it there).
@@ -18,9 +18,8 @@
 # Case (b): `fig-y` (in `only_doc`) is reachable ONLY through `other_master`
 # (never through `root_doc`), so Sphinx's root-rooted `toc_fignumbers` walk
 # never visits it -- `get_fignumber()` raises, and `_resolve_numref_xref()`
-# falls back to the reference's own literal `contnode` text. The fixture
-# proves this fallback (and records whatever warning, if any, accompanies
-# it) rather than assuming its exact shape.
+# would fall back to the reference's own literal `contnode` text. typsphinx
+# resolves the reference before that (#283).
 #
 # Load-bearing properties -- do NOT touch any of these, or this fixture
 # silently stops exercising Case (a) or Case (b):
