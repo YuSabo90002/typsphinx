@@ -3,7 +3,7 @@ Release-prep gate for 1.0.1.
 
 It pins the historical 1.0.1 release: the ``## [1.0.1]`` section of CHANGELOG.md, its
 tag link, and the release notes that ``release.yml`` takes from it. The checks of the
-current version and of ``## [Unreleased]`` are in ``tests/test_release_1_1_0_docs_gate.py``.
+current version and of ``## [Unreleased]`` are in ``tests/test_release_1_2_0_docs_gate.py``.
 These tests only read files. One more test builds the spellings of raw Typst that the
 1.0.1 section recommends.
 

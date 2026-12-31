@@ -3,7 +3,7 @@ Release-prep gate for 1.0.0 (M013 T002).
 
 Reads files only -- no Sphinx build. It pins the historical 1.0.0 release. The
 checks of the current version, of ``## [Unreleased]`` and of its compare link are
-in ``tests/test_release_1_1_0_docs_gate.py``:
+in ``tests/test_release_1_2_0_docs_gate.py``:
 
 * the CHANGELOG section: ``## [1.0.0] - YYYY-MM-DD`` sits directly above
   ``## [0.10.0]``, opens with a lead paragraph naming the breaking changes and
