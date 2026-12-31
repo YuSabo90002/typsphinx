@@ -216,6 +216,9 @@ in the Typst output, with heading levels adjusted: a toctree's ``#include()`` ca
 run inside a scope that applies ``set heading(offset: heading.offset + 1)``, so an included
 document's headings sit one level below the document that includes it.
 
+``genindex``, ``modindex`` and ``search`` in a toctree are left out, because Sphinx
+generates these pages only for the HTML output. The PDF has no index.
+
 Documents Shared by Several Masters
 ------------------------------------
 
