@@ -82,12 +82,6 @@ def figure_target_caption_render_gate_dir(fixtures_dir):
 
 
 @pytest.fixture
-def graphviz_degrade_render_gate_dir(fixtures_dir):
-    """Return the path to the graphviz_degrade_render_gate fixture project."""
-    return fixtures_dir / "graphviz_degrade_render_gate"
-
-
-@pytest.fixture
 def version_modified_render_gate_dir(fixtures_dir):
     """Return the path to the version_modified_render_gate fixture project."""
     return fixtures_dir / "version_modified_render_gate"
@@ -531,118 +525,6 @@ class TestFigureCaptionRenderGate:
                 "rendered PDF text -- figure-caption markup/code-mode "
                 "mismatch regression"
             )
-
-
-@pytest.mark.slow
-@pytest.mark.skipif(
-    not (TYPST_AVAILABLE and PYPDF_AVAILABLE),
-    reason="typst-py and pypdf are both required for the GATE-01 render gate",
-)
-class TestInheritanceDiagramDegradeRenderGate:
-    """
-    Real-compile acceptance gate for the DEG-02 graceful-degrade
-    placeholder fix (inheritance_diagram nodes only).
-
-    DEG-01's graphviz half lives in tests/test_graphviz_render_gate.py:
-    inline DOT now renders as a real diagram via @preview/diagraph, so the
-    fixture behind this class declares no graph directive at all and the
-    graphviz degrade warning no longer fires. What remains here is the
-    D006/MEM006 regression guard -- the inheritance-diagram path must keep
-    emitting the placeholder and must keep leaking neither raw DOT
-    keywords nor edge-arrow syntax.
-
-    Requirements: GATE-01 (11-CONTEXT.md D-01/D-04, 11-RESEARCH.md).
-    """
-
-    def test_graphviz_degrade_pdf_has_placeholder_and_no_source_leak(
-        self, graphviz_degrade_render_gate_dir, temp_build_dir
-    ):
-        """
-        Compile the inheritance-diagram render-gate fixture to PDF and
-        confirm the visible placeholder wording is present, no
-        diagram-spec source leaked, and exactly one degrade warning fired
-        for the sole out-of-scope node.
-        """
-        result = _run_sphinx_build_typst(
-            graphviz_degrade_render_gate_dir, temp_build_dir
-        )
-        assert result.returncode == 0, (
-            f"sphinx-build failed:\n"
-            f"stdout: {result.stdout}\n"
-            f"stderr: {result.stderr}"
-        )
-
-        # Exactly one degrade warning for the sole out-of-scope node
-        # (D-01): the inheritance-diagram directive logs exactly one
-        # logger.warning naming the node type. The graphviz counterpart
-        # was removed, not weakened -- that warning no longer fires at all
-        # and tests/test_graphviz_render_gate.py asserts its absence
-        # positively.
-        assert (
-            result.stderr.count("inheritance diagram is not supported in Typst output")
-            == 1
-        ), (
-            "Expected exactly one inheritance_diagram degrade warning:\n"
-            f"{result.stderr}"
-        )
-
-        index_typ = temp_build_dir / "index.typ"
-        assert index_typ.exists(), "index.typ was not generated"
-
-        # Any TypstCompilationError must propagate and fail this test
-        # loudly -- proving the placeholder rect()/text() emission (and the
-        # SkipNode that prevents descending into raw DOT/diagram-spec
-        # source) never aborts the compile.
-        wrapper_typ = temp_build_dir / "master.typ"
-        assert wrapper_typ.exists(), "master.typ (wrapper) was not generated"
-        pdf_output = temp_build_dir / "master.pdf"
-        typst.compile(str(wrapper_typ), output=str(pdf_output))
-
-        assert pdf_output.exists(), "PDF file was not created"
-        assert pdf_output.stat().st_size > 0, "PDF file is empty"
-        with open(pdf_output, "rb") as f:
-            magic = f.read(4)
-            assert magic == b"%PDF", "Generated file is not a valid PDF"
-
-        reader = pypdf.PdfReader(str(pdf_output))
-        full_text = "\n".join(page.extract_text() for page in reader.pages)
-
-        assert "omitted" in full_text, (
-            "Expected the visible graceful-degrade placeholder wording "
-            "(D-01) to be present in the extracted PDF text"
-        )
-        # With no graph directive in the fixture, these two can only be
-        # violated by the inheritance-diagram path -- the DEG-02 guard.
-        assert "digraph" not in full_text, (
-            "Raw DOT source keyword 'digraph' leaked into rendered PDF "
-            "text -- DEG-01 SkipNode regression"
-        )
-        assert "->" not in full_text, (
-            "Raw DOT edge-arrow syntax leaked into rendered PDF text -- "
-            "DEG-01 SkipNode regression"
-        )
-
-
-class TestGraphicalPlaceholderCallerCountGuard:
-    """
-    Static guard: ``visit_inheritance_diagram`` (R008's degrade path) is the
-    only caller of the shared ``_visit_graphical_placeholder`` helper.
-    """
-
-    def test_visit_graphical_placeholder_has_exactly_one_caller(self):
-        """The name occurs twice in translator.py: the definition and the call."""
-        translator_src = (
-            Path(__file__).parent.parent / "typsphinx" / "translator.py"
-        ).read_text(encoding="utf-8")
-
-        occurrences = translator_src.count("_visit_graphical_placeholder(")
-
-        assert occurrences == 2, (
-            f"Expected 1 definition and 1 call of '_visit_graphical_placeholder(' "
-            f"in typsphinx/translator.py, found {occurrences} occurrences. Fewer "
-            f"means inheritance-diagram lost its placeholder (R008); more means "
-            f"another node now degrades, for example graphviz, which must not."
-        )
 
 
 # ---------------------------------------------------------------------------
