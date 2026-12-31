@@ -27,6 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   If the target is not in the same PDF and Sphinx has no number for it, the reference shows
   the caption.
+- `:numref:` to a section shows the number of the heading in the same PDF, without the
+  punctuation around it: `Section 2.1` for a heading numbered `2.1.`. The number was wrong or
+  empty with a `:numbered:` toctree, and the reference was the raw label without one. If the
+  section is not in the same PDF or its heading has no number, the reference shows the title
+  of the section ([#285](https://github.com/YuSabo90002/typsphinx/issues/285)).
 
 ### Planned for Future Releases
 - Index generation
