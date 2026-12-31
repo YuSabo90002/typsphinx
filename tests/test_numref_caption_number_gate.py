@@ -102,6 +102,7 @@ SOURCES = {
     + items("shared")
     + refs("shared")
     + refs("only")
+    + refs("first")
     + """
 .. figure:: dot.png
 
@@ -191,14 +192,22 @@ def test_places(build, place):
     assert f"{place} Fig. 3 end" in build("b")
 
 
+def check_captions(text: str, name: str) -> None:
+    """The captions of ``name`` stand in for the references to them."""
+    assert f"{name} plain {name} figcap, {name} tabcap, {name} codecap end" in text
+    assert f"{name} old {name} figcap end" in text
+    assert f"{name} new {name} tabcap end" in text
+    assert f"{name} name only {name} figcap end" in text
+
+
 def test_target_in_another_pdf(build):
-    """Without any number, the caption stands in for the reference."""
-    text = build("a")
-    assert "only plain only figcap, only tabcap, only codecap end" in text
+    """Also for ``first``, which Sphinx numbers (#287)."""
+    check_captions(build("a"), "only")
+    check_captions(build("b"), "first")
 
 
 def test_template_without_numbers(build):
-    """What Sphinx has: its own number, or the caption."""
+    """Never the number that Sphinx has for ``shared`` and ``first``."""
     text = build("none")
-    assert "shared plain Fig. 2.1, Table 2.1, Listing 2.1 end" in text
-    assert "only plain only figcap, only tabcap, only codecap end" in text
+    for name in ("shared", "only", "first"):
+        check_captions(text, name)
