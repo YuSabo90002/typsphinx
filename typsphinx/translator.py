@@ -2381,6 +2381,46 @@ class TypstTranslator(SphinxTranslator):
         """
         pass
 
+    # ``sphinx.ext.autosummary`` derives both of its nodes from ``nodes.comment``,
+    # so that a writer that does not know them drops them. The children are an
+    # ordinary table and an ordinary toctree, which have their own handlers.
+
+    def visit_autosummary_table(self, node: nodes.comment) -> None:
+        """
+        Visit an autosummary_table node (the table of ``.. autosummary::``).
+
+        Args:
+            node: The autosummary_table node
+        """
+        pass
+
+    def depart_autosummary_table(self, node: nodes.comment) -> None:
+        """
+        Depart an autosummary_table node.
+
+        Args:
+            node: The autosummary_table node
+        """
+        pass
+
+    def visit_autosummary_toc(self, node: nodes.comment) -> None:
+        """
+        Visit an autosummary_toc node (the toctree of the ``:toctree:`` option).
+
+        Args:
+            node: The autosummary_toc node
+        """
+        pass
+
+    def depart_autosummary_toc(self, node: nodes.comment) -> None:
+        """
+        Depart an autosummary_toc node.
+
+        Args:
+            node: The autosummary_toc node
+        """
+        pass
+
     def visit_substitution_definition(
         self, node: nodes.substitution_definition
     ) -> None:
@@ -5821,6 +5861,33 @@ class TypstTranslator(SphinxTranslator):
             widths = [1] * n
         return "(" + ", ".join(f"{w}fr" for w in widths) + ")"
 
+    def _autosummary_table(self, cells: list[dict]) -> str:
+        """
+        Build the ``table()`` call for the two columns of ``.. autosummary::``.
+
+        The colwidth values of Sphinx (10 and 90) are only a hint for HTML,
+        where a column grows with its content. Here the names would run into the
+        summaries. As in HTML, the first column is as wide as the longest name.
+        Typst measures it, and the limit keeps room for the summaries.
+
+        Args:
+            cells: The cells of the body, see ``_format_table_cell``.
+
+        Returns:
+            One Typst code-mode expression.
+        """
+        names = "".join(self._format_table_cell(cell) for cell in cells[::2])
+        summaries = "".join(self._format_table_cell(cell) for cell in cells[1::2])
+        return (
+            f"layout(size => {{\nlet names = (\n{names})\n"
+            f"let summaries = (\n{summaries})\n"
+            "let width = measure(table(..names)).width\n"
+            "table(\n"
+            "  columns: (calc.min(width, size.width * 60%), 1fr),\n"
+            "  ..names.zip(summaries).flatten(),\n"
+            ")\n})"
+        )
+
     def _format_table_cell(self, cell: dict, indent: str = "  ") -> str:
         """
         Format a table cell with optional colspan/rowspan.
@@ -5921,6 +5988,8 @@ class TypstTranslator(SphinxTranslator):
                 table_code = self._table_with_diagram_room(
                     node, header_cells, body_cells
                 )
+            elif isinstance(node.parent, nodes.comment):
+                table_code = self._autosummary_table(body_cells)
 
             # Before the table, and not in its first body row, so that they are
             # on the page where the table starts.
