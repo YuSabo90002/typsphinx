@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Planned for Future Releases
+- Pre-commit hooks
+- Additional Typst Universe template integration
+
+## [1.2.0] - 2026-12-31
+
+1.2.0 adds an index with page numbers, draws external Graphviz files and inheritance
+diagrams, and corrects `:numref:`, enumerated lists and the table of contents. No setting
+has changed, so `conf.py` can stay as it is.
+
+Documents that already built can look different:
+
+- With the default template, the first section is now 1, not 2, so all section numbers
+  change. Correct the numbers that you wrote by hand in the text.
+- With the default template, the PDF gets an index at the end if the document has index
+  entries, and external links are blue and underlined.
+- The numbers of `:numref:` references and of enumerated lists can change.
+- Page breaks can move, because `autosummary` tables and diagrams that were missing are now
+  in the output.
+
+A PDF build can fail where it passed before: `.. graphviz:: file.dot` now reads the file, and
+a file that Graphviz cannot read is an error.
+
+If your template is a copy of the default template or of the one in the advanced example,
+two entries under "Fixed" say what to change in it.
+
 ### Added
 
 - The PDF has an index with page numbers at the end, like the LaTeX output of Sphinx. It is
@@ -96,10 +122,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [@zimiDev](https://github.com/zimiDev) in
   [#280](https://github.com/YuSabo90002/typsphinx/pull/280)
   ([#272](https://github.com/YuSabo90002/typsphinx/issues/272)).
-
-### Planned for Future Releases
-- Pre-commit hooks
-- Additional Typst Universe template integration
 
 ## [1.1.0] - 2026-12-30
 
@@ -2021,6 +2043,7 @@ untouched.
 
 ---
 
+[1.2.0]: https://github.com/YuSabo90002/typsphinx/releases/tag/v1.2.0
 [1.1.0]: https://github.com/YuSabo90002/typsphinx/releases/tag/v1.1.0
 [1.0.1]: https://github.com/YuSabo90002/typsphinx/releases/tag/v1.0.1
 [1.0.0]: https://github.com/YuSabo90002/typsphinx/releases/tag/v1.0.0
@@ -2050,4 +2073,4 @@ untouched.
 [0.2.1]: https://github.com/YuSabo90002/typsphinx/releases/tag/v0.2.1
 [0.2.0]: https://github.com/YuSabo90002/typsphinx/releases/tag/v0.2.0
 [0.1.0b1]: https://github.com/YuSabo90002/typsphinx/releases/tag/v0.1.0b1
-[Unreleased]: https://github.com/YuSabo90002/typsphinx/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/YuSabo90002/typsphinx/compare/v1.2.0...HEAD
