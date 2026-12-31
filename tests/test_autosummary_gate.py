@@ -15,12 +15,37 @@ pytest.importorskip("typst")
 pypdf = pytest.importorskip("pypdf")
 
 CONF = """\
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(__file__))
 project = "gate"
 author = "gate"
 language = "en"
 extensions = ["typsphinx", "sphinx.ext.autodoc", "sphinx.ext.autosummary"]
 typst_documents = [("index", "manual", "Manual", "gate")]
 """
+
+#: Not the standard library: the docstrings of ``os.path`` differ on Windows.
+MODULE = '''\
+def join(a, *p):
+    """Join the parts.
+
+    Only the generated page has this sentence.
+    """
+
+
+def exists(path):
+    """Test whether a path exists."""
+
+
+def split(p):
+    """Split a pathname."""
+
+
+def isabs(s):
+    """Test whether a path is absolute."""
+'''
 
 INDEX = """\
 Top
@@ -31,8 +56,8 @@ Before.
 .. autosummary::
    :toctree: gen
 
-   os.path.join
-   os.path.exists
+   demopaths.join
+   demopaths.exists
 
 After.
 
@@ -40,7 +65,7 @@ After.
 
   .. autosummary::
 
-     os.path.split
+     demopaths.split
 
   tail
 
@@ -50,7 +75,7 @@ After.
    * - cell
      - .. autosummary::
 
-          os.path.isabs
+          demopaths.isabs
 """
 
 
@@ -60,6 +85,7 @@ def built(tmp_path_factory):
     source, out = root / "source", root / "out"
     source.mkdir()
     (source / "conf.py").write_text(CONF, encoding="utf-8")
+    (source / "demopaths.py").write_text(MODULE, encoding="utf-8")
     (source / "index.rst").write_text(INDEX, encoding="utf-8")
     result = subprocess.run(
         [sys.executable, "-m", "sphinx", "-W", "-b", "typstpdf", source, out],
@@ -85,18 +111,19 @@ def test_table_stands_between_the_paragraphs(built):
 
 def test_generated_pages_are_in_the_pdf(built):
     typ, pdf = built
-    assert 'include("gen/os.path.join.typ")' in typ
-    assert 'include("gen/os.path.exists.typ")' in typ
-    # Only the generated page has the rest of the docstring.
-    assert "all previous path components will be discarded" in pdf
+    assert 'include("gen/demopaths.join.typ")' in typ
+    assert 'include("gen/demopaths.exists.typ")' in typ
+    assert "Only the generated page has this sentence." in pdf
 
 
 def test_names_link_to_the_generated_pages(built):
     typ, _ = built
-    assert "link(<gen_u2f_os.path.join:os.path.join>" in typ
+    assert "link(<gen_u2f_demopaths.join:demopaths.join>" in typ
 
 
-@pytest.mark.parametrize("summary", ["Split a pathname", "Test whether a path is abs"])
+@pytest.mark.parametrize(
+    "summary", ["Split a pathname", "Test whether a path is absolute"]
+)
 def test_table_in_a_list_item_and_in_a_cell(built, summary):
     assert summary in built[1]
 
@@ -114,10 +141,7 @@ def test_name_column_is_as_wide_as_the_longest_name(tmp_path):
     """
     long = "interpolate_missing_values_of_frame"
     too_long = "_".join(["very"] * 24)
-    (tmp_path / "conf.py").write_text(
-        "import os, sys\nsys.path.insert(0, os.path.dirname(__file__))\n" + CONF,
-        encoding="utf-8",
-    )
+    (tmp_path / "conf.py").write_text(CONF, encoding="utf-8")
     (tmp_path / "widthdemo.py").write_text(
         "".join(
             f'def {name}():\n    """Summary of {number}."""\n\n\n'
