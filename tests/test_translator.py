@@ -1664,6 +1664,7 @@ def test_image_with_attributes(simple_document, mock_builder):
     assert "image(" in output
     assert "diagram.svg" in output
     assert "width:" in output
+    assert 'alt: "System diagram"' in output
 
 
 def test_image_relative_path(simple_document, mock_builder):
@@ -1690,6 +1691,17 @@ def _translate(node, document, builder):
     translator = TypstTranslator(document, builder)
     node.walkabout(translator)
     return translator.astext()
+
+
+@pytest.mark.parametrize("container", [nodes.note, nodes.figure, nodes.paragraph])
+def test_image_alt_text_escaping(simple_document, mock_builder, container):
+    """Keep accessible text in block, figure and inline image expressions."""
+    image = nodes.image(uri="diagram.svg", alt='A "square" \\ path\n次')
+    node = container()
+    node += image
+    output = _translate(node, simple_document, mock_builder)
+
+    assert r'image("diagram.svg", alt: "A \"square\" \\ path\n次")' in output
 
 
 @pytest.mark.parametrize("wrapper", [nodes.paragraph, nodes.strong, nodes.line])
