@@ -8805,6 +8805,11 @@ class TypstTranslator(SphinxTranslator):
         no second escaping layer. ``:align:`` is discarded without a warning,
         matching the project-wide state of alignment (D-004).
 
+        Every label is plain text (``math-mode: "text"``), as in the HTML
+        output. By default, diagraph takes a label without a longer word for
+        a formula and evaluates it as Typst math, so that ``5"``, ``$x`` or
+        ``#a`` fails the build and ``x_1`` loses a character (#295).
+
         ``:layout:`` and its ``:graphviz_dot:`` alias -- Sphinx normalises
         both onto ``node['options']['graphviz_dot']`` -- route to
         diagraph's ``engine:`` parameter, and ``:alt:`` (a top-level node
@@ -8834,7 +8839,7 @@ class TypstTranslator(SphinxTranslator):
 
         escaped = escape_typst_string(code)
 
-        params = ""
+        params = ', math-mode: "text"'
         engine = node["options"].get("graphviz_dot")
         if engine:
             params += f', engine: "{escape_typst_string(engine)}"'

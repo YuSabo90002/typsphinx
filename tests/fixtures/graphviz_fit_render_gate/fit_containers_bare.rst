@@ -45,7 +45,7 @@ Heading
    .. raw:: typst
 
       // The comment ends the line that comes before.
-      render("digraph {\n  rankdir=TB; node [shape=box];\n  start [label=\"Start\", style=filled, color=\"#ff00ff\"];\n  end [label=\"End\", style=filled, color=\"#00ffff\"];\n  start -> n1 -> n2 -> end;\n}")
+      render("digraph {\n  rankdir=TB; node [shape=box];\n  start [label=\"Start\", style=filled, color=\"#ff00ff\"];\n  end [label=\"End\", style=filled, color=\"#00ffff\"];\n  start -> n1 -> n2 -> end;\n}", math-mode: "text")
 
    After.
 
@@ -54,7 +54,7 @@ Heading
    .. raw:: typst
 
       // The comment ends the line that comes before.
-      render("digraph {\n  rankdir=TB; node [shape=box];\n  start [label=\"Start\", style=filled, color=\"#ff00ff\"];\n  end [label=\"End\", style=filled, color=\"#00ffff\"];\n  start -> n1 -> n2 -> end;\n}")
+      render("digraph {\n  rankdir=TB; node [shape=box];\n  start [label=\"Start\", style=filled, color=\"#ff00ff\"];\n  end [label=\"End\", style=filled, color=\"#00ffff\"];\n  start -> n1 -> n2 -> end;\n}", math-mode: "text")
 
 * Item
 
@@ -63,7 +63,7 @@ Heading
      .. raw:: typst
 
         // The comment ends the line that comes before.
-        render("digraph {\n  rankdir=TB; node [shape=box];\n  start [label=\"Start\", style=filled, color=\"#ff00ff\"];\n  end [label=\"End\", style=filled, color=\"#00ffff\"];\n  start -> n1 -> n2 -> end;\n}")
+        render("digraph {\n  rankdir=TB; node [shape=box];\n  start [label=\"Start\", style=filled, color=\"#ff00ff\"];\n  end [label=\"End\", style=filled, color=\"#00ffff\"];\n  start -> n1 -> n2 -> end;\n}", math-mode: "text")
 
   .. warning::
 
@@ -72,7 +72,7 @@ Heading
         .. raw:: typst
 
            // The comment ends the line that comes before.
-           render("digraph {\n  rankdir=TB; node [shape=box];\n  start [label=\"Start\", style=filled, color=\"#ff00ff\"];\n  end [label=\"End\", style=filled, color=\"#00ffff\"];\n  start -> n1 -> n2 -> end;\n}")
+           render("digraph {\n  rankdir=TB; node [shape=box];\n  start [label=\"Start\", style=filled, color=\"#ff00ff\"];\n  end [label=\"End\", style=filled, color=\"#00ffff\"];\n  start -> n1 -> n2 -> end;\n}", math-mode: "text")
 
 .. list-table::
    :header-rows: 1
@@ -86,22 +86,22 @@ Heading
      - .. raw:: typst
 
           // The comment ends the line that comes before.
-          render("digraph {\n  rankdir=TB; node [shape=box];\n  start [label=\"Start\", style=filled, color=\"#ff00ff\"];\n  end [label=\"End\", style=filled, color=\"#00ffff\"];\n  start -> n1 -> n2 -> end;\n}")
+          render("digraph {\n  rankdir=TB; node [shape=box];\n  start [label=\"Start\", style=filled, color=\"#ff00ff\"];\n  end [label=\"End\", style=filled, color=\"#00ffff\"];\n  start -> n1 -> n2 -> end;\n}", math-mode: "text")
    * - Row 1
      - .. raw:: typst
 
           // The comment ends the line that comes before.
-          render("digraph {\n  rankdir=TB; node [shape=box];\n  start [label=\"Start\", style=filled, color=\"#ff00ff\"];\n  end [label=\"End\", style=filled, color=\"#00ffff\"];\n  start -> n1 -> n2 -> end;\n}")
+          render("digraph {\n  rankdir=TB; node [shape=box];\n  start [label=\"Start\", style=filled, color=\"#ff00ff\"];\n  end [label=\"End\", style=filled, color=\"#00ffff\"];\n  start -> n1 -> n2 -> end;\n}", math-mode: "text")
    * - Row 2
      - .. raw:: typst
 
           // The comment ends the line that comes before.
-          render("digraph {\n  rankdir=TB; node [shape=box];\n  start [label=\"Start\", style=filled, color=\"#ff00ff\"];\n  end [label=\"End\", style=filled, color=\"#00ffff\"];\n  start -> n1 -> n2 -> end;\n}")
+          render("digraph {\n  rankdir=TB; node [shape=box];\n  start [label=\"Start\", style=filled, color=\"#ff00ff\"];\n  end [label=\"End\", style=filled, color=\"#00ffff\"];\n  start -> n1 -> n2 -> end;\n}", math-mode: "text")
    * - Row 3
      - .. raw:: typst
 
           // The comment ends the line that comes before.
-          render("digraph {\n  rankdir=TB; node [shape=box];\n  start [label=\"Start\", style=filled, color=\"#ff00ff\"];\n  end [label=\"End\", style=filled, color=\"#00ffff\"];\n  start -> n1 -> n2 -> end;\n}")
+          render("digraph {\n  rankdir=TB; node [shape=box];\n  start [label=\"Start\", style=filled, color=\"#ff00ff\"];\n  end [label=\"End\", style=filled, color=\"#00ffff\"];\n  start -> n1 -> n2 -> end;\n}", math-mode: "text")
 
 .. list-table:: Table title
    :header-rows: 1
@@ -112,7 +112,7 @@ Heading
      - .. raw:: typst
 
           // The comment ends the line that comes before.
-          render("digraph {\n  rankdir=TB; node [shape=box];\n  start [label=\"Start\", style=filled, color=\"#ff00ff\"];\n  end [label=\"End\", style=filled, color=\"#00ffff\"];\n  start -> n1 -> n2 -> end;\n}")
+          render("digraph {\n  rankdir=TB; node [shape=box];\n  start [label=\"Start\", style=filled, color=\"#ff00ff\"];\n  end [label=\"End\", style=filled, color=\"#00ffff\"];\n  start -> n1 -> n2 -> end;\n}", math-mode: "text")
 
 .. figure:: pic.svg
 
@@ -123,7 +123,7 @@ Heading
    .. raw:: typst
 
       // The comment ends the line that comes before.
-      render("digraph {\n  rankdir=TB; node [shape=box];\n  start [label=\"Start\", style=filled, color=\"#ff00ff\"];\n  end [label=\"End\", style=filled, color=\"#00ffff\"];\n  start -> n1 -> n2 -> end;\n}")
+      render("digraph {\n  rankdir=TB; node [shape=box];\n  start [label=\"Start\", style=filled, color=\"#ff00ff\"];\n  end [label=\"End\", style=filled, color=\"#00ffff\"];\n  start -> n1 -> n2 -> end;\n}", math-mode: "text")
 
 .. [#n] Footnote.
 
