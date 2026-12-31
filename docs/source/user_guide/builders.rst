@@ -135,8 +135,10 @@ become PDFs: ``main.pdf`` and ``api-ref.pdf``, and no others. See
 Builder-Specific Options
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
-There are no builder-specific options currently. All ``typst_*`` configuration
-options apply to both builders.
+Only the ``typstpdf`` builder uses ``typst_compile_options``, which sets font
+directories, PDF standards and ``sys.inputs`` for the Typst compiler; see
+:doc:`configuration`. All other ``typst_*`` configuration options apply to both
+builders.
 
 Choosing a Builder
 ------------------

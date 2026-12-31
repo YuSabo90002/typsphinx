@@ -22,7 +22,7 @@ from sphinx.util.osutil import ensuredir, make_filename_from_project
 
 from typsphinx.genindex import INDEX_FILENAME, render_index
 from typsphinx.pathfmt import quote_path
-from typsphinx.pdf import compile_typst_file_to_pdf
+from typsphinx.pdf import compile_typst_file_to_pdf, resolve_compile_options
 from typsphinx.template_registry import (
     TemplateRegistryEntry,
     resolve_registry_key,
@@ -2744,6 +2744,29 @@ class TypstPDFBuilder(TypstBuilder):
     # .typ output structural (one shared code path) rather than a
     # maintained coincidence between two near-duplicate bodies.
 
+    def write(
+        self,
+        build_docnames: set[str] | None,
+        updated_docnames: set[str],
+        method: str = "update",
+    ) -> None:
+        """
+        Check ``typst_compile_options`` before any file is written.
+
+        Only this builder does so, because the ``typst`` builder does not use
+        the value.
+
+        Raises:
+            ExtensionError: See ``resolve_compile_options()``.
+        """
+        self._resolve_compile_options()
+        super().write(build_docnames, updated_docnames, method)
+
+    def _resolve_compile_options(self) -> dict[str, Any]:
+        """Return ``typst_compile_options`` as arguments for the compiler."""
+        value = getattr(self.config, "typst_compile_options", {})
+        return resolve_compile_options(value, str(self.srcdir))
+
     def finish(self) -> None:
         """
         Finish the build process by compiling Typst files to PDF.
@@ -2788,6 +2811,8 @@ class TypstPDFBuilder(TypstBuilder):
                 "use the derived default (root_doc/project/author)."
             )
             return
+
+        compile_options = self._resolve_compile_options()
 
         logger.info(f"Compiling {len(typst_documents)} master document(s) to PDF...")
 
@@ -2862,7 +2887,9 @@ class TypstPDFBuilder(TypstBuilder):
                 # typ_file is already the wrapper's real on-disk location,
                 # so the docname-relative #include()/image() paths the
                 # translator emitted resolve by construction (D-01).
-                pdf_bytes = compile_typst_file_to_pdf(typ_file, root_dir=self.outdir)
+                pdf_bytes = compile_typst_file_to_pdf(
+                    typ_file, root_dir=self.outdir, options=compile_options
+                )
 
                 # Write PDF file
                 pdf_file = path.normpath(

@@ -287,7 +287,8 @@ images, logos, and any other file alongside the template file all
 reach the output with no configuration needed.
 
 Fonts are an exception: Typst does not look for fonts in this directory. A
-font must be installed on the system that builds the PDF.
+font must be installed on the system that builds the PDF, or be in a directory
+that `Compiler Options`_ names.
 
 See :doc:`templates` for detailed examples.
 
@@ -743,6 +744,58 @@ Typst typesets in German and renders 「Tabelle 1」.
 project resolves to ``zh`` and renders simplified-Chinese supplement text
 「图 1」 rather than the traditional 「圖 1」. If you need traditional
 Chinese, set the value explicitly through your own template.
+
+Compiler Options
+----------------
+
+``typst_compile_options`` sets options of the Typst compiler. Only the
+``typstpdf`` builder uses it, for every document in ``typst_documents``:
+
+.. code-block:: python
+
+   typst_compile_options = {
+       "font_paths": ["_fonts"],
+       "pdf_standards": ["a-2b"],
+       "sys_inputs": {"draft": "true"},
+   }
+
+All keys are optional. An unknown key, a value of the wrong type or a font
+directory that does not exist stops the build before a file is written.
+
+``font_paths``
+   A list of directories with font files, including their subdirectories. A
+   relative path starts at the source directory. With the fonts in the project,
+   nobody has to install them. The fonts are only made available: the template
+   must select them, for example with ``set text(font: "Noto Sans JP")``.
+
+``ignore_system_fonts``
+   ``True`` leaves out the fonts that are installed on the system. Then only
+   ``font_paths`` and the fonts that come with Typst are used, and a font that is
+   missing in the project does not go unnoticed on the machine where it is
+   installed. The default is ``False``.
+
+``pdf_standards``
+   A list of standards that the PDF must meet, such as ``"a-2b"`` for PDF/A-2b
+   or ``"ua-1"`` for PDF/UA-1. Typst checks the document and the build fails if
+   it does not meet them. The `Typst documentation
+   <https://typst.app/docs/reference/pdf/>`__ describes the standards.
+
+   PDF/UA-1 works only for simple documents at present. Each image needs an
+   ``:alt:`` text, and a document with math, an admonition or a code block fails
+   with ``missing alt text``, because typsphinx has no alternative text for these.
+
+``sys_inputs``
+   A dict of values that a template can read from ``sys.inputs``. The keys and
+   the values must be strings: write ``"true"``, not ``True``. Give a default in
+   the template for builds without the value:
+
+   .. code-block:: typst
+
+      #let draft = sys.inputs.at("draft", default: "false") == "true"
+
+If you compile the output of the ``typst`` builder with the Typst CLI, use its
+options ``--font-path``, ``--ignore-system-fonts``, ``--pdf-standard`` and
+``--input`` instead.
 
 Complete Example
 ----------------
