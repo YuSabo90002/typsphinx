@@ -179,18 +179,22 @@ class TestRefTargetNestedListRenderGate:
             typ_text.count("<index:plantuml>") == 1
             and "+ {\n[#metadata(none)<index:plantuml>]\n},\n  caption: {" in typ_text
         ), f"The label is not in the figure body:\n{typ_text}"
-        assert 'text("plantuml"))]' in typ_text, (
+        assert 'text("plantuml"))<typsphinx-external-link>]' in typ_text, (
             "The reference-with-target markup wrapper was not emitted -- the "
             f"fixture's named external link did not render a wrapper:\n{typ_text}"
         )
-        assert 'text("plantuml"))]text(".)")' not in typ_text, (
+        assert (
+            'text("plantuml"))<typsphinx-external-link>]text(".)")' not in typ_text
+        ), (
             "The caption's reference-with-target wrapper close juxtaposes the "
             'following text(".)") with NO separator -- the exact '
             "intl.typ:27 'expected semicolon or line break' fatal"
         )
         # ...and the separated form (newline between wrapper close and the next
         # text run) must be present.
-        assert re.search(r'text\("plantuml"\)\)\]\s*\ntext\("\.\)"\)', typ_text), (
+        assert re.search(
+            r'"plantuml"\)\)<typsphinx-external-link>\]\s*\ntext\("\.\)"\)', typ_text
+        ), (
             "Expected a newline separator between the caption wrapper close "
             'and the following text(".)") run -- the paragraph-context fix for '
             "the figure caption did not take effect"

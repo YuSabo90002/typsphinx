@@ -332,32 +332,58 @@ are a public contract like those of ``deps.typ``; the other names in the file ar
 ``typst_dependencies`` does not replace this file.
 
 .. _template-stub-columns:
+.. _template-styles:
 
-Stub Columns of Tables
-~~~~~~~~~~~~~~~~~~~~~~
+Default Styles (``style.typ``)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The option ``:stub-columns:`` of a table marks the first columns as the headings of the
-rows. The text in these cells is bold. Each of them has the label ``<typsphinx-stub>``, so
-a template can change the look of the text with a ``show`` rule:
+Some elements have a default style, whichever template you use. typsphinx writes the
+styles to ``<outdir>/_typsphinx/style.typ``, and every wrapper applies them before your
+template. Each of these elements has a label:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Label
+     - Element
+     - Default style
+   * - ``<typsphinx-external-link>``
+     - Links to a URL
+     - Blue and underlined
+   * - ``<typsphinx-stub>``
+     - Cells in the stub columns of tables (``:stub-columns:``)
+     - Bold
+
+The rules of your template are stronger. Put them inside the template function:
 
 .. code-block:: typst
 
    // _typst/custom.typ
    #let project(title: "", authors: (), date: none, body, ..rest) = {
-     show <typsphinx-stub>: it => {
-       set text(weight: "regular", style: "italic")
-       it
-     }
+     // Another color, and no underline
+     show <typsphinx-external-link>: set text(fill: purple)
+     show <typsphinx-external-link>: set underline(stroke: 0pt)
+     // Italic instead of bold
+     show <typsphinx-stub>: set text(weight: "regular", style: "italic")
      body
    }
 
-To change the weight, use a function as above: ``show <typsphinx-stub>: set text(weight:
-"regular")`` has no effect, because the rule of typsphinx is applied after it. Typst does
-not apply settings of the cell itself, such as ``set table.cell(fill: gray)``, in such a
-rule.
+A rule for all links, such as ``show link: set text(fill: purple)``, also replaces the blue
+of the external links, but keeps their underline. Typst does not apply settings of the cell
+itself, such as ``set table.cell(fill: gray)``, in a rule for ``<typsphinx-stub>``.
 
-The label is a public contract like the names in ``deps.typ``. The cells of the header rows
-(``:header-rows:``) outside of the stub columns have no style of their own.
+Links that you write in Typst yourself, in a template or in a ``.. raw:: typst`` directive,
+do not have the label and get no style. The cells of the header rows (``:header-rows:``)
+outside of the stub columns have no style of their own.
+
+The path ``/_typsphinx/style.typ``, the function ``typsphinx-style`` in it and the two labels
+are a public contract like the names in ``deps.typ``. ``typst_dependencies`` does not replace
+this file. If you compile a content file without its wrapper, apply the styles yourself:
+
+.. code-block:: typst
+
+   #import "/_typsphinx/style.typ": typsphinx-style
+   #show: typsphinx-style
 
 Basic Structure
 ~~~~~~~~~~~~~~~

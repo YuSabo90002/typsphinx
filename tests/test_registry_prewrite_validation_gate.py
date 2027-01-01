@@ -170,9 +170,9 @@ class TestRegistryKeyPreWriteGate:
                 # writer that used to put "_template.typ" at the outdir
                 # root is deleted -- the built-in "typst" key's bundled
                 # default template is the ONLY route now, copied to
-                # _template/typst/base.typ. _typsphinx/ has two files.
+                # _template/typst/base.typ. _typsphinx/ has three files.
                 "base.typ",
-                *("deps.typ", "index.typ"),
+                *("deps.typ", "index.typ", "style.typ"),
                 "five.typ",
                 "five_out.typ",
                 "four.typ",

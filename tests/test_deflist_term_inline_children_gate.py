@@ -157,7 +157,10 @@ class TestDeflistTermInlineChildrenConcat:
             _reference("https://example.com/a", nodes.Text("link")),
             nodes.Text(" tail"),
         )
-        assert term == 'link("https://example.com/a", text("link")) + text(" tail")'
+        assert (
+            term
+            == '[#link("https://example.com/a", text("link"))<typsphinx-external-link>] + text(" tail")'
+        )
         _assert_no_concat_leak(term)
 
     def test_emphasis_then_literal(self):
@@ -174,7 +177,10 @@ class TestDeflistTermInlineChildrenConcat:
         term = _term_output(
             _reference("https://example.com/b", nodes.strong(text="bold"))
         )
-        assert term == 'link("https://example.com/b", strong({text("bold")}))'
+        assert (
+            term
+            == '[#link("https://example.com/b", strong({text("bold")}))<typsphinx-external-link>]'
+        )
         _assert_no_concat_leak(term)
         # Exactly one link, one strong, and no '+' anywhere (single child).
         assert " + " not in term
@@ -198,7 +204,7 @@ class TestDeflistTermInlineChildrenConcat:
         assert term == (
             'raw("code") + text(" ") + strong({text("bold")}) + text(" ") '
             '+ emph({text("it")}) + text(" ") '
-            '+ link("https://example.com/c", text("lnk")) + text(" tail")'
+            '+ [#link("https://example.com/c", text("lnk"))<typsphinx-external-link>] + text(" tail")'
         )
         _assert_no_concat_leak(term)
 

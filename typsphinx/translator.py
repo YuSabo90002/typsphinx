@@ -23,6 +23,7 @@ from sphinx.util.nodes import clean_astext
 
 from typsphinx.numref import caption_number
 from typsphinx.pathfmt import quote_path
+from typsphinx.typst_style import EXTERNAL_LINK_LABEL, STUB_LABEL
 
 logger = logging.getLogger(__name__)
 
@@ -1025,11 +1026,15 @@ class TypstTranslator(SphinxTranslator):
         # NEW slot, never a fourth consumer of the _strong_was_* slots
         # (Phase 36 D-01/D-02 warn against exactly that).
         self._reference_own_anchor: str | None = None
+        # Whether visit_reference has written the anchor of the target that
+        # follows, which visit_target does otherwise.
+        self._target_anchor_written = False
         # D-07 (Phase 48): the D-07 guard's close string
         # (`_label_existence_guard()`'s `close_str`) for the guarded
         # cross-document reference CURRENTLY being emitted, or None. Set
         # in visit_reference's cross-document branch, consumed/cleared in
-        # depart_reference in place of the plain closing parenthesis. A
+        # depart_reference in place of the plain closing parenthesis. The
+        # branch for a URL also uses it, to close the labelled link. A
         # single scalar slot, mirroring `_reference_own_anchor`'s own
         # lifecycle exactly -- a reference node cannot nest inside another
         # reference node.
@@ -2689,6 +2694,7 @@ class TypstTranslator(SphinxTranslator):
         "_table_caption_labels",
         "_figure_caption_labels",
         "_reference_own_anchor",
+        "_target_anchor_written",
         "_reference_guard_close",
         "_reference_was_list_item_needs_separator",
         *(has_content for _, has_content in _CONCAT_CONTEXTS),
@@ -5926,7 +5932,7 @@ class TypstTranslator(SphinxTranslator):
         if is_stub:
             # Without spaces, or Typst takes the brackets for the content of a
             # new cell.
-            code = f"[#{code}<typsphinx-stub>]"
+            code = f"[#{code}<{STUB_LABEL}>]"
         return f"{indent}{code},\n"
 
     def depart_table(self, node: nodes.table) -> None:
@@ -6002,13 +6008,6 @@ class TypstTranslator(SphinxTranslator):
                 )
             elif isinstance(node.parent, nodes.comment):
                 table_code = self._autosummary_table(body_cells)
-
-            if any(cell.get("is_stub") for cell in self.table_cells):
-                table_code = (
-                    "{\n"
-                    'show <typsphinx-stub>: set text(weight: "bold")\n'
-                    f"{table_code}\n}}"
-                )
 
             # Before the table, and not in its first body row, so that they are
             # on the page where the table starts.
@@ -6682,7 +6681,7 @@ class TypstTranslator(SphinxTranslator):
             # Re-enable markup mode for label output (was disabled for link content)
             self._in_markup_mode = True
             # Output label in markup mode (with # prefix in markup mode)
-            if node.get("ids"):
+            if node.get("ids") and not self._target_anchor_written:
                 reference_label = self._namespace_label(
                     self._current_docname(), node["ids"][0]
                 )
@@ -7564,6 +7563,7 @@ class TypstTranslator(SphinxTranslator):
 
         # If next is target, wrap in markup mode for label attachment
         # In unified code mode, labels can only attach in markup mode blocks [...]
+        self._target_anchor_written = False
         if next_is_target:
             self.add_text("[")
             self._in_reference_with_target = True
@@ -7657,8 +7657,30 @@ class TypstTranslator(SphinxTranslator):
             self._reference_guard_close = guard.close_str
         else:
             # External reference (HTTP/HTTPS URL, whole-document ref, or other
-            # relative path) -> plain string-url link, left unaffected.
+            # relative path) -> string-url link.
+            # The label is for the default style and for the rules of templates. An
+            # element can have only one, so an anchor stands in front of the link.
+            front_label = self._reference_own_anchor
+            self._reference_own_anchor = None
+            if next_is_target:
+                self._target_anchor_written = True
+                target = node.next_node(nodes.target, descend=False, siblings=True)
+                if target is not None and target.get("ids"):
+                    label = self._namespace_label(
+                        self._current_docname(), target["ids"][0]
+                    )
+                    if not self._collect_label(label):
+                        front_label = label
+            elif front_label is None:
+                self.add_text(f"{prefix}[")
+                prefix = "#"
+            if front_label is not None:
+                self.add_text(f'#metadata(none)#label("{front_label}")')
             self.add_text(f'{prefix}link("{refuri}", ')
+            # Before a target, `visit_target` closes the block.
+            self._reference_guard_close = f")<{EXTERNAL_LINK_LABEL}>" + (
+                "" if next_is_target else "]"
+            )
 
         # After outputting link()/the guard's open string, turn off markup
         # mode for content (the body). Content inside function arguments

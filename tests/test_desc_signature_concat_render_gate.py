@@ -158,7 +158,7 @@ class TestDescSignatureConcatRenderGate:
         typ_text = typ_output.read_text(encoding="utf-8")
 
         # The leading-reference parameter must keep the concat '+' and its right
-        # operand on ONE statement: 'raw("(") + link(' -- pre-fix the newline
+        # operand on ONE statement: 'raw("(") + [#link(' -- pre-fix the newline
         # split the '+' from the link, so NO single line contains this substring
         # (an empty match list here IS the pre-fix failure).
         #
@@ -173,9 +173,9 @@ class TestDescSignatureConcatRenderGate:
         # Typst (a trailing binary operator legitimately continues an expression
         # in some grouping contexts), so scope the stray-operator check to the
         # parameter-list line, where a stranded '+' is unambiguously the bug.
-        param_lines = [ln for ln in typ_text.splitlines() if 'raw("(") + link(' in ln]
+        param_lines = [ln for ln in typ_text.splitlines() if 'raw("(") + [#link(' in ln]
         assert param_lines, (
-            "Expected a parameter-list line emitting 'raw(\"(\") + link(' on "
+            "Expected a parameter-list line emitting 'raw(\"(\") + [#link(' on "
             "one statement -- the '+' was split from its link operand by a "
             f"stray newline (the fix is not applied):\n{typ_text}"
         )

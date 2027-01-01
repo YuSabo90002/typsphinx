@@ -15,6 +15,7 @@ from typing import Any
 from sphinx.errors import ExtensionError
 
 from typsphinx.typst_deps import deps_preamble_lines
+from typsphinx.typst_style import style_preamble_lines
 
 logger = logging.getLogger(__name__)
 
@@ -695,6 +696,8 @@ class TemplateEngine:
         # imports deps.typ (a duplicate import Typst accepts) but never
         # applies typsphinx-init itself, so the show rule stays single.
         output_parts.extend(deps_preamble_lines())
+        # Before the show rule of the template, so that its rules win.
+        output_parts.extend(style_preamble_lines())
         output_parts.append("")  # Blank line
 
         if template_file:
