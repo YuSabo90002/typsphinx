@@ -38,6 +38,7 @@ from typsphinx.typst_deps import (
     render_default_deps,
     version_sort_key,
 )
+from typsphinx.typst_style import STYLE_FILENAME, render_style
 from typsphinx.writer import TEMPLATE_OUTPUT_DIR, TypstWriter
 
 logger = logging.getLogger(__name__)
@@ -2545,8 +2546,8 @@ class TypstBuilder(Builder):
         Finish the build process.
 
         This method is called once after all documents have been written.
-        Writes ``deps.typ`` and ``index.typ`` to ``<outdir>/_typsphinx/``,
-        copies image files, then
+        Writes ``deps.typ``, ``style.typ`` and ``index.typ`` to
+        ``<outdir>/_typsphinx/``, copies image files, then
         copies every USED registry key's resolved template bundle wholesale to
         ``<outdir>/_template/<key>/`` (Phase 54, OUT-04) -- the ONLY
         route from a template directory to the output tree. The
@@ -2559,6 +2560,7 @@ class TypstBuilder(Builder):
         package versions differ from those in ``deps.typ``.
         """
         self._write_dependencies_file()
+        self._write_style_file()
         self._write_index_file()
         self.copy_image_files()
         copied_bundle_files = self._copy_used_template_bundles()
@@ -2653,6 +2655,17 @@ class TypstBuilder(Builder):
         else:
             # Byte copy: no re-encoding, no newline change (N3).
             shutil.copyfile(user_deps, dest)
+
+    def _write_style_file(self) -> None:
+        """
+        Write ``<outdir>/_typsphinx/style.typ``, the default styles of elements.
+
+        Every wrapper imports it. It is not part of ``deps.typ``, which a project can
+        replace by its own file.
+        """
+        style_dir = Path(self.outdir) / DEPS_OUTPUT_DIR
+        style_dir.mkdir(parents=True, exist_ok=True)
+        (style_dir / STYLE_FILENAME).write_bytes(render_style().encode("utf-8"))
 
     def _write_index_file(self) -> None:
         """

@@ -19,6 +19,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   new definitions of the generated `deps.typ` for this
   ([#309](https://github.com/YuSabo90002/typsphinx/issues/309)).
 
+### Changed
+
+- The default styles of elements hold for every template, no longer only for the default one.
+  They are in the generated file `/_typsphinx/style.typ`, and the rules of a template are
+  stronger ([#303](https://github.com/YuSabo90002/typsphinx/issues/303)). See
+  [Default Styles](https://typsphinx.readthedocs.io/en/latest/user_guide/templates.html#template-styles).
+  - External links are now blue and underlined with your own template or one from Typst
+    Universe too. To change this, use rules for the label `<typsphinx-external-link>`, for
+    example `show <typsphinx-external-link>: set underline(stroke: 0pt)`.
+  - With the default template, links that you write in Typst yourself are no longer blue and
+    underlined, and neither are external links in inheritance diagrams.
+  - `show <typsphinx-stub>: set text(weight: "regular")` now works in a template.
+  - If your template is a copy of the default template, you can remove its `show link` rule.
+  - If you compile a content file without its wrapper, the text in stub columns is only bold
+    if you apply `typsphinx-style`.
+
 ### Planned for Future Releases
 - Pre-commit hooks
 - Additional Typst Universe template integration

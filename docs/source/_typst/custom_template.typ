@@ -74,19 +74,6 @@
     font: ("Libertinus Serif", "Noto Serif CJK JP"),
   )
 
-  // External links are blue and underlined. `it.dest` is a `str` for a URL and
-  // a `label` for an internal cross-reference, which stays unstyled. The rule
-  // must be in this function: Typst does not apply the show rules at the top
-  // level of an imported file to the document that imports it. Return `it`, not
-  // `it.body`: without the link element, the PDF has no link.
-  show link: it => {
-    if type(it.dest) == str {
-      underline(text(fill: blue, it))
-    } else {
-      it
-    }
-  }
-
   // Heading setup
   set heading(numbering: "1.1")
 

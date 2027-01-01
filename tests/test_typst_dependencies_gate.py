@@ -139,7 +139,11 @@ class TestOverride:
         assert _deps_bytes(out) != DEFAULT_BYTES
         assert b"@preview/gentle-clues:1.3.0" in _deps_bytes(out)
         # Only the index is written next to it.
-        assert sorted(os.listdir(out / DEPS_OUTPUT_DIR)) == [DEPS_FILENAME, "index.typ"]
+        assert sorted(os.listdir(out / DEPS_OUTPUT_DIR)) == [
+            DEPS_FILENAME,
+            "index.typ",
+            "style.typ",
+        ]
 
     @pytest.mark.skipif(not TYPST_AVAILABLE, reason="typst-py not installed")
     def test_override_fixture_builds_pdf(self, tmp_path: Path) -> None:
@@ -284,4 +288,8 @@ class TestRebuildAndSwitch:
         result = _build(src, out, fresh=False)
         assert result.returncode == 0, result.stdout + result.stderr
         assert _deps_bytes(out) == user_bytes
-        assert sorted(os.listdir(out / DEPS_OUTPUT_DIR)) == [DEPS_FILENAME, "index.typ"]
+        assert sorted(os.listdir(out / DEPS_OUTPUT_DIR)) == [
+            DEPS_FILENAME,
+            "index.typ",
+            "style.typ",
+        ]

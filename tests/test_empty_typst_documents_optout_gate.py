@@ -140,16 +140,17 @@ class TestEmptyTypstDocumentsOptoutGate:
         # directory at all. There is therefore no template file anywhere
         # in this build's output, unlike the single-file writer this
         # phase deleted, which ran unconditionally regardless of
-        # typst_documents. The other files are `_typsphinx/deps.typ` and
-        # `_typsphinx/index.typ`, which every build writes.
+        # typst_documents. The other files are in `_typsphinx/`,
+        # which every build writes.
         typ_files = sorted(p.relative_to(build_dir) for p in build_dir.rglob("*.typ"))
         assert typ_files == [
             Path("_typsphinx/deps.typ"),
             Path("_typsphinx/index.typ"),
+            Path("_typsphinx/style.typ"),
             Path("index.typ"),
         ], (
             f"Expected exactly one content file (index.typ) plus the "
-            f"two files in _typsphinx/, and zero wrapper files and zero "
+            f"three files in _typsphinx/, and zero wrapper files and zero "
             f"template files, in the build "
             f"directory, found: {typ_files}\nstdout: {result.stdout}\n"
             f"stderr: {result.stderr}"

@@ -1037,7 +1037,7 @@ def test_list_item_with_reference(simple_document, mock_builder):
 
     # Verify { } block structure with newline separator for reference
     assert (
-        'text("GitHub: ")\nlink("https://github.com/example", text("https://github.com/example"))'
+        'text("GitHub: ")\n[#link("https://github.com/example", text("https://github.com/example"))'
         in output
     )
 
@@ -1744,8 +1744,8 @@ def test_consecutive_linked_standalone_images_are_separated(
     output = _translate(note, simple_document, mock_builder)
 
     assert (
-        'link("https://e.org", image("a.png"))\n\n'
-        'link("https://e.org", image("b.png"))\n\n'
+        '[#link("https://e.org", image("a.png"))<typsphinx-external-link>]\n\n'
+        '[#link("https://e.org", image("b.png"))<typsphinx-external-link>]\n\n'
     ) in output
 
 

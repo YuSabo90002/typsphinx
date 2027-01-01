@@ -4,19 +4,18 @@ Real-compile regression gate for both halves of the FID-13 finding
 half (D-01/D-02) and the reference/target boundary stray-space half (D-03).
 
 Both halves share ONE fixture (``tests/fixtures/external_link_style_render_gate``)
-so a single compile exercises the ``show link:`` rule's external-vs-internal
+so a single compile exercises the style rule's external-vs-internal
 scoping AND the boundary fix in one pass (21-CONTEXT.md's "shared fixture"
 default, RESEARCH.md's D-09/D-10 verification split).
 
-FID-13 styling (D-01/D-02): the translator keeps emitting ``link(...)``
-unchanged; ``project()`` in the DEFAULT template
-``typsphinx/templates/base.typ`` has a ``show link:`` rule that colors +
-underlines a link ONLY when ``it.dest`` is a ``str`` (an external URL) -- an
-internal cross-reference's dest is a ``label``, so it stays unstyled. Verified
-in the PDF: the rule was once in the template without any effect (#302), so its
-presence in the source proves nothing. The gate reads the fill colors and the
-lines inside the rectangle of each link annotation. The template of the
-project's own documentation is a copy of the default one and gets the same test.
+FID-13 styling (D-01/D-02): the translator gives a link to a URL the label
+``<typsphinx-external-link>``, and ``/_typsphinx/style.typ`` colors + underlines
+the links with this label. An internal cross-reference has no such label, so it
+stays unstyled. Verified in the PDF: the rule was once in the template without any
+effect (#302), so its presence in the source proves nothing. The gate reads the
+fill colors and the lines inside the rectangle of each link annotation. The
+template of the project's own documentation gets the same test. For other
+templates see ``test_default_style_gate.py``.
 
 FID-13 boundary (D-03, structural + pypdf adjacency per D-09): docutils
 generates a ``reference`` node followed by a sibling ``target`` node for
@@ -26,9 +25,8 @@ for ``#label(...)`` attachment and previously prepended a leading ``\\n``
 before that invisible call. A newline inside Typst MARKUP mode renders as a
 visible SPACE, which combined with the genuinely-source-present following
 space to produce a stray DOUBLE space before the next word/period -- exactly
-reproducing the audit catalogue's "RTD  PDF" (two spaces) observation. Fix:
-drop the leading ``\\n`` -- the preceding content is always the closing ``)``
-of the ``link(...)`` call, so ``)#label(`` is unambiguous with no separator.
+reproducing the audit catalogue's "RTD  PDF" (two spaces) observation. The
+anchor is now directly in front of the link, without a separator.
 
 Confirmed both directions this session (real ``sphinx-build -b typstpdf``
 compiles, both pre-fix and post-fix): pre-fix, the extracted PDF text reads
@@ -37,6 +35,7 @@ period); post-fix it reads ``"FIDTHIRTEENSENTINEL external reference ."``
 (one space).
 """
 
+import re
 import subprocess
 import sys
 from dataclasses import dataclass, field
@@ -206,10 +205,9 @@ class TestExternalLinkStyleRenderGate:
 
         external, internal = _read_link_styles(temp_build_dir / "master.pdf")
 
-        assert [link.uri for link in external] == ["https://example.com/"], (
-            "The external reference is not a link in the PDF. Does the show rule "
-            "return it.body instead of it?"
-        )
+        assert [link.uri for link in external] == [
+            "https://example.com/"
+        ], "The external reference is not a link in the PDF."
         assert external[0].fills == {BLUE}, "The external link is not blue"
         assert external[0].lines == 1, "The external link is not underlined"
 
@@ -240,9 +238,9 @@ class TestExternalLinkBoundaryRenderGate:
         SOURCE (``.typ``) level:
 
         - the build exits cleanly and did not report a compile failure;
-        - the reference-with-target markup wrapper attaches its
-          ``#label(...)`` call directly after the closing ``)`` of the
-          ``link(...)`` call it decorates -- no ``\\n`` sits between them
+        - in the reference-with-target markup wrapper, the anchor is directly
+          in front of the ``link(...)`` call and the label for the style
+          directly behind it -- no ``\\n`` sits between them
           (D-03: a leading ``\\n`` there renders as a visible space in
           Typst MARKUP mode, the boundary bug's root cause).
         """
@@ -268,11 +266,11 @@ class TestExternalLinkBoundaryRenderGate:
             "')' and the following '#label(' -- the FID-13 boundary fix is "
             f"not applied (D-03):\n{typ_text}"
         )
-        assert ")#label(" in typ_text, (
-            "Expected the reference-with-target wrapper to attach "
-            "'#label(...)' directly after the link(...) call's closing "
-            f"')' with no separator:\n{typ_text}"
-        )
+        assert re.search(
+            r'\[#metadata\(none\)#label\("[^"]+"\)#link\("https://example\.com/", '
+            r'\s*text\("external reference"\)\)<typsphinx-external-link>\]',
+            typ_text,
+        ), f"Expected the anchor, the link and its label without spaces:\n{typ_text}"
 
         # Phase 47: TypstPDFBuilder compiles only wrapper files (R4). This
         # fixture's typst_documents entry targets "master.typ" (de-collided

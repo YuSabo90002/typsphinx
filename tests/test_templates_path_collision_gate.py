@@ -324,7 +324,14 @@ class TestNonCollidingShapesControlGate:
             f"output:\n{combined_output}"
         )
         survivors = sorted(p.name for p in _typ_files(build_dir))
-        expected = ["custom.typ", "deps.typ", "index.typ", "index.typ", "index_out.typ"]
+        expected = [
+            "custom.typ",
+            "deps.typ",
+            "index.typ",
+            "index.typ",
+            "index_out.typ",
+            "style.typ",
+        ]
         assert survivors == expected, f"Expected exactly {expected}, found {survivors}"
 
     def test_absent_templates_path_does_not_refuse(self, tmp_path):
@@ -345,7 +352,14 @@ class TestNonCollidingShapesControlGate:
             f"control's output:\n{combined_output}"
         )
         survivors = sorted(p.name for p in _typ_files(build_dir))
-        expected = ["custom.typ", "deps.typ", "index.typ", "index.typ", "index_out.typ"]
+        expected = [
+            "custom.typ",
+            "deps.typ",
+            "index.typ",
+            "index.typ",
+            "index_out.typ",
+            "style.typ",
+        ]
         assert survivors == expected, f"Expected exactly {expected}, found {survivors}"
 
     def test_no_typst_template_configured_does_not_refuse(self, tmp_path):
@@ -368,7 +382,14 @@ class TestNonCollidingShapesControlGate:
             f"control's output:\n{combined_output}"
         )
         survivors = sorted(p.name for p in _typ_files(build_dir))
-        expected = ["base.typ", "deps.typ", "index.typ", "index.typ", "index_out.typ"]
+        expected = [
+            "base.typ",
+            "deps.typ",
+            "index.typ",
+            "index.typ",
+            "index_out.typ",
+            "style.typ",
+        ]
         assert survivors == expected, f"Expected exactly {expected}, found {survivors}"
 
 

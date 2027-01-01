@@ -34,6 +34,7 @@ from typsphinx.typst_deps import (
     deps_preamble_lines,
     render_default_deps,
 )
+from typsphinx.typst_style import STYLE_FILENAME, render_style
 
 try:
     import typst
@@ -265,6 +266,9 @@ class TestInlineDefaultTemplateRouteCompiles:
         )
         (tmp_path / DEPS_OUTPUT_DIR / "index.typ").write_text(
             "#let typsphinx-index() = none\n", encoding="utf-8"
+        )
+        (tmp_path / DEPS_OUTPUT_DIR / STYLE_FILENAME).write_text(
+            render_style(), encoding="utf-8"
         )
         body = (
             "#{\n"

@@ -333,5 +333,5 @@ def test_standalone_and_figure_images_are_emitted_unboxed(build):
     assert "box(" not in text
     assert '\n\nimage("pic.png")\n\n' in text
     assert text.count('image("pic.png")') == 3
-    link = 'link("https://example.com/figure",   image("pic.png"))'
+    link = '[#link("https://example.com/figure",   image("pic.png"))<typsphinx-external-link>]'
     assert f"figure(\n{link},\n  numbering: none\n)" in text

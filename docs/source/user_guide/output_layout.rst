@@ -53,8 +53,9 @@ directory, next to ``_template/``. Every content file and every wrapper
 starts by importing it as ``/_typsphinx/deps.typ`` and applying
 ``#show: typsphinx-init`` -- see :doc:`templates` for what the file
 exports, and :doc:`configuration` for replacing it with
-``typst_dependencies``. The index, ``_typsphinx/index.typ``, is written to the
-same directory; see :ref:`template-index`.
+``typst_dependencies``. The index, ``_typsphinx/index.typ``, and the default styles,
+``_typsphinx/style.typ``, are written to the same directory; see :ref:`template-index`
+and :ref:`template-styles`.
 
 Both ``_template/`` and ``_typsphinx/`` are reserved: typsphinx owns
 them, so a docname or a ``typst_documents`` target whose output path
@@ -173,7 +174,7 @@ falling back, and stops before writing anything.
 
 A path can be claimed by any of three things: the reserved ``_template/``
 output directory typsphinx writes template bundles into (or the reserved
-``_typsphinx/`` directory it writes ``deps.typ`` and ``index.typ`` into), any document's own
+``_typsphinx/`` directory it writes ``deps.typ``, ``index.typ`` and ``style.typ`` into), any document's own
 content file (named after its docname, and written for every document
 whether or not it appears in ``typst_documents``), or any other entry's own
 wrapper.
