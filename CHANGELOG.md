@@ -18,6 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Graphviz diagram has no `:alt:`, the error names it. A `typst_dependencies` file needs the
   new definitions of the generated `deps.typ` for this
   ([#309](https://github.com/YuSabo90002/typsphinx/issues/309)).
+- The `:align:` option of images, figures, tables and diagrams works. It had no effect before,
+  so documents that set it look different. A table with `:align:` is only as wide as its
+  content, unless it has `:width:` or `:widths:`. `top`, `middle` and `bottom` move inline
+  images. Text does not flow around figures
+  ([#274](https://github.com/YuSabo90002/typsphinx/issues/274)). See
+  [Images and Tables](https://typsphinx.readthedocs.io/en/latest/user_guide/images_and_tables.html).
 
 ### Changed
 

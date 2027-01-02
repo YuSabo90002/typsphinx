@@ -7,7 +7,7 @@
 
 image("_static/pic.png", width: 150pt, height: 75pt)
 
-image("_static/pic.png")
+align(center, image("_static/pic.png"))
 
 
 }

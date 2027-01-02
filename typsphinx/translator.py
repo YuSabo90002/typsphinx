@@ -4629,6 +4629,14 @@ class TypstTranslator(SphinxTranslator):
             isinstance(child, nodes.legend) for child in node.children
         )
 
+        # A figure centres its content itself, whatever is around it. So a figure
+        # needs a rule of its own, which also moves the caption. With
+        # :figwidth:, the block moves and the content stays centred in it.
+        alignment = self._horizontal_align(node)
+        if alignment:
+            rule = "" if self._figure_block_width is not None else "show figure: "
+            self.add_text(f"{{\n{rule}set align({alignment})\n")
+
         if self._legend_has_diagram(node):
             self.add_text(self._open_diagram_box(node) + "let typsphinx-block = ")
 
@@ -4708,6 +4716,9 @@ class TypstTranslator(SphinxTranslator):
 
         if self._legend_has_diagram(node):
             self.add_text(self._close_diagram_box())
+
+        if self._horizontal_align(node):
+            self.add_text("}\n\n")
 
         # A captioned figure self-anchors ONLY ids[0] (its own caption/numref
         # id) in the ``) <label>]`` postfix above. A PROPAGATED explicit target
@@ -5990,7 +6001,25 @@ class TypstTranslator(SphinxTranslator):
             # emission logic, just assembled locally instead of appended
             # directly, so a captioned table can wrap it in figure(...)
             # below without re-deriving the cell-rendering logic.
-            table_parts = [f"table(\n  columns: {self._build_columns_fr_arg()},\n"]
+            #
+            # With :align:, a table without given widths is as wide as its
+            # content, as in the LaTeX output. Otherwise it would fill the line
+            # and there would be nothing to align. A diagram takes the width it
+            # gets, so a table with one keeps its columns.
+            alignment = self._horizontal_align(node)
+            has_diagram = self._has_diagram(node)
+            fits_content = (
+                alignment is not None
+                and converted_width is None
+                and not has_diagram
+                and "colwidths-given" not in node.get("classes", [])
+            )
+            columns = (
+                str(self.table_colcount)
+                if fits_content
+                else self._build_columns_fr_arg()
+            )
+            table_parts = [f"table(\n  columns: {columns},\n"]
             if header_cells:
                 table_parts.append("  table.header(\n")
                 for cell in header_cells:
@@ -6001,13 +6030,20 @@ class TypstTranslator(SphinxTranslator):
             table_parts.append(")")
             table_code = "".join(table_parts)
 
-            has_diagram = self._has_diagram(node)
             if has_diagram:
                 table_code = self._table_with_diagram_room(
                     node, header_cells, body_cells
                 )
             elif isinstance(node.parent, nodes.comment):
                 table_code = self._autosummary_table(body_cells)
+
+            if alignment and fits_content:
+                # A figure is only as wide as its content, so the block gives
+                # the table the whole line to move in. The caption stays
+                # centred, as in the LaTeX output.
+                table_code = self._aligned_table(table_code, alignment)
+                if self.table_caption:
+                    table_code = f"block(width: 100%, {table_code})"
 
             # Before the table, and not in its first body row, so that they are
             # on the page where the table starts.
@@ -6045,10 +6081,15 @@ class TypstTranslator(SphinxTranslator):
                     )
                 else:
                     emission_str = f"{figure_code}\n\n"
+                if alignment and converted_width is not None:
+                    emission_str = f"align({alignment}, {emission_str.rstrip()})\n\n"
             else:
                 # Caption-less path: byte-for-byte unchanged (SC#2).
                 if converted_width is not None:
-                    emission_str = f"block(width: {converted_width})[#{table_code}]\n\n"
+                    table_code = f"block(width: {converted_width})[#{table_code}]"
+                    if alignment:
+                        table_code = self._aligned_table(table_code, alignment)
+                    emission_str = f"{table_code}\n\n"
                 else:
                     emission_str = f"{table_code}\n\n"
                 emission_str = header_labels + caption_labels + emission_str
@@ -6516,6 +6557,56 @@ class TypstTranslator(SphinxTranslator):
         )
 
     @staticmethod
+    def _horizontal_align(node: nodes.Element) -> str | None:
+        """Return ``left``, ``center`` or ``right`` from ``:align:``, or ``None``."""
+        alignment = node.get("align")
+        return alignment if alignment in ("left", "center", "right") else None
+
+    @staticmethod
+    def _aligned_table(table: str, alignment: str) -> str:
+        """
+        Align a table, but not the text in its cells.
+
+        The cells would inherit the alignment, so a rule gives them the one that
+        is in effect around the table.
+
+        Args:
+            table: Typst code-mode expression for the table.
+            alignment: The value of ``:align:``.
+
+        Returns:
+            One Typst code-mode expression.
+        """
+        return (
+            "context {\n"
+            "let typsphinx-align = align.alignment\n"
+            "show table.cell: set align(typsphinx-align)\n"
+            f"align({alignment}, {table})\n"
+            "}"
+        )
+
+    # How far the bottom of an inline image is below the baseline, for each
+    # vertical value of ``:align:``. They mean the same as ``vertical-align`` in
+    # the style sheet of docutils: the top of the line, the middle of the
+    # lowercase letters, and the bottom of the line. Only Typst knows the font.
+    # The writer of Sphinx for LaTeX puts "bottom" completely below the line,
+    # and does nothing for "top".
+    _INLINE_IMAGE_BASELINES = {
+        "top": (
+            '100% - measure(text(top-edge: "ascender", '
+            'bottom-edge: "baseline", "x")).height'
+        ),
+        "middle": (
+            '50% - measure(text(top-edge: "x-height", '
+            'bottom-edge: "baseline", "x")).height / 2'
+        ),
+        "bottom": (
+            'measure(text(top-edge: "baseline", '
+            'bottom-edge: "descender", "x")).height'
+        ),
+    }
+
+    @staticmethod
     def _is_figure_body(node: nodes.Node) -> bool:
         """Return whether a figure is made of ``node``, possibly inside a link."""
         parent = node.parent
@@ -6602,8 +6693,18 @@ class TypstTranslator(SphinxTranslator):
         if anchor_with_image:
             self.add_text("{")
             self._emit_id_anchors(node)
-        if is_inline:
+        closing = ")"
+        alignment = self._horizontal_align(node)
+        baseline = self._INLINE_IMAGE_BASELINES.get(node.get("align", ""))
+        if is_inline and baseline:
+            self.add_text(f'{{context box(baseline: {baseline}, image("{escaped_uri}"')
+            closing = "))}"
+        elif is_inline:
             self.add_text(f'box(image("{escaped_uri}"')
+            closing = "))"
+        elif alignment:
+            self.add_text(f'align({alignment}, image("{escaped_uri}"')
+            closing = "))"
         # Add proper indentation if inside a figure
         elif self.in_figure:
             self.add_text(f'  image("{escaped_uri}"')
@@ -6629,7 +6730,7 @@ class TypstTranslator(SphinxTranslator):
         if "alt" in node:
             self.add_text(f', alt: "{escape_typst_string(node["alt"])}"')
 
-        self.add_text("))" if is_inline else ")")
+        self.add_text(closing)
         if anchor_with_image:
             self.add_text("\n}")
 
@@ -8856,8 +8957,7 @@ class TypstTranslator(SphinxTranslator):
         and gives one warning, like an empty directive body in Sphinx.
 
         DOT is escaped once, via the shared ``escape_typst_string`` helper --
-        no second escaping layer. ``:align:`` is discarded without a warning,
-        matching the project-wide state of alignment (D-004).
+        no second escaping layer.
 
         Every label is plain text (``math-mode: "text"``), as in the HTML
         output. By default, diagraph takes a label without a longer word for
@@ -8941,6 +9041,10 @@ class TypstTranslator(SphinxTranslator):
             if diagram is None
             else self._fitted_diagram(diagram, self._diagram_room(node))
         )
+        # With a caption, Sphinx moves the option to the figure.
+        alignment = self._horizontal_align(node)
+        if alignment and diagram is not None:
+            fitted = f"align({alignment}, {fitted})"
         if self.in_figure:
             # Two-space indent mirrors visit_image's figure branch.
             self.add_text(f"  {fitted}")
