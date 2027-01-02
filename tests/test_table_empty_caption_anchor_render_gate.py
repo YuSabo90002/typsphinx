@@ -193,7 +193,7 @@ class TestTableEmptyCaptionAnchorRenderGate:
           real-caption control) and the control's caption text
           (``TECREALCAP``) are all present in the extracted PDF text;
         - the D-05 numbering control: the real-caption control table renders
-          as "Table 1", NOT "Table 2" -- proving the empty-rendered-caption
+          as "Table 1.2.1", NOT "Table 1.2.2" -- proving the empty-rendered-caption
           table above it is NOT figure-wrapped and consumes NO table number.
           Typst's own ``kind: table`` numbering would shift by one if the
           empty-rendered-caption table were (incorrectly) figure-wrapped.
@@ -224,13 +224,13 @@ class TestTableEmptyCaptionAnchorRenderGate:
                 f"content regression:\n{full_text}"
             )
 
-        assert "Table 1: TECREALCAP" in full_text, (
+        assert "Table 1.2.1: TECREALCAP" in full_text, (
             "Expected the real-caption control table to render as 'Table "
-            "1' -- the empty-rendered-caption table above it must not "
+            "1.2.1' -- the empty-rendered-caption table above it must not "
             f"consume a table number:\n{full_text}"
         )
-        assert "Table 2: TECREALCAP" not in full_text, (
-            "The real-caption control table rendered as 'Table 2' -- the "
+        assert "Table 1.2.2: TECREALCAP" not in full_text, (
+            "The real-caption control table rendered as 'Table 1.2.2' -- the "
             "empty-rendered-caption table is figure-wrapped and "
             f"incorrectly consumed a table number (D-05 violation):\n"
             f"{full_text}"

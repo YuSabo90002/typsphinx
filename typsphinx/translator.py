@@ -794,12 +794,13 @@ _NUMBER_LABEL_SUFFIX = ":__tsx-number__"
 #: The number is that of the caption or heading, shown as if it stood there, because the
 #: numbering of a template can depend on the place. ``fallback`` is for a target that is
 #: not in this PDF or has no number. A heading numbered ``1.`` is ``1`` in a sentence.
+#: ``before`` and ``after`` are what the caption adds to its number, see ``captions.py``.
 #:
 #: A code block has its label in front of the figure: codly adds a hidden figure for
 #: each line if the figure has a label. ``ref()`` finds neither this figure nor one in
 #: the header of a table, which exists once per page.
 _CAPTION_NUMBER = f"""\
-let typsphinx-number(name, body, fallback) = context {{
+let typsphinx-number(name, body, fallback, before: "", after: "") = context {{
   let found = query(label(name + "{_NUMBER_LABEL_SUFFIX}")) + query(label(name))
   let item = found.at(0, default: none)
   if item != none and item.func() == metadata {{
@@ -813,6 +814,10 @@ let typsphinx-number(name, body, fallback) = context {{
     number = source.display(item.numbering, at: item.location())
     if item.func() == heading and type(number) == str {{
       number = number.trim(regex("[\\s.:()]+"))
+    }}
+    if type(number) == str {{
+      if number.starts-with(before) {{ number = number.slice(before.len()) }}
+      if number.ends-with(after) {{ number = number.slice(0, number.len() - after.len()) }}
     }}
   }}
   if number in (none, "", []) {{ fallback }} else {{ body(number) }}
@@ -7813,6 +7818,11 @@ class TypstTranslator(SphinxTranslator):
         for index, part in enumerate(node["parts"]):
             items += ["number"] * (index > 0) + [text(part)] * bool(part)
         label = self._namespace_label(node["docname"], node["target_id"])
+        options = "".join(
+            f', {name}: "{escape_typst_string(affix)}"'
+            for name, affix in zip(("before", "after"), node["affixes"], strict=True)
+            if affix
+        )
         self._has_caption_number = True
 
         self._add_paragraph_separator()
@@ -7822,7 +7832,7 @@ class TypstTranslator(SphinxTranslator):
         self.add_text(
             self._beside_code(
                 f'typsphinx-number("{label}", number => {" + ".join(items)}, '
-                f"{text(node.astext())})"
+                f"{text(node.astext())}{options})"
             )
         )
         if not self._mark_inline_concat_content():

@@ -65,7 +65,8 @@ Captions and References
 resolvable anchor, so ``:ref:`` and ``:numref:`` can point at it from anywhere in
 the project. Note that ``:numref:`` resolves to an actual figure *number* only when
 ``numfig = True`` is set in your ``conf.py``; with numfig left at its default,
-Sphinx warns that numbering is disabled and no number is produced.
+Sphinx warns that numbering is disabled and no number is produced. See
+:ref:`caption-numbers`.
 
 .. code-block:: rst
 

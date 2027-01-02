@@ -550,12 +550,12 @@ class TestCaptionedListings:
 
     def test_listings_and_figure_are_numbered_separately(self, gate):
         text = self._text(gate)
-        first = text.index("Listing 1: Capone first listing")
-        figure = text.index("Figure 1: Figcap image figure")
-        second = text.index("Listing 2: Cap ]br #x $m$")
+        first = text.index("Listing 1.6.1: Capone first listing")
+        figure = text.index("Fig. 1.6.1: Figcap image figure")
+        second = text.index("Listing 1.6.2: Cap ]br #x $m$")
         assert first < figure < second
-        assert "Listing 3" not in text
-        assert "Figure 2" not in text
+        assert "Listing 1.6.3" not in text
+        assert "Fig. 1.6.2" not in text
 
     def test_captioned_blocks_are_raw_kind_figures(self, gate):
         for match in gate.expressions:

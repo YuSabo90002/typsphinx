@@ -733,7 +733,7 @@ OTHER_CASES = [
         ".. [#two] secondtext\n.. [#three] thirdtext\n\n"
         f"{PAGEBREAK}DEFINITIONS\n\n.. [Cit@@] source@@",
         flow=["BODY", "head1end", "under", "1notetext2[Cit@@]", "spot@@2"]
-        + ["word@@", "meaning", "cell1", "cell2", "Table1:innercap@@3", "notelast"]
+        + ["word@@", "meaning", "cell1", "cell2", "Table1.1.1:innercap@@3", "notelast"]
         + ["2secondtext", "3thirdtext", "SAMEREFS", "DEFINITIONS", "source@@"],
         notes=dict.fromkeys(["1notetext", "2secondtext", "3thirdtext"], "head1end"),
         listed=["head1end"],
@@ -857,7 +857,7 @@ OTHER_CASES = [
         f"{PAGEBREAK}SAMEREFS `go <one@@_>`__ `go <two@@_>`__ `go <three@@_>`__ "
         "`go <four@@_>`__",
         "OTHERREFS :ref:`go <one@@>` :ref:`go <two@@>` :ref:`go <three@@>`",
-        flow=["BODY", "legendend", "north", "more", "Figure1:captionend"]
+        flow=["BODY", "legendend", "north", "more", "Fig.1.1:captionend"]
         + ["SAMEREFSgogogogo", "OTHERREFSgogogo"],
         links={"SAMEREFS": ["BODY"] * 4, "OTHERREFS": ["BODY"] * 3},
     ),
@@ -1111,7 +1111,7 @@ def test_captions_keep_their_text_without_a_list_of_figures(builds, place):
     pdf, _ = builds[f"all-in-{place}"]
     text = squeeze("".join(page.extract_text() for page in pypdf.PdfReader(pdf).pages))
     caption = re.findall(
-        r"(?:Figure|Table|Listing)\d:leftspot[A-Z]{2}2\[Cit[A-Z]{2}\]3right", text
+        r"(?:Fig\.|Table|Listing)1\.1:leftspot[A-Z]{2}2\[Cit[A-Z]{2}\]3right", text
     )
     assert len(caption) == 1 and text.count("leftspot") == 1, text
 

@@ -21,6 +21,7 @@ from sphinx.util import logging
 from sphinx.util.nodes import process_only_nodes
 from sphinx.util.osutil import ensuredir, make_filename_from_project
 
+from typsphinx.captions import render_caption_rules
 from typsphinx.genindex import INDEX_FILENAME, render_index
 from typsphinx.pathfmt import quote_path
 from typsphinx.pdf import compile_typst_file_to_pdf, resolve_compile_options
@@ -2665,7 +2666,9 @@ class TypstBuilder(Builder):
         """
         style_dir = Path(self.outdir) / DEPS_OUTPUT_DIR
         style_dir.mkdir(parents=True, exist_ok=True)
-        (style_dir / STYLE_FILENAME).write_bytes(render_style().encode("utf-8"))
+        (style_dir / STYLE_FILENAME).write_bytes(
+            render_style(render_caption_rules(self.config)).encode("utf-8")
+        )
 
     def _write_index_file(self) -> None:
         """

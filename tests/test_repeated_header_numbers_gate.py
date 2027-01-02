@@ -195,8 +195,6 @@ PAGES = {
     "Ef": 3, "Fa": 3, "Ga": 3, "Gb": 3,
 }  # fmt: skip
 
-KINDS = {"Figure": "Fig.", "Table": "Table", "Listing": "Listing"}
-
 
 def document(title: str, blocks: list[str]) -> str:
     source = "\n".join([title, "=" * len(title), "", *blocks])
@@ -251,7 +249,7 @@ def captions(texts: list[str], number: str = r"\d+") -> dict[str, list[str]]:
     found = defaultdict(list)
     for text in texts:
         for label, name in re.findall(
-            rf"((?:Figure|Table|Listing) {number}): ([A-Z][a-z])\b", text
+            rf"((?:Fig\.|Table|Listing) {number}): ([A-Z][a-z])\b", text
         ):
             found[name].append(label)
     return dict(found)
@@ -283,8 +281,7 @@ def test_numbers_are_those_of_sphinx(joined):
     assert printed.keys() == references.keys()
     for name, reference in references.items():
         (label,) = set(printed[name])
-        kind, number = label.split()
-        assert f"{KINDS[kind]} {number}" == reference, name
+        assert label == reference, name
         assert len(printed[name]) >= PAGES.get(name, 1), name
         if name not in PAGES or PAGES[name] < 3:
             # Also a table on exactly one or two pages.
@@ -312,7 +309,7 @@ def test_lists_show_each_item_once(joined):
     texts = pages(joined, "all")
     body = next(i for i, text in enumerate(texts) if "row0" in text)
     listed = re.findall(
-        r"((?:Figure|Table|Listing) \d+) ([A-Z][a-z])[ .]+(\d+)", " ".join(texts[:body])
+        r"((?:Fig\.|Table|Listing) \d+) ([A-Z][a-z])[ .]+(\d+)", " ".join(texts[:body])
     )
     printed = captions(texts[body:])
     assert sorted(name for _, name, _ in listed) == sorted(printed)
@@ -330,7 +327,7 @@ def test_compiler_has_no_warnings(joined):
 
 def test_document_in_a_second_entry(joined):
     printed = captions(pages(joined, "again"))
-    assert set(printed["Ad"]) == {"Figure 3"}
+    assert set(printed["Ad"]) == {"Fig. 3"}
     assert set(printed["Ae"]) == {"Listing 2"}
 
 
@@ -340,13 +337,13 @@ def test_other_templates(others, name):
     assert compiler_warnings(others, name) == []
     texts = pages(others, name)
     # The copies of the header are what changes; a figure without a caption does not count.
-    chapter = {"plain": "", "own": "1-"}[name]
-    printed = captions(texts, r"(?:\d-)?\d+")
-    assert set(printed["Ha"]) == {f"Figure {chapter}1"}
+    chapter = {"plain": "1.", "own": "1-"}[name]
+    printed = captions(texts, r"\d[.-]\d+")
+    assert set(printed["Ha"]) == {f"Fig. {chapter}1"}
     assert len(printed["Ha"]) >= 2
-    assert printed["Hb"] == [f"Figure {chapter}2"]
-    second = {"plain": 3, "own": "2-1"}[name]
-    assert set(printed["Hc"]) == {f"Figure {second}"}
+    assert printed["Hb"] == [f"Fig. {chapter}2"]
+    second = {"plain": "2.1", "own": "2-1"}[name]
+    assert set(printed["Hc"]) == {f"Fig. {second}"}
     assert len(printed["Hc"]) >= 2
     assert not any("(1)" in text for text in texts if "see " not in text)
 
@@ -373,10 +370,10 @@ def test_own_dependencies_file(build, others):
     blocks = [long_table([figure("Ia"), "two"], 90), figure("Ib")]
     out = build({"index": document("T", blocks)}, [("index", "pdf", "T", "g")], source)
     assert (out / "_typsphinx/deps.typ").read_text(encoding="utf-8") == source
-    printed = captions(pages(out, "pdf"))
-    assert set(printed["Ia"]) == {"Figure 1"}
+    printed = captions(pages(out, "pdf"), r"1\.\d")
+    assert set(printed["Ia"]) == {"Fig. 1.1"}
     assert len(printed["Ia"]) >= 3
-    assert printed["Ib"] == ["Figure 2"]
+    assert printed["Ib"] == ["Fig. 1.2"]
 
 
 def test_starts_anywhere_on_the_page(build):
@@ -394,7 +391,7 @@ def test_starts_anywhere_on_the_page(build):
     body = next(i for i, text in enumerate(texts) if "row0" in text)
     printed = captions(texts[body:])
     numbers = [set(labels) for labels in printed.values()]
-    assert numbers == [{f"Figure {n}"} for n in range(1, 26)]
+    assert numbers == [{f"Fig. {n}"} for n in range(1, 26)]
 
 
 def test_header_keeps_its_height(build):
@@ -522,7 +519,7 @@ def test_cells_that_span_rows(build):
     out = build({"index": document("T", blocks)}, entries)
     assert compiler_warnings(out, "pdf") == []
     texts = pages(out, "pdf")
-    body = next(i for i, text in enumerate(texts) if "Figure 1: Na" in text)
+    body = next(i for i, text in enumerate(texts) if "Fig. 1: Na" in text)
     printed = captions(texts[body:])
     joined_text = " ".join(texts)
     references = dict(re.findall(r"see (\w+) is (\w+\.? \d+) end", joined_text))
@@ -530,8 +527,7 @@ def test_cells_that_span_rows(build):
     assert printed.keys() == references.keys()
     for name, reference in references.items():
         (label,) = set(printed[name])
-        kind, number = label.split()
-        assert f"{KINDS[kind]} {number}" == reference, name
+        assert label == reference, name
     for name in ("Nc", "Nd", "Ne", "Nf", "Pa", "Pb", "Pc", "Ra", "Rb", "Rc"):
         assert len(printed[name]) >= 2, name
     equations = re.findall(r"see (\w+) is \((\d+)\) end", joined_text)
@@ -571,8 +567,8 @@ def test_figure_without_a_caption_is_not_counted(build):
     for name in blocks:
         assert compiler_warnings(out, f"{name}-pdf") == [], name
         texts = pages(out, f"{name}-pdf")
-        assert captions(texts) == {"Ma": ["Figure 1"], "Mb": ["Figure 2"]}, name
+        assert captions(texts) == {"Ma": ["Fig. 1"], "Mb": ["Fig. 2"]}, name
         # Also in the list of figures, which has an entry only for these two.
-        assert re.findall(r"Figure (\d+)", texts[0]) == ["1", "2"], name
+        assert re.findall(r"Fig\. (\d+)", texts[0]) == ["1", "2"], name
         body = " ".join(texts[1:])
-        assert len(re.findall(r"Figure \d+", body)) == 2, name
+        assert len(re.findall(r"Fig\. \d+:", body)) == 2, name

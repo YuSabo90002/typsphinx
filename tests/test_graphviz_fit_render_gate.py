@@ -323,10 +323,10 @@ def test_measuring_an_admonition_registers_nothing_twice(render):
     text = "\n".join(render("tall_admonition_caption").texts)
     assert text.count("Titlefootnote.") == text.count("Bodyfootnote.") == 1
     numbers = {
-        name: re.search(rf"Figure\s(\d+): {name}", text)[1]
+        name: re.search(rf"Fig\.\s([\d.]+): {name}", text)[1]
         for name in ("Captionstart", "Figureafter")
     }
-    assert numbers == {"Captionstart": "1", "Figureafter": "2"}
+    assert numbers == {"Captionstart": "1.1", "Figureafter": "1.2"}
 
 
 @pytest.mark.parametrize("docname", ["tall_table", "tall_table_caption"])
