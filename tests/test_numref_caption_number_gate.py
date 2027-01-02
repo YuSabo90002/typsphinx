@@ -154,7 +154,7 @@ def build(tmp_path_factory):
 def check(text: str, name: str, number: str) -> None:
     """The captions of ``name`` and the references to them have ``number``."""
     for kind, caption in {
-        "Figure": "figcap",
+        "Fig.": "figcap",
         "Table": "tabcap",
         "Listing": "codecap",
     }.items():
@@ -168,14 +168,14 @@ def check(text: str, name: str, number: str) -> None:
 
 def test_numbered_toctree(build):
     text = build("a")
-    check(text, "first", "1")
-    check(text, "shared", "2")
+    check(text, "first", "1.1.1")
+    check(text, "shared", "1.2.1")
 
 
 def test_document_that_root_doc_does_not_reach(build):
     text = build("b")
-    check(text, "only", "1")
-    check(text, "shared", "3")
+    check(text, "only", "1.1.1")
+    check(text, "shared", "1.2.1")
 
 
 def test_numbering_that_depends_on_the_place(build):
@@ -188,8 +188,8 @@ def test_numbering_that_depends_on_the_place(build):
 
 @pytest.mark.parametrize("place", ["In caption", "In code", "In item •", "Term"])
 def test_places(build, place):
-    assert f"{place} Fig. 2 end" in build("a")
-    assert f"{place} Fig. 3 end" in build("b")
+    assert f"{place} Fig. 1.2.1 end" in build("a")
+    assert f"{place} Fig. 1.2.1 end" in build("b")
 
 
 def check_captions(text: str, name: str) -> None:

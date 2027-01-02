@@ -13,6 +13,8 @@ from sphinx import addnodes
 from sphinx.domains.std import StandardDomain
 from sphinx.transforms.post_transforms import SphinxPostTransform
 
+from typsphinx.captions import FIGURE_KINDS, caption_format
+
 #: Stands for the number while the text of a reference is formatted.
 _NUMBER = "\0"
 
@@ -22,6 +24,8 @@ class caption_number(nodes.inline):  # noqa: N801
     The text of a reference to a caption or a heading, with a place for the number.
 
     ``parts`` is the text around the number, split where the number goes.
+    ``affixes`` is the text that the caption has directly around its number, which is not
+    a part of the number here.
     ``docname`` and ``target_id`` name the target. The children are the text for a PDF
     that has no number for the target.
     """
@@ -104,6 +108,9 @@ class CaptionNumberResolver(SphinxPostTransform):
         if len(parts) > 1:
             content = caption_number("", text)
             content["parts"] = parts
+            content["affixes"] = ("", "")
+            if figtype in FIGURE_KINDS:
+                content["affixes"] = caption_format(self.config, figtype)[1:]
             content["docname"] = docname
             content["target_id"] = target["ids"][0]
             reference.children = []

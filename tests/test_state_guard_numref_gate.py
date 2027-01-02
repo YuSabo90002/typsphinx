@@ -99,28 +99,26 @@ def _slice_after_marker(text: str, marker: str, stop_markers: list) -> str:
     return text[start_idx:end_idx].strip()
 
 
-def _figure_number_for_caption(text: str, caption_suffix: str) -> int:
+def _figure_number_for_caption(text: str, caption_suffix: str) -> str:
     """
-    Extract the Typst-assigned figure number from a ``Figure N: <caption>``
-    line in the compiled PDF's own extracted text (Typst's default figure
-    supplement/counter rendering, unrelated to Sphinx's own
-    ``numfig_format``). Raises ``AssertionError`` (via the regex match's
-    own failure) if no such line is found -- deliberately loud, since a
-    missing match means the fixture's own figure did not render at all.
+    Extract the Typst-assigned figure number from a ``Fig. N: <caption>`` line in the
+    compiled PDF's own extracted text. Raises ``AssertionError`` (via the regex match's
+    own failure) if no such line is found -- deliberately loud, since a missing match
+    means the fixture's own figure did not render at all.
     """
-    # Typst's own figure-supplement rendering separates "Figure" from the
+    # Typst's own figure-supplement rendering separates "Fig." from the
     # number with a NON-BREAKING space (U+00A0), not an ASCII space --
     # measured directly against this fixture's own pypdf-extracted text
-    # (`'Figure\xa01: Figure X Caption'`). `\s` in Python's `re` matches
+    # (`'Fig.\xa01.1.1: Figure X Caption'`). `\s` in Python's `re` matches
     # `\xa0` too (it is whitespace per Unicode), so this pattern accepts
     # either.
-    pattern = re.compile(r"Figure\s+(\d+):\s+" + re.escape(caption_suffix))
+    pattern = re.compile(r"Fig\.\s+([\d.]+):\s+" + re.escape(caption_suffix))
     match = pattern.search(text)
     assert match is not None, (
-        f"expected a 'Figure N: {caption_suffix}' line in the compiled "
+        f"expected a 'Fig. N: {caption_suffix}' line in the compiled "
         f"PDF text, found none. Full text:\n{text}"
     )
-    return int(match.group(1))
+    return match.group(1)
 
 
 @dataclass
@@ -130,7 +128,7 @@ class _NumrefMeasurement:
     case: str
     master: str
     reference_text: str
-    figure_number: int
+    figure_number: str
 
 
 @pytest.fixture(scope="module")
@@ -195,13 +193,13 @@ class TestNumrefTwoCaseBuildInvariants:
         other_text = _pdf_text(build_dir / "manual2.pdf")
         # fig-x in index's own compile.
         n = _figure_number_for_caption(index_text, "Figure X Caption")
-        assert n >= 1
+        assert n
         # fig-x in other_master's own compile.
         n = _figure_number_for_caption(other_text, "Figure X Caption")
-        assert n >= 1
+        assert n
         # fig-y in other_master's own compile.
         n = _figure_number_for_caption(other_text, "Figure Y Caption")
-        assert n >= 1
+        assert n
 
 
 class TestOnlyDocUnreachableFromRoot:
@@ -285,6 +283,6 @@ class TestNumrefTwoCaseAgreement:
 
         for m in measurements:
             assert m.reference_text, f"empty reference_text for {m}"
-            assert m.figure_number >= 1, f"non-positive figure_number for {m}"
+            assert m.figure_number, f"empty figure_number for {m}"
             assert m.reference_text.startswith(f"Fig. {m.figure_number}."), m
         assert "Any number is not assigned" not in result.stderr

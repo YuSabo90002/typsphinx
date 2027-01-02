@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- With `numfig = True`, the captions of figures, tables and code blocks follow
+  `numfig_secnum_depth` and `numfig_format`, as in the LaTeX output
+  ([#284](https://github.com/YuSabo90002/typsphinx/issues/284)). `:numref:` shows the same
+  numbers. See
+  [Numbers in Captions](https://typsphinx.readthedocs.io/en/latest/user_guide/configuration.html#numbers-in-captions).
+  Documents with `numfig = True` look different:
+  - The numbers start again at each chapter: `Figure 4` can become `Fig. 1.2.1`, where 1.2 is
+    the number of the chapter in the PDF. To number through the whole document, set
+    `numfig_secnum_depth = 0`. This also changes the HTML and LaTeX output.
+  - The default text is `Fig.` instead of `Figure`.
+  - A template that sets `figure.numbering` or `figure.supplement` keeps its own.
+
 ### Planned for Future Releases
 - Pre-commit hooks
 - Additional Typst Universe template integration

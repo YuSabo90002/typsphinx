@@ -372,6 +372,9 @@ A rule for all links, such as ``show link: set text(fill: purple)``, also replac
 of the external links, but keeps their underline. Typst does not apply settings of the cell
 itself, such as ``set table.cell(fill: gray)``, in a rule for ``<typsphinx-stub>``.
 
+With ``numfig = True``, the file also sets ``figure.numbering`` and ``figure.supplement``; see
+:ref:`caption-numbers`.
+
 Links that you write in Typst yourself, in a template or in a ``.. raw:: typst`` directive,
 do not have the label and get no style. The cells of the header rows (``:header-rows:``)
 outside of the stub columns have no style of their own.

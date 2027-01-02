@@ -29,7 +29,7 @@ Real-caption numbering control
 
 This section is the D-05 control: if the empty-rendered-caption table above
 were figure-wrapped it would consume a table number and this table would
-render as "Table 2" instead of "Table 1".
+render as "Table 1.2.2" instead of "Table 1.2.1".
 
 .. table:: TECREALCAP
    :name: tec-real-name

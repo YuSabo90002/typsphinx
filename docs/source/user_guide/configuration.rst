@@ -681,7 +681,8 @@ labels -- most notably the figure and table supplement text (for example
 ``project()`` function and reaches Typst's text setup. The effect is
 concrete: with a Japanese setting, a captioned table renders as
 「表 1」 and a figure as 「図 1」, where the default English setting
-renders "Table 1" and "Figure 1".
+renders "Table 1" and "Figure 1". With ``numfig = True``, this text comes from
+``numfig_format`` instead; see :ref:`caption-numbers`.
 
 Automatic derivation
 ~~~~~~~~~~~~~~~~~~~~~
@@ -744,6 +745,47 @@ Typst typesets in German and renders 「Tabelle 1」.
 project resolves to ``zh`` and renders simplified-Chinese supplement text
 「图 1」 rather than the traditional 「圖 1」. If you need traditional
 Chinese, set the value explicitly through your own template.
+
+.. _caption-numbers:
+
+Numbers in Captions
+-------------------
+
+With ``numfig = True``, the captions of figures, tables and code blocks follow Sphinx's own
+settings, as in the LaTeX output:
+
+.. code-block:: python
+
+   numfig = True
+   numfig_secnum_depth = 1  # the default: start again at each chapter
+   numfig_format = {"figure": "Abb. %s", "table": "Tab. %s", "code-block": "Code %s"}
+
+``numfig_secnum_depth``
+   The numbers start again at each heading down to this depth, and the number of the heading
+   is in front. Depth 1 are the chapters, the headings directly below the title of the
+   document. With ``0``, the captions are numbered through the whole document. The setting
+   also changes the HTML and LaTeX output.
+
+``numfig_format``
+   The text around the number. The default is ``Fig. %s``, ``Table %s`` and ``Listing %s``,
+   in the language of the project.
+
+The number in front is the one that the heading has in the PDF, without words such as
+"Chapter". The default template also numbers the title of the document, so the second chapter
+is 1.2, and its first figure is "Fig. 1.2.1". HTML has "Fig. 2.1" there. If your template
+does not number the headings, the captions are numbered through the whole document. The
+toctree does not need the ``:numbered:`` option.
+
+``:numref:`` shows the same numbers. Without ``numfig = True``, Typst numbers the captions
+through the whole document and writes "Figure", "Table" and "Listing" in the language of the
+document.
+
+The rules of your template are stronger. To number the captions yourself, set the numbering,
+the supplement or both inside the template function:
+
+.. code-block:: typst
+
+   set figure(numbering: "1", supplement: [Figure])
 
 Compiler Options
 ----------------
