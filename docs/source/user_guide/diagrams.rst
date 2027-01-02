@@ -77,6 +77,12 @@ Sphinx warns that numbering is disabled and no number is produced.
           "accept" -> "route" -> "respond";
       }
 
+Alignment
+~~~~~~~~~
+
+``:align:`` with ``left``, ``center`` or ``right`` moves the diagram, together with its
+caption if it has one. See :doc:`images_and_tables`.
+
 Size
 ~~~~
 
@@ -140,13 +146,6 @@ What Is Not Supported
 ---------------------
 
 Each of the exclusions below is deliberate, not an oversight.
-
-``:align:`` Is Discarded
-~~~~~~~~~~~~~~~~~~~~~~~~
-
-``:align:`` is discarded silently, with no warning. This matches the project-wide
-state of alignment in typsphinx: alignment options are not carried into Typst
-output for any node type, and diagrams are not treated as a special case.
 
 Images in a Diagram
 ~~~~~~~~~~~~~~~~~~~

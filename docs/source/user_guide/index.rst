@@ -10,6 +10,7 @@ This section provides comprehensive documentation on using typsphinx.
    builders
    templates
    output_layout
+   images_and_tables
    diagrams
    bibliography
 
@@ -38,6 +39,9 @@ Main Topics
 
 :doc:`output_layout`
    Understand which emitted ``.typ`` file to compile and where it is written
+
+:doc:`images_and_tables`
+   Align images, figures and tables with ``:align:``
 
 :doc:`diagrams`
    Render Graphviz DOT diagrams into Typst and PDF output without a dot binary

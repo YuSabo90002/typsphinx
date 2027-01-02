@@ -344,14 +344,11 @@ class TestPublishedGraphvizProse:
                 f"diagrams.rst no longer documents the supported option " f"{option!r}."
             )
 
-    def test_page_states_align_is_discarded(self):
-        """Exclusion 1: :align: is discarded silently, with no warning."""
-        text = self._page_text()
-        assert ":align:" in text, "diagrams.rst no longer mentions :align:."
-        assert "is discarded silently, with no warning" in text, (
-            "diagrams.rst no longer states that :align: is discarded "
-            "silently and without a warning."
-        )
+    def test_page_documents_align_as_supported(self):
+        """:align: is listed as supported, not as an exclusion."""
+        supported, unsupported = self._page_text().split("what is not supported", 1)
+        assert ":align:" in supported
+        assert ":align:" not in unsupported
 
     def test_page_documents_external_dot_files_as_supported(self):
         """External .dot files are listed as supported, not as an exclusion."""
