@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Planned for Future Releases
+- Pre-commit hooks
+- Additional Typst Universe template integration
+
+## [1.3.0] - 2027-01-02
+
+1.3.0 adds options for the Typst compiler, PDF/UA-1 for documents with math, admonitions and
+code blocks, and the `:align:` option, and applies the default styles with every template. No
+setting has to change, so `conf.py` can stay as it is.
+
+Documents that already built can look different:
+
+- Images, figures, tables and diagrams that set `:align:` move, and such a table can be
+  narrower than before.
+- With your own template or one from Typst Universe, external links are now blue and
+  underlined.
+- With the default template, links that you write in Typst yourself and external links in
+  inheritance diagrams are no longer blue and underlined.
+
 ### Added
 
 - `typst_compile_options` sets options of the Typst compiler for the `typstpdf` builder:
@@ -40,10 +59,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - If your template is a copy of the default template, you can remove its `show link` rule.
   - If you compile a content file without its wrapper, the text in stub columns is only bold
     if you apply `typsphinx-style`.
-
-### Planned for Future Releases
-- Pre-commit hooks
-- Additional Typst Universe template integration
 
 ## [1.2.0] - 2026-12-31
 
@@ -2077,6 +2092,7 @@ untouched.
 
 ---
 
+[1.3.0]: https://github.com/YuSabo90002/typsphinx/releases/tag/v1.3.0
 [1.2.0]: https://github.com/YuSabo90002/typsphinx/releases/tag/v1.2.0
 [1.1.0]: https://github.com/YuSabo90002/typsphinx/releases/tag/v1.1.0
 [1.0.1]: https://github.com/YuSabo90002/typsphinx/releases/tag/v1.0.1
@@ -2107,4 +2123,4 @@ untouched.
 [0.2.1]: https://github.com/YuSabo90002/typsphinx/releases/tag/v0.2.1
 [0.2.0]: https://github.com/YuSabo90002/typsphinx/releases/tag/v0.2.0
 [0.1.0b1]: https://github.com/YuSabo90002/typsphinx/releases/tag/v0.1.0b1
-[Unreleased]: https://github.com/YuSabo90002/typsphinx/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/YuSabo90002/typsphinx/compare/v1.3.0...HEAD

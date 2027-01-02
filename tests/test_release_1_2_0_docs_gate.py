@@ -1,9 +1,10 @@
 """
 Release-prep gate for 1.2.0.
 
-It pins the current version (``pyproject.toml``, ``uv.lock``, README.md), the
-``## [Unreleased]`` and ``## [1.2.0]`` sections of CHANGELOG.md, its link block, and the
-release notes that ``release.yml`` takes from it. These tests only read files.
+It pins the historical 1.2.0 release: the ``## [1.2.0]`` section of CHANGELOG.md, its
+tag link, and the release notes that ``release.yml`` takes from it. The checks of the
+current version and of ``## [Unreleased]`` are in ``tests/test_release_1_3_0_docs_gate.py``.
+These tests only read files.
 
 The date check uses ``git log``. It skips without git and in a shallow checkout, and
 falls back to today's date while the heading is not yet committed.
@@ -16,7 +17,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
 import pytest
@@ -108,30 +108,9 @@ def _lead_paragraph(section: list[str]) -> str:
     return " ".join(" ".join(body).split())
 
 
-def test_version_is_1_2_0() -> None:
-    project = tomllib.loads(_read(REPO_ROOT / "pyproject.toml"))["project"]
-    assert project["version"] == "1.2.0"
-    lock = tomllib.loads(_read(REPO_ROOT / "uv.lock"))
-    versions = [pkg["version"] for pkg in lock["package"] if pkg["name"] == "typsphinx"]
-    assert versions == ["1.2.0"], versions
-    statuses = re.findall(r"^\*\*Status\*\*: .*", _read(REPO_ROOT / "README.md"), re.M)
-    assert statuses == ["**Status**: Stable (v1.2.0) - Production ready"]
-
-
-def test_unreleased_keeps_the_planned_items() -> None:
-    section = _section(lambda line: line == "## [Unreleased]")
-    planned = _subsection(section, "### Planned for Future Releases")
-    assert [line for line in planned if line] == [
-        "- Pre-commit hooks",
-        "- Additional Typst Universe template integration",
-    ]
-
-
-def test_1_2_0_sits_between_unreleased_and_1_1_0() -> None:
-    headings = [line for line in _changelog_lines() if _SECTION_RE.match(line)]
-    assert headings[0] == "## [Unreleased]", headings[:3]
-    assert _HEADING_1_2_0_RE.match(headings[1]), headings[:3]
-    assert headings[2].startswith("## [1.1.0] - "), headings[:3]
+def test_1_2_0_sits_directly_above_1_1_0() -> None:
+    _, end = _section_bounds(lambda line: line.startswith("## [1.2.0]"))
+    assert _changelog_lines()[end].startswith("## [1.1.0] - ")
 
 
 def _git(*args: str) -> str:
@@ -201,10 +180,8 @@ def test_1_2_0_links_its_issues() -> None:
     assert {int(label) for label, _ in links} == ISSUES | OPEN_ISSUES
 
 
-def test_link_block_targets_v1_2_0() -> None:
+def test_link_block_keeps_v1_2_0_tag_link() -> None:
     lines = _changelog_lines()
-    unreleased = [line for line in lines if line.startswith("[Unreleased]:")]
-    assert unreleased == [f"[Unreleased]: {REPO_URL}/compare/v1.2.0...HEAD"]
     index = lines.index(f"[1.2.0]: {REPO_URL}/releases/tag/v1.2.0")
     assert lines[index + 1] == f"[1.1.0]: {REPO_URL}/releases/tag/v1.1.0"
 
